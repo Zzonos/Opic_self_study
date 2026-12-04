@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261204-224722-257213" data-rel="315">
+<html lang="ko" data-build="20261204-230631-55a24e" data-rel="316">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -1547,15 +1547,15 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
     const det=h("div",{class:"card",style:"margin:-4px 0 6px;gap:12px"},
       l.q?h("div",{},h("p",{class:"eyebrow"},"질문"),h("div",{class:"row",style:"align-items:flex-start;flex-wrap:nowrap"},h("p",{class:"small grow",style:"font-weight:600"},l.q),spkBtn(l.q,null,q?"q_"+t.id+"_"+t.qs.indexOf(q):null))):null,
       l.a?h("div",{},h("p",{class:"eyebrow"},"내 답변"),h("div",{class:"model"},l.a)):null,
-      l.level?h("p",{class:"muted small"},"AI 판정 레벨: "+(l.lvRaw||l.level)+(lvNorm(l.lvRaw||l.level)!==String(l.lvRaw||l.level).trim()?" → "+LEVELS[lvIdx(l.lvRaw||l.level)]+"로 기록":"")+(l.score!=null?" · "+l.score+"점":"")):null,tierLine(l.tier),l.pron?h("p",{class:"muted small"},"🎙 발음(Azure) 종합 "+l.pron.pron+" · 정확도 "+l.pron.acc+" · 유창성 "+l.pron.flu+(l.pron.pros!=null?" · 억양 "+l.pron.pros:"")+(l.pron.low&&l.pron.low.length?" · 연습 단어: "+l.pron.low.slice(0,6).map(x=>x.w).join(", "):"")):null,
+      // verdict line, with 다시 분석 on its right for a practice answer
+      (()=>{const canRe=l.kind==="practice"&&l.a&&String(l.a).trim().length>=20;const v=l.level?h("p",{class:"muted small",style:canRe?"margin:0;flex:1;min-width:0":""},"AI 판정 레벨: "+(l.lvRaw||l.level)+(lvNorm(l.lvRaw||l.level)!==String(l.lvRaw||l.level).trim()?" → "+LEVELS[lvIdx(l.lvRaw||l.level)]+"로 기록":"")+(l.score!=null?" · "+l.score+"점":"")):null;
+        if(!canRe)return v;return h("div",{},h("div",{class:"row",style:"align-items:center;gap:8px;flex-wrap:nowrap"},v||h("span",{style:"flex:1"}),h("button",{class:"btn sm",style:"flex:none",title:"저장된 답변으로 레벨·총평·고칠 부분·모범답안·챙겨갈 표현을 새로 받아요 (설정의 채점·분석 모델 사용)",onclick:e=>practiceRegrade(l0,l,e.currentTarget)},"다시 분석")),
+          l.lvPrev?h("p",{class:"muted small",style:"margin-top:2px"},"다시 분석됨 · 처음 판정 "+l.lvPrev):null)})(),tierLine(l.tier),l.pron?h("p",{class:"muted small"},"🎙 발음(Azure) 종합 "+l.pron.pron+" · 정확도 "+l.pron.acc+" · 유창성 "+l.pron.flu+(l.pron.pros!=null?" · 억양 "+l.pron.pros:"")+(l.pron.low&&l.pron.low.length?" · 연습 단어: "+l.pron.low.slice(0,6).map(x=>x.w).join(", "):"")):null,
       l.sum?h("div",{},h("p",{class:"eyebrow"},"총평"),h("p",{class:"small"},l.sum)):null,
       (l.str||[]).length?h("div",{},h("p",{class:"eyebrow"},"잘한 점"),...l.str.map(x=>h("p",{class:"small"},"✓ "+x))):null,
       fx.length?h("div",{},h("p",{class:"eyebrow"},l.kind==="mock"?"개선 포인트":"고칠 부분"),...fx.map(x=>x.o||x.b?h("div",{class:"fix"},x.o?h("span",{class:"o"},x.o):null,x.b?h("span",{class:"b"},x.b):null,x.w?h("span",{class:"w"},x.w):null):h("p",{class:"small"},"• "+x.w))):null,
       l.model?h("div",{},h("p",{class:"eyebrow"},"모범답안"+(l.modelLatest?" · 이 질문의 최근 모범답안":"")),h("div",{class:"model"},l.model),h("div",{class:"row",style:"margin-top:6px"},spkBtn(l.model),h("button",{class:"btn sm",onclick:()=>go("listen",{text:l.model,title:l.title})},"쉐도잉"))):null,
       l.kind==="practice"&&(l.kx||[]).length?h("div",{class:"card",style:"margin-top:10px"},h("h3",{},"챙겨갈 표현"),h("div",{class:"kx"},...l.kx.map(kxRow)),h("button",{class:"btn sm",onclick:()=>addCards(l.kx,l.q)},"표현카드에 추가")):null,
-      l.kind==="practice"&&l.a&&String(l.a).trim().length>=20?h("div",{},l.lvPrev?h("p",{class:"muted small"},"다시 분석됨 · 처음 판정 "+l.lvPrev):null,
-        h("div",{class:"row"},h("button",{class:"btn sm",onclick:e=>practiceRegrade(l0,l,e.currentTarget)},"다시 분석")),
-        h("p",{class:"muted small"},"저장된 답변으로 레벨·총평·고칠 부분·모범답안을 새로 받아요. 설정의 '채점·분석 모델'"+(S.profile.aiTier==="complex"?" (지금: 최고 성능)":" (지금: 기본)")+"을 써요.")):null,
       l.kind==="mock"&&(l.pq||[]).length?lectureBox(l0):null,
       l.kind==="mock"&&(l.pq||[]).length?h("div",{},
         mockOld&&CLAUDE_ONLY()?h("p",{class:"muted small"},"이 모의시험은 예전 방식으로 채점돼 틀린 표현·팁이 없어요. 아래 버튼으로 저장된 답변에 대한 자세한 피드백과 음성 강의를 한 번에 받을 수 있어요 (레벨·점수는 그대로)."):null,
