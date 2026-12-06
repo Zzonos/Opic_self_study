@@ -3341,24 +3341,32 @@ function zipStore(files){/* files: [{name,data:Uint8Array}] → zip (stored, no 
   const csz=cen.reduce((a,x)=>a+x.length,0);const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,csz,true);end.setUint32(16,off,true);
   return new Blob([...parts,...cen,new Uint8Array(end.buffer)],{type:"application/zip"})}
 const VPACK={on:false,done:0,total:0,fail:[],files:[],blob:null};
-async function voicePackRun(){if(VPACK.on)return;const jobs=voicePackItems();if(!jobs.length){toast("빠진 질문 음성이 없어요");return}
-  Object.assign(VPACK,{on:true,done:0,total:jobs.length,fail:[],files:[],blob:null});AWAKE.busy=(AWAKE.busy||0)+1;vpackUpd();
-  const one=async j=>{for(let a=0;a<3;a++){try{const r=await fetch(TTS_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:j.t,tag:j.tag,rate:"-8%"})});
-      if(!r.ok)throw new Error("tts "+r.status);const u8=new Uint8Array(await r.arrayBuffer());if(!isMp3(u8))throw new Error("mp3 아님");VPACK.files.push({name:j.tag+"/"+j.k+".mp3",data:u8});return}catch(e){await new Promise(r=>setTimeout(r,1500*(a+1)))}}VPACK.fail.push(j.tag+"/"+j.k)};
-  let i=0;const worker=async()=>{while(i<jobs.length&&VPACK.on){const j=jobs[i++];await one(j);VPACK.done++;vpackUpd()}};
-  try{await Promise.all([worker(),worker(),worker()])}finally{AWAKE.busy=Math.max(0,(AWAKE.busy||1)-1)}
-  if(VPACK.files.length){const man={};for(const f of VPACK.files){const [tg,nm]=f.name.split("/");(man[tg]=man[tg]||{})[nm.replace(/\.mp3$/,"")]=Math.round(f.data.length/1000)}
-    VPACK.files.push({name:"manifest_add.json",data:new TextEncoder().encode(JSON.stringify(man))});VPACK.blob=zipStore(VPACK.files)}
-  VPACK.on=false;vpackUpd()}
+// voices every missing question; failures go back in the queue and are retried (longer waits each round) until all are made
+async function voicePackRun(resume){if(VPACK.on)return;const have=new Set(resume?VPACK.files.map(f=>f.name):[]);const jobs=voicePackItems().filter(j=>!have.has(j.tag+"/"+j.k));if(!jobs.length&&!resume){toast("빠진 질문 음성이 없어요");return}
+  if(resume)Object.assign(VPACK,{on:true,fail:[],blob:null,round:1,wait:0});else Object.assign(VPACK,{on:true,done:0,total:jobs.length,fail:[],files:[],blob:null,round:1,wait:0});AWAKE.busy=(AWAKE.busy||0)+1;vpackUpd();
+  const one=async j=>{try{const r=await fetch(TTS_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:j.t,tag:j.tag,rate:"-8%"})});
+      if(!r.ok)throw new Error("tts "+r.status);const u8=new Uint8Array(await r.arrayBuffer());if(!isMp3(u8))throw new Error("mp3 아님");VPACK.files.push({name:j.tag+"/"+j.k+".mp3",data:u8});VPACK.done++;return true}catch(e){return false}};
+  let queue=jobs;
+  try{while(queue.length&&VPACK.on){const failed=[];let i=0;
+      const worker=async()=>{while(i<queue.length&&VPACK.on){const j=queue[i++];if(!(await one(j)))failed.push(j);vpackUpd()}};
+      await Promise.all([worker(),worker(),worker()]);queue=failed;VPACK.fail=failed.map(j=>j.tag+"/"+j.k);
+      if(queue.length&&VPACK.on){VPACK.round++;const sec=Math.min(60,5*VPACK.round);for(let w=sec;w>0&&VPACK.on;w--){VPACK.wait=w;vpackUpd();await new Promise(r=>setTimeout(r,1000))}VPACK.wait=0}}}
+  finally{AWAKE.busy=Math.max(0,(AWAKE.busy||1)-1)}
+  const stopped=!VPACK.on;VPACK.on=false;
+  if(!stopped&&!queue.length&&VPACK.files.length)vpackPack();
+  vpackUpd()}
+function vpackPack(){const man={};for(const f of VPACK.files){if(!/\.mp3$/.test(f.name))continue;const [tg,nm]=f.name.split("/");(man[tg]=man[tg]||{})[nm.replace(/\.mp3$/,"")]=Math.round(f.data.length/1000)}
+  VPACK.blob=zipStore([...VPACK.files.filter(f=>/\.mp3$/.test(f.name)),{name:"manifest_add.json",data:new TextEncoder().encode(JSON.stringify(man))}])}
 function vpackSave(){if(!VPACK.blob)return;const d=new Date();const nm="oss-voice-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+".zip";
   const a=document.createElement("a");a.href=URL.createObjectURL(VPACK.blob);a.download=nm;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
 function vpackUpd(){const b=$("#vpack");if(b)b.replaceChildren(...vpackBody())}
 function vpackBody(){const n=voicePackItems().length;
-  if(VPACK.on)return [h("p",{class:"small"},"음성 만드는 중… "+VPACK.done+" / "+VPACK.total+(VPACK.fail.length?" · 실패 "+VPACK.fail.length:"")),h("div",{class:"bar"},h("i",{style:"width:"+Math.round(VPACK.done/Math.max(1,VPACK.total)*100)+"%"})),h("p",{class:"muted small"},"화면을 켜 둔 채 기다려 주세요. 다른 앱으로 가면 멈출 수 있어요."),h("div",{class:"row"},h("button",{class:"btn sm ghost",onclick:()=>{VPACK.on=false}},"중지"))];
-  if(VPACK.blob)return [h("p",{class:"small"},"✓ 질문 음성 "+(VPACK.files.length-1)+"개 완성 ("+(VPACK.blob.size/1048576).toFixed(1)+"MB)"+(VPACK.fail.length?" · 실패 "+VPACK.fail.length+"개는 빠졌어요":"")),
+  if(VPACK.on)return [h("p",{class:"small"},"음성 만드는 중… "+VPACK.done+" / "+VPACK.total+(VPACK.round>1?" · 다시 시도 "+VPACK.round+"회차 (남은 "+VPACK.fail.length+"개)":"")+(VPACK.wait?" · "+VPACK.wait+"초 뒤 다시 시도":"")),h("div",{class:"bar"},h("i",{style:"width:"+Math.round(VPACK.done/Math.max(1,VPACK.total)*100)+"%"})),h("p",{class:"muted small"},"화면을 켜 둔 채 기다려 주세요. 다른 앱으로 가면 멈출 수 있어요."),h("div",{class:"row"},h("button",{class:"btn sm ghost",onclick:()=>{VPACK.on=false}},"중지"))];
+  if(!VPACK.blob&&VPACK.files.length&&VPACK.done<VPACK.total)return [h("p",{class:"small"},"멈췄어요 · "+VPACK.done+" / "+VPACK.total+"개 완성"),h("div",{class:"row"},h("button",{class:"btn primary",onclick:()=>voicePackRun(true)},"이어서 만들기"),h("button",{class:"btn sm ghost",onclick:()=>{vpackPack();vpackUpd()}},"여기까지 저장"))];
+  if(VPACK.blob)return [h("p",{class:"small"},"✓ 질문 음성 "+VPACK.done+"개 완성 ("+(VPACK.blob.size/1048576).toFixed(1)+"MB)"+(VPACK.done<VPACK.total?" · "+(VPACK.total-VPACK.done)+"개는 아직 없어요":"")),
     h("div",{class:"row"},h("button",{class:"btn primary",onclick:vpackSave},"파일 저장"),h("button",{class:"btn sm ghost",onclick:()=>{VPACK.blob=null;VPACK.files=[];vpackUpd()}},"닫기")),
     h("p",{class:"muted small"},"저장한 파일(oss-voice-날짜.zip)을 Claude 대화에 첨부해 주세요. 앱에 넣으면 클로드 모드에서도 모든 질문이 자연스러운 목소리로 나와요.")];
-  return [h("p",{class:"small"},n?"클로드 모드에서 기계음으로 나오는 질문 음성 "+n+"개(남·여)를 지금 만들 수 있어요. 10~20분 걸려요.":"클로드 모드용 질문 음성이 모두 들어 있어요."),n?h("div",{class:"row"},h("button",{class:"btn primary",onclick:voicePackRun},"클로드 모드용 음성 만들기")):null]}
+  return [h("p",{class:"small"},n?"클로드 모드에서 기계음으로 나오는 질문 음성 "+n+"개(남·여)를 지금 만들 수 있어요. 10~20분 걸려요.":"클로드 모드용 질문 음성이 모두 들어 있어요."),n?h("div",{class:"row"},h("button",{class:"btn primary",onclick:()=>voicePackRun()},"클로드 모드용 음성 만들기")):null]}
 function claudeVoiceCard(){if(!WEB||!TTS_URL)return null;return h("div",{class:"card"},h("h3",{},"클로드 모드용 질문 음성"),h("div",{id:"vpack"},...vpackBody()))}
 
 /* ============ BOOT ============ */
