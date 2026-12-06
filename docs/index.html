@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261206-173058-91536e" data-rel="320">
+<html lang="ko" data-build="20261206-223650-edd96d" data-rel="321">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -1651,7 +1651,7 @@ function vAnswer(m,s){
     finally{stopBtn.hidden=true}
   }},"AI 평가 받기");
   const stopBtn=h("button",{class:"btn",hidden:true,onclick:()=>ctl?.abort()},"중지");
-  const mic=(azOn()?azMicBtn:micBtn)(ta,{resume:true,assess:()=>PRON_ON,onFinal:()=>{if(timer.on){secs=timerStop();startBtn.textContent="다시 시작"}},onStart:()=>{if(!timer.on){ta._timed=true;timerStart(tEl,bar.firstChild)}else timerBind(tEl,bar.firstChild);startBtn.textContent="답변 끝"}});ta.addEventListener("input",()=>{ta._lastInput=Date.now()});
+  const mic=(azOn()?azMicBtn:SR_OK?micBtn:cdictBtn)(ta,{resume:true,assess:()=>PRON_ON,onFinal:()=>{if(timer.on){secs=timerStop();startBtn.textContent="다시 시작"}},onStart:()=>{if(!timer.on){ta._timed=true;timerStart(tEl,bar.firstChild)}else timerBind(tEl,bar.firstChild);startBtn.textContent="답변 끝"}});ta.addEventListener("input",()=>{ta._lastInput=Date.now()});
   if(mic)mic._onStopTap=()=>{if(timer.on){secs=timerStop();startBtn.textContent="다시 시작"}};
   if(timerBind(tEl,bar.firstChild)){ta._timed=true;startBtn.textContent="답변 끝"}
   const scr=S.scripts[topic.id];const sIdx=topic.qs?topic.qs.indexOf(q):-1;const myScript=scr&&sIdx>=0?scr.scripts?.[sIdx]?.answer:null;
@@ -2033,10 +2033,11 @@ function vMock(m){
     if(sb.textContent==="다시 시작"){try{if(mic&&mic._abort)await mic._abort()}catch(e){}ta.value="";it.a="";it.secs=0;try{mic&&mic._reset&&mic._reset()}catch(e){}}ta._timed=true;timerStart(tEl,bar.firstChild);sb.textContent="답변 끝";
     if(mic){if(mic._az)mic._start();else if(!micOn())mic.onclick()}else ta.focus()}},"말하기 시작");autoTimer(ta,sb);
   const mic=azOn()?azMicBtn(ta,{label:"🎙 마이크로 답하기 (Azure)",assess:true,onStart:()=>{if(!timer.on){ta._timed=true;timerStart(tEl,bar.firstChild)}else timerBind(tEl,bar.firstChild);sb.textContent="답변 끝"},onFinal:()=>{if(timer.on){it.secs=timerStop();sb.textContent="다시 시작"}}})
-    :SR_OK?micBtn(ta,{label:"🎤 마이크로 답하기",resume:true,onFinal:()=>{if(timer.on){it.secs=timerStop();sb.textContent="다시 시작"}}}):null;
+    :SR_OK?micBtn(ta,{label:"🎤 마이크로 답하기",resume:true,onFinal:()=>{if(timer.on){it.secs=timerStop();sb.textContent="다시 시작"}}})
+    :cdictBtn(ta,{label:"🎤 마이크로 답하기",onFinal:()=>{if(timer.on){it.secs=timerStop();sb.textContent="다시 시작"}}});
   reb();if(mic&&!mic._az){const oc=mic.onclick;mic.onclick=()=>{const was=micOn();oc();if(!was&&micOn()){if(!timer.on){ta._timed=true;timerStart(tEl,bar.firstChild)}else timerBind(tEl,bar.firstChild);sb.textContent="답변 끝"}else if(was&&!micOn()&&timer.on){it.secs=timerStop();sb.textContent="다시 시작"}}}
   put(m,h("div",{},h("p",{class:"eyebrow"},"Question "+(mock.i+1)+" / "+n+" · 난이도 "+mockDiffLabel()+" · "+it.kind),nav,qText,hid,h("div",{class:"row",style:"margin-top:8px"},replay,reveal)),
-    h("div",{class:"card"},h("div",{class:"row"},tEl,h("div",{class:"grow"},bar),sb),ta,mic?h("div",{class:"row"},mic):SR_OK?null:h("div",{class:"row"},micLink("🎤 마이크로 답하기")),
+    h("div",{class:"card"},h("div",{class:"row"},tEl,h("div",{class:"grow"},bar),sb),ta,mic?h("div",{class:"row"},mic,mic._partial?h("span",{class:"muted small"},"Claude 받아쓰기 · 영어"):null):SR_OK?null:h("div",{class:"row"},micLink("🎤 마이크로 답하기")),
       mock.i===0?h("div",{class:"row"},h("button",{class:"btn ghost",onclick:async()=>{timerStop();timer.secs=0;try{if(mic&&mic._kill)await mic._kill()}catch(x){}try{speechSynthesis.cancel()}catch(x){}it.skip=true;it.a="";it.secs=0;delete it.pron;mock.i++;mock.fromMic=false;render()}},"1번 건너뛰기 →"),h("span",{class:"muted small"},"자기소개는 건너뛰면 종합평가에서 빠져요")):null,
       h("div",{class:"row"},h("button",{class:"btn primary",onclick:next},mock.i<n-1?"다음 문항 →":"제출하고 채점"),h("button",{class:"btn ghost",onclick:async()=>{timerStop();timer.secs=0;try{if(mic&&mic._kill)await mic._kill()}catch(x){}try{speechSynthesis.cancel()}catch(x){}mock=null;render()}},"시험 중단"))));
 }
@@ -3458,6 +3459,29 @@ function srNew(){const R=window.SpeechRecognition||window.webkitSpeechRecognitio
     r.addEventListener("result",e=>{const s=st();s.r=(s.r||0)+1;try{s.ch=Array.from(e.results).map(x=>x[0].transcript).join(" ").length}catch(x){}});
     r.addEventListener("end",()=>{r._live=false;const s=r._st;r._st=null;s&&s.end&&s.end()})}return r}const srLog=t=>{audLog.push("휴대폰 음성인식 "+t);if(audLog.length>30)audLog.shift()};
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")SR_BG=true});
+/* Claude mode: Claude's own dictation (claude.ai in Chrome/Edge; not offered in Safari or the Claude apps) — same button
+   interface as micBtn (_isOn/_finish/_abort/_bg…). Words arrive as text; one session can run up to 60 minutes. */
+let CDICT=null,CDICT_ON=null;
+setTimeout(async()=>{if(WEB||!window.claude?.use)return;try{const d=await claude.use("dictation");if(!d)return;CDICT=d;
+  d.onPartial(({text})=>{CDICT_ON&&CDICT_ON._partial(text)});d.onFinal(({text})=>{CDICT_ON&&CDICT_ON._final(text)});d.onState(({state,reason})=>{CDICT_ON&&CDICT_ON._state(state,reason)});
+  if(view==="mock"&&mock&&!timer.on&&!(mock.items[mock.i]||{}).a)render();else if(view==="practice"&&!timer.on)render()}catch(e){}},0);
+function cdictBtn(ta,{onFinal=null,label="🎤 말하기"}={}){if(!CDICT)return null;const b=h("button",{class:"btn primary"},label);let on=false,want=false,base="",fin="",waiters=[];
+  const show=p=>{ta.value=(base+fin+(p?(fin||base?" ":"")+p:"")).replace(/^\s+/,"");ta.dispatchEvent(new Event("input"))};
+  const off=()=>{on=false;b.textContent=label;b.classList.remove("rec");if(CDICT_ON===b)CDICT_ON=null;const w=waiters;waiters=[];w.forEach(f=>f())};
+  b._partial=t=>show(t);b._final=t=>{fin+=(fin||base?t:t.replace(/^\s+/,""));show("")};
+  b._state=(st,why)=>{if(st==="listening"){on=true;b.textContent="■ 말하기 끝";b.classList.add("rec")}
+    if(st==="idle"){const wasOn=on;off();try{dlog("Claude 받아쓰기 종료: "+(why||"-"))}catch(e){}
+      if(why==="hidden"&&want){toast("화면을 벗어나 받아쓰기가 멈췄어요 · 다시 누르면 이어서 받아써요")}
+      else if(why==="viewer_stopped"&&wasOn&&onFinal){want=false;onFinal()}
+      else if(why&&!/stopped|hidden/.test(why)){want=false;toast({not_granted:"마이크 사용이 허용되지 않았어요 · 아티팩트 권한 메뉴에서 받아쓰기를 허용해 주세요",unavailable:"이 화면에서는 Claude 받아쓰기를 쓸 수 없어요",rate_limited:"받아쓰기 요청이 많아요 · 잠시 뒤 다시 눌러 주세요",time_limit:"받아쓰기는 한 번에 60분까지예요"}[why]||"받아쓰기가 멈췄어요 ("+why+") · 다시 눌러 주세요");if(wasOn&&onFinal)onFinal()}}};
+  b._isOn=()=>on||CDICT_ON===b&&CDICT.active();b._wanted=()=>want;
+  b._finish=()=>new Promise(res=>{if(!b._isOn()){res();return}waiters.push(res);want=false;CDICT.stop().catch(()=>{}).finally(()=>setTimeout(()=>{off();res()},50))});
+  b._abort=()=>{want=false;if(b._isOn())CDICT.stop().catch(()=>{});base="";fin="";off()};b._kill=b._abort;b._bg=()=>{want=false;if(b._isOn())CDICT.stop().catch(()=>{})};
+  b._cut=()=>{base="";fin=""};b._rebase=t=>{base=t?t.trim()+" ":"";fin="";show("")};b._fresh=()=>{};b._flush=()=>Promise.resolve();b._reset=()=>{base="";fin=""};
+  b.onclick=()=>{if(b._isOn()){want=false;b._finish().then(()=>{onFinal&&onFinal()});return}
+    want=true;base=ta.value.trim()?ta.value.trim()+" ":"";fin="";CDICT_ON=b;b.textContent="… 마이크 여는 중";
+    CDICT.start({language:"en-US"}).catch(e=>{off();want=false;const c=e&&e.code;if(c!=="stopped")toast({not_granted:"마이크 사용이 허용되지 않았어요 · 아티팩트 권한 메뉴에서 받아쓰기를 허용해 주세요",dismissed:"허용 창이 닫혔어요 · 다시 눌러 주세요",no_gesture:"버튼을 직접 눌러 주세요",rate_limited:"받아쓰기 요청이 많아요 · 잠시 뒤 다시 눌러 주세요"}[c]||"받아쓰기를 시작하지 못했어요 ("+(c||e)+")")})};
+  return b}
 function micBtn(ta,{onFinal=null,label="🎤 말하기",keepAlive=false,gate=null,onHeard=null,resume=false}={}){if(!SR_OK)return null;const b=h("button",{class:"btn primary"},label);MIC_BTNS.add(b);let on=false;let waitEnd=null;let t0s=0,retried=false,wdN=0,wdInt=false;
   b._isOn=()=>on;b._finish=()=>new Promise(res=>{if(!on){res();return}waitEnd=res;try{rec?.stop()}catch(e){}setTimeout(()=>{if(waitEnd===res){waitEnd=null;if(on)stop();res()}},2500)});
   const stop=()=>{on=false;b.textContent=label;b.classList.remove("rec");try{rec?.stop()}catch(e){}rec=null};
