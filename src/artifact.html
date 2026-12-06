@@ -2358,13 +2358,36 @@ async function vMockResult(m){
 
 /* ---- SCRIPTS ---- */
 function vScripts(m){
+  if(sub&&sub.topic&&sub.topic.id==="adv")return vScriptAdv(m);
   if(sub&&sub.topic)return vScriptTopic(m,sub.topic);
   const mine=TOPICS.filter(t=>t.id!=="intro"&&(mySurvey().includes(t.id)||t.group==="돌발"));
   put(m,h("div",{},h("p",{class:"eyebrow"},"My scripts"),h("h1",{},"주제별 스크립트")),aiNote(),
     h("div",{class:"note"},"내 프로필(직업·거주지)을 바탕으로 주제당 질문별 110–150단어 스크립트를 만들어요. 하루 1개씩 소리 내어 3번 읽고, 키워드만 보고 말해 보는 게 목표입니다."),
     (()=>{const n=TOPICS.reduce((a,t)=>a+modelCount(t),0);return n?h("div",{class:"note"},"연습에서 AI 평가를 받으면 내 말하기를 바탕으로 한 모범답안이 질문별로 저장돼요. 지금 "+n+"개 — '모범답안' 표시가 있는 주제를 열면 질문별로 내 스크립트와 비교하고 쉐도잉할 수 있어요."):null})(),h("p",{class:"eyebrow"},"자기소개"),h("div",{class:"grid2"},scriptTile(TOPICS[0])),
     h("p",{class:"eyebrow"},"내 서베이 주제"),h("div",{class:"grid2"},...mine.filter(t=>t.group==="서베이").map(scriptTile)),
-    h("p",{class:"eyebrow"},"돌발 주제"),h("div",{class:"grid2"},...mine.filter(t=>t.group==="돌발").map(scriptTile)));
+    h("p",{class:"eyebrow"},"돌발 주제"),h("div",{class:"grid2"},...mine.filter(t=>t.group==="돌발").map(scriptTile)),
+    h("p",{class:"eyebrow"},"고난도 (14–15번)"),h("div",{class:"grid2"},(()=>{const st=advStudied();return h("button",{class:"topic",onclick:()=>go("scripts",{topic:{id:"adv",en:"Advanced",ko:"고난도"}})},h("span",{class:"en"},"Advanced"),h("span",{class:"ko"},"고난도 질문 "+ADVANCED.length+"개"),
+      st.n?h("span",{class:"row",style:"gap:4px;flex-wrap:wrap;margin-top:6px"},h("span",{class:"chip good"},"공부함 "+st.n),st.m?h("span",{class:"chip neutral"},"모범답안 "+st.m):null):null)})()));
+}
+// advanced (Q14–15) questions: my latest answers from practice and mock tests, plus my model answer, per question
+function advMine(q){const out=[];for(const l of S.log){if(l.kind==="practice"&&l.q===q&&l.a)out.push({ts:l.ts,date:l.date,src:"질문연습",a:l.a,lv:l.lvRaw||l.level,ref:l.ts});
+    else if(l.kind==="mock")(l.pq||[]).forEach((x,i)=>{if(x&&x.q===q&&x.a&&!x.sk)out.push({ts:l.ts,date:l.date,src:"모의고사 Q"+(i+1),a:x.a,lv:x.l||"",pol:x.pol&&x.pol.en,ref:l.ts})})}
+  return out.sort((a,b)=>b.ts-a.ts)}
+function advStudied(){let n=0,m=0;for(const q of ADVANCED){if(advMine(q).length||myModel({q}))n++;if(myModel({q}))m++}return {n,m}}
+function vScriptAdv(m){
+  const list=ADVANCED.map((q,i)=>({q,i,ko:ADVANCED_KO[i]||"",mine:advMine(q),model:myModel({q})})).sort((a,b)=>((b.mine.length||b.model)?1:0)-((a.mine.length||a.model)?1:0));
+  const card=x=>{const last=x.mine[0];const T="Advanced · Q"+(x.i+1);
+    return h("div",{class:"card"},h("span",{class:"chip neutral",style:"align-self:flex-start"},"고난도 "+(x.i+1)+(x.mine.length?" · "+x.mine.length+"번 답함":"")),h("p",{class:"q",style:"font-size:16px"},x.q),x.ko?h("p",{class:"muted small"},x.ko):null,
+      last?h("div",{style:"display:flex;flex-direction:column;gap:6px"},h("span",{class:"small",style:"font-weight:600"},"내 답변 · "+last.date+" · "+last.src+(last.lv?" · "+last.lv:"")),h("div",{class:"model",style:"margin:0"},last.a),
+        h("div",{class:"row"},spkBtn(last.a),h("button",{class:"btn sm",onclick:()=>go("listen",{text:last.a,title:T+" · 내 답변"})},"쉐도잉"),h("button",{class:"btn sm",onclick:()=>copy(last.a)},"복사"),h("button",{class:"btn sm ghost",onclick:()=>go("today",{history:true,open:last.ref})},"기록 보기"))):null,
+      last&&last.pol?h("div",{style:"border-left:3px solid var(--accent);padding:8px 10px;border-radius:8px;display:flex;flex-direction:column;gap:6px"},h("span",{class:"small",style:"font-weight:600;color:var(--accent)"},"내 답변 다듬은 버전"),h("div",{class:"model",style:"margin:0"},last.pol),h("div",{class:"row"},spkBtn(last.pol),h("button",{class:"btn sm",onclick:()=>go("listen",{text:last.pol,title:T+" · 다듬은 답변"})},"쉐도잉"))):null,
+      x.model?modelBlock({en:"Advanced"},{q:x.q,t:"compare"},x.i):null,
+      x.mine.length>1?h("details",{},h("summary",{class:"small"},"이전 답변 "+(x.mine.length-1)+"개"),...x.mine.slice(1).map(o=>h("div",{style:"margin-top:8px"},h("span",{class:"muted small"},o.date+" · "+o.src+(o.lv?" · "+o.lv:"")),h("div",{class:"model",style:"margin:4px 0 0"},o.a)))):null,
+      !last&&!x.model?h("div",{class:"row"},h("span",{class:"muted small grow"},"아직 연습한 기록이 없어요."),h("button",{class:"btn sm",onclick:()=>go("practice",{topic:{id:"adv",en:"Advanced",ko:"고난도"},q:{t:"adv",q:x.q},kind:"비교·의견"})},"연습하기")):null)};
+  const st=advStudied();
+  put(m,h("div",{},h("button",{class:"btn sm ghost",onclick:()=>go("scripts")},"← 스크립트 목록"),h("p",{class:"eyebrow",style:"margin-top:10px"},"고난도 (14–15번)"),h("h1",{},"Advanced")),
+    h("div",{class:"note"},"질문연습과 모의고사에서 답한 내용을 질문별로 모았어요. 공부한 질문 "+st.n+"개 / "+ADVANCED.length+"개 · 공부한 질문이 위에 나와요."),
+    h("div",{style:"display:flex;flex-direction:column;gap:14px"},...list.map(card)));
 }
 // model answers made from my own speaking (practice → AI evaluation), per question
 const myModel=q=>((S.models||{})[q.q]||"").trim();

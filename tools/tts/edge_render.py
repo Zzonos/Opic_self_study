@@ -37,7 +37,12 @@ async def render(folder, items_file, voice, rate):
     print(f"{folder}: 완료 {len(man)}개 → {d}")
 
 async def main():
-    for s in SETS: await render(*s)
-    print("\n모두 완료. out 폴더를 Claude에게 전달하세요.")
+    sets = SETS
+    if len(sys.argv) > 1 and sys.argv[1] == "more":   # 추가 질문만: python edge_render.py more
+        global OUT
+        OUT = HERE / "out_more"
+        sets = [("m", "items_more.json", SETS[0][2], SETS[0][3]), ("f", "items_more.json", SETS[1][2], SETS[1][3])]
+    for s in sets: await render(*s)
+    print("\n모두 완료. " + OUT.name + " 폴더를 압축해서 Claude에게 전달하세요.")
 
 asyncio.run(main())
