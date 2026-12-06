@@ -3311,8 +3311,44 @@ function vSettings(m){
       h("p",{class:"muted small"},cloud.ref?"계정 녹음 "+CLIPS.idx.size+"문장 저장됨":"로그인하면 계정에 녹음이 저장돼요")):null,
     h("div",{class:"card"},h("h3",{},"데이터"),h("details",{},h("summary",{class:"small"},"🎙 받아쓰기 진단 기록 ("+DLOG.length+")"),h("pre",{class:"mono small",style:"white-space:pre-wrap;font-size:10px;max-height:260px;overflow:auto"},DLOG.slice().reverse().join("\n")||"-"),h("div",{class:"row"},h("button",{class:"btn sm",onclick:async()=>{try{await navigator.clipboard.writeText(DLOG.join("\n")+"\n"+audLog.slice(-10).join("\n"));toast("복사했어요")}catch(e){toast("복사 실패 — 화면을 캡처해 주세요")}}},"복사"),h("button",{class:"btn sm ghost",onclick:()=>{DLOG.length=0;try{localStorage.removeItem("oss_dlog")}catch(e){}render()}},"지우기"))),
       h("p",{class:"muted small mono",style:"font-size:10px"},(WEB?"":awakeDiag()+"\n")+"진단: "+(window.claude?.use?"claude":"web")+" · v="+APPV()+" · hash="+(HASH_SEEN||"-")+" · ds="+("DecompressionStream" in window)+" · clip="+!!navigator.clipboard?.readText+"\n재생 로그: "+(audLog.slice(-8).join(" | ")||"-")+(LEC_DIAG?"\n강의: "+LEC_DIAG:"")),h("p",{class:"muted small"},uid?h("span",{},"학습 기록은 내 Claude 계정에 저장되어 다른 기기에서도 이어집니다. ",h("b",{id:"csave"},claudeStatus())):cloud.user?"학습 기록은 OSS 계정("+cloud.user.email+")에 저장돼요.":"지금은 이 브라우저에만 저장돼요. 로그인하면 계정에 저장됩니다."),
-      h("div",{class:"row",id:"resetrow"},Object.keys(S.samples||{}).length?h("button",{class:"btn sm ghost",onclick:()=>{S.samples={};save();toast("예시 스크립트를 지웠어요. 듣기 탭에서 다시 만들 수 있어요");render()}},"듣기용 예시 스크립트 지우기"):null,h("button",{class:"btn sm ghost",onclick:e=>{if(e.currentTarget.nextSibling)return;e.currentTarget.after(h("button",{class:"btn sm",style:"color:var(--bad)",onclick:()=>{S=structuredClone(DEF);save();deck.order=[];render();toast("초기화했어요")}},"정말 초기화할게요"))}},"기록 전체 초기화…"))),adminCard());
+      h("div",{class:"row",id:"resetrow"},Object.keys(S.samples||{}).length?h("button",{class:"btn sm ghost",onclick:()=>{S.samples={};save();toast("예시 스크립트를 지웠어요. 듣기 탭에서 다시 만들 수 있어요");render()}},"듣기용 예시 스크립트 지우기"):null,h("button",{class:"btn sm ghost",onclick:e=>{if(e.currentTarget.nextSibling)return;e.currentTarget.after(h("button",{class:"btn sm",style:"color:var(--bad)",onclick:()=>{S=structuredClone(DEF);save();deck.order=[];render();toast("초기화했어요")}},"정말 초기화할게요"))}},"기록 전체 초기화…"))),claudeVoiceCard(),adminCard());
 }
+/* ---- voice pack for Claude mode: Claude mode cannot reach the voice server, so question voices it plays must be shipped with
+   the app. The web app voices the questions that have no shipped file (both voices) and saves them as one zip to hand to Claude. */
+function voicePackItems(){const out=[];const add=(k,t)=>{if(k&&t&&!out.some(x=>x.k===k))out.push({k,t})};
+  for(const t of TOPICS)for(const q of allQs(t))add(qKey(t,q),q.q);for(const r of ROLEPLAYS)for(const st of [11,12,13])add(r.id+"_"+st,r["q"+st]);ADVANCED.forEach((q,i)=>add("adv_"+i,q));
+  const jobs=[];for(const tag of ["m","f"])for(const it of out)if(!(AUD.man[tag]||{})[it.k])jobs.push({tag,...it});return jobs}
+function zipStore(files){/* files: [{name,data:Uint8Array}] → zip (stored, no compression; mp3 is already compressed) */
+  const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+  const crc=d=>{let c=0xFFFFFFFF;for(let i=0;i<d.length;i++)c=crcT[(c^d[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
+  const enc=new TextEncoder();const parts=[],cen=[];let off=0;
+  for(const f of files){const nm=enc.encode(f.name),c=crc(f.data),sz=f.data.length;const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint32(14,c,true);lh.setUint32(18,sz,true);lh.setUint32(22,sz,true);lh.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(lh.buffer),nm,f.data);const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint32(16,c,true);ch.setUint32(20,sz,true);ch.setUint32(24,sz,true);ch.setUint16(28,nm.length,true);ch.setUint32(42,off,true);
+    cen.push(new Uint8Array(ch.buffer),nm);off+=30+nm.length+sz}
+  const csz=cen.reduce((a,x)=>a+x.length,0);const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,csz,true);end.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(end.buffer)],{type:"application/zip"})}
+const VPACK={on:false,done:0,total:0,fail:[],files:[],blob:null};
+async function voicePackRun(){if(VPACK.on)return;const jobs=voicePackItems();if(!jobs.length){toast("빠진 질문 음성이 없어요");return}
+  Object.assign(VPACK,{on:true,done:0,total:jobs.length,fail:[],files:[],blob:null});AWAKE.busy=(AWAKE.busy||0)+1;vpackUpd();
+  const one=async j=>{for(let a=0;a<3;a++){try{const r=await fetch(TTS_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:j.t,tag:j.tag,rate:"-8%"})});
+      if(!r.ok)throw new Error("tts "+r.status);const u8=new Uint8Array(await r.arrayBuffer());if(!isMp3(u8))throw new Error("mp3 아님");VPACK.files.push({name:j.tag+"/"+j.k+".mp3",data:u8});return}catch(e){await new Promise(r=>setTimeout(r,1500*(a+1)))}}VPACK.fail.push(j.tag+"/"+j.k)};
+  let i=0;const worker=async()=>{while(i<jobs.length&&VPACK.on){const j=jobs[i++];await one(j);VPACK.done++;vpackUpd()}};
+  try{await Promise.all([worker(),worker(),worker()])}finally{AWAKE.busy=Math.max(0,(AWAKE.busy||1)-1)}
+  if(VPACK.files.length){const man={};for(const f of VPACK.files){const [tg,nm]=f.name.split("/");(man[tg]=man[tg]||{})[nm.replace(/\.mp3$/,"")]=Math.round(f.data.length/1000)}
+    VPACK.files.push({name:"manifest_add.json",data:new TextEncoder().encode(JSON.stringify(man))});VPACK.blob=zipStore(VPACK.files)}
+  VPACK.on=false;vpackUpd()}
+function vpackSave(){if(!VPACK.blob)return;const d=new Date();const nm="oss-voice-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+".zip";
+  const a=document.createElement("a");a.href=URL.createObjectURL(VPACK.blob);a.download=nm;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+function vpackUpd(){const b=$("#vpack");if(b)b.replaceChildren(...vpackBody())}
+function vpackBody(){const n=voicePackItems().length;
+  if(VPACK.on)return [h("p",{class:"small"},"음성 만드는 중… "+VPACK.done+" / "+VPACK.total+(VPACK.fail.length?" · 실패 "+VPACK.fail.length:"")),h("div",{class:"bar"},h("i",{style:"width:"+Math.round(VPACK.done/Math.max(1,VPACK.total)*100)+"%"})),h("p",{class:"muted small"},"화면을 켜 둔 채 기다려 주세요. 다른 앱으로 가면 멈출 수 있어요."),h("div",{class:"row"},h("button",{class:"btn sm ghost",onclick:()=>{VPACK.on=false}},"중지"))];
+  if(VPACK.blob)return [h("p",{class:"small"},"✓ 질문 음성 "+(VPACK.files.length-1)+"개 완성 ("+(VPACK.blob.size/1048576).toFixed(1)+"MB)"+(VPACK.fail.length?" · 실패 "+VPACK.fail.length+"개는 빠졌어요":"")),
+    h("div",{class:"row"},h("button",{class:"btn primary",onclick:vpackSave},"파일 저장"),h("button",{class:"btn sm ghost",onclick:()=>{VPACK.blob=null;VPACK.files=[];vpackUpd()}},"닫기")),
+    h("p",{class:"muted small"},"저장한 파일(oss-voice-날짜.zip)을 Claude 대화에 첨부해 주세요. 앱에 넣으면 클로드 모드에서도 모든 질문이 자연스러운 목소리로 나와요.")];
+  return [h("p",{class:"small"},n?"클로드 모드에서 기계음으로 나오는 질문 음성 "+n+"개(남·여)를 지금 만들 수 있어요. 10~20분 걸려요.":"클로드 모드용 질문 음성이 모두 들어 있어요."),n?h("div",{class:"row"},h("button",{class:"btn primary",onclick:voicePackRun},"클로드 모드용 음성 만들기")):null]}
+function claudeVoiceCard(){if(!WEB||!TTS_URL)return null;return h("div",{class:"card"},h("h3",{},"클로드 모드용 질문 음성"),h("div",{id:"vpack"},...vpackBody()))}
 
 /* ============ BOOT ============ */
 const WEB=!window.claude?.use&&/github\.io|localhost/.test(location.host);
