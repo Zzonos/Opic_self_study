@@ -1234,8 +1234,19 @@ function sysResume(auto){if(!player.on)return;const a=AUD.el;player.sys=false;ke
   else{clearInterval(player.sysT);audLog.push("이어서 재생 (현재 문장)");playerStep();mediaSession()}}
 // Safari: the audio session reports when an interruption ends
 try{if(navigator.audioSession){navigator.audioSession.addEventListener("statechange",()=>{if(navigator.audioSession.state==="active"&&player.sys)sysResume(true)})}}catch(e){}
-async function loadManifests(){for(const t of [...Object.keys(AUD.tags),"ko"]){try{const r=await fetch("audio/"+t+"/manifest.json");if(r.ok)AUD.man[t]=await r.json()}catch(e){}}AUD.ready=true;if(!AUD.man[AUD.tag]){AUD.tag=Object.keys(AUD.man).find(t=>t!=="ko")||"off"}}
-const audSrc=key=>(AUD.tag!=="off"&&key&&AUD.man[AUD.tag]&&AUD.man[AUD.tag][key])?"audio/"+AUD.tag+"/"+key+".mp3":null;
+async function loadManifests(){for(const t of [...Object.keys(AUD.tags),"ko"]){try{const r=await fetch("audio/"+t+"/manifest.json");if(r.ok)AUD.man[t]=await r.json()}catch(e){}
+    try{const r=await fetch("audio/"+t+"/pack.json");if(r.ok)AUD.pk[t]=await r.json()}catch(e){}}
+  AUD.ready=true;if(!AUD.man[AUD.tag]){AUD.tag=Object.keys(AUD.man).find(t=>t!=="ko")||"off"}
+  if(!WEB)setTimeout(loadPacks,0)}
+/* voice packs: question clips shipped as a few joined mp3 files (the artifact holds at most 512 files) with an index of
+   [offset,length]; Claude mode loads them and plays each clip from a blob. The web app uses the voice server instead. */
+AUD.pk={};AUD.pb={};
+async function loadPacks(){const tags=[AUD.tag,...Object.keys(AUD.pk).filter(t=>t!==AUD.tag)];
+  for(const t of tags){const P=AUD.pk[t];if(!P||!P.packs)continue;for(const pk of P.packs){try{const r=await fetch("audio/"+t+"/"+pk.f);if(!r.ok)continue;const blob=await r.blob();
+      const pb=AUD.pb[t]=AUD.pb[t]||{};const man=AUD.man[t]=AUD.man[t]||{};
+      for(const [k,[o,n]] of Object.entries(pk.items)){pb[k]=URL.createObjectURL(blob.slice(o,o+n,"audio/mpeg"));man[k]=man[k]||Math.round(n/1000)}}catch(e){}}}}
+const hasVoice=(t,k)=>!!((AUD.man[t]||{})[k]||(AUD.pk[t]&&AUD.pk[t].packs||[]).some(p=>p.items[k]));
+const audSrc=key=>(AUD.tag!=="off"&&key&&AUD.man[AUD.tag]&&AUD.man[AUD.tag][key])?((AUD.pb[AUD.tag]||{})[key]||"audio/"+AUD.tag+"/"+key+".mp3"):null;
 const koSrc=key=>(key&&AUD.man.ko&&AUD.man.ko[key])?"audio/ko/"+key+".mp3":null;
 const txtHash=t=>{let h=5381;const x=(t||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();for(let i=0;i<x.length;i++)h=((h*33)^x.charCodeAt(i))>>>0;return h.toString(36)};
 AUD.txt={};// {m:{hash:1}, f:{...}, ko:{...}}
@@ -3317,7 +3328,7 @@ function vSettings(m){
    the app. The web app voices the questions that have no shipped file (both voices) and saves them as one zip to hand to Claude. */
 function voicePackItems(){const out=[];const add=(k,t)=>{if(k&&t&&!out.some(x=>x.k===k))out.push({k,t})};
   for(const t of TOPICS)for(const q of allQs(t))add(qKey(t,q),q.q);for(const r of ROLEPLAYS)for(const st of [11,12,13])add(r.id+"_"+st,r["q"+st]);ADVANCED.forEach((q,i)=>add("adv_"+i,q));
-  const jobs=[];for(const tag of ["m","f"])for(const it of out)if(!(AUD.man[tag]||{})[it.k])jobs.push({tag,...it});return jobs}
+  const jobs=[];for(const tag of ["m","f"])for(const it of out)if(!hasVoice(tag,it.k))jobs.push({tag,...it});return jobs}
 function zipStore(files){/* files: [{name,data:Uint8Array}] → zip (stored, no compression; mp3 is already compressed) */
   const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
   const crc=d=>{let c=0xFFFFFFFF;for(let i=0;i<d.length;i++)c=crcT[(c^d[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
