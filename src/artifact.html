@@ -376,7 +376,7 @@ const allQs=t=>[...t.qs,...(t.more||[])];
 // a working learner gets the work topic like the real test does (unless they unticked it in settings)
 const employed=()=>/회사원|사업가/.test(S?.profile?.job||"");
 function mySurvey(){const s=[...(S.profile.survey||[])].filter(id=>id!=="work"||employed());if(employed()&&!S.profile.workOff&&!s.includes("work"))s.unshift("work");return s}
-const QT={intro:"자기소개",desc:"묘사",routine:"습관·루틴",exp:"경험",compare:"비교·변화"};
+const QT={intro:"자기소개",desc:"묘사",routine:"습관·루틴",exp:"경험",compare:"비교·변화",adv:"고난도"};
 
 const ROLEPLAYS=[
  {id:"rp_movie",k11:"상황을 드릴게요. 친구와 영화를 보고 싶습니다. 영화관에 전화해 영화와 상영 시간에 대해 서너 가지 질문하세요.",k12:"문제가 생겼어요. 영화관에 도착하니 표가 매진됐습니다. 친구에게 상황을 설명하고 대안을 두세 가지 제안하세요.",k13:"매진이나 취소로 계획이 틀어진 적이 있나요? 무슨 일이 있었는지 말해 주세요.",ko:"영화 티켓",q11:"I'd like to give you a situation and ask you to act it out. You want to see a movie with a friend. Call the theater and ask three or four questions about the movie and the showtimes.",
@@ -2528,7 +2528,9 @@ try{Object.assign(player.opts,JSON.parse(localStorage.getItem("opic30_player")||
 if(player.opts.pause==null){player.opts.pause=player.opts.think!=null?Math.min(10,+player.opts.think||3):3}
 function scriptTopics(){return TOPICS.filter(t=>S.scripts[t.id]&&(S.scripts[t.id].scripts||[]).length)}
 function sampleTopics(){return TOPICS.filter(t=>t.id!=="intro"&&(mySurvey().includes(t.id)||t.group==="돌발"))}
-function modelTopics(){return TOPICS.filter(t=>allQs(t).some(q=>myModel(q)))}
+// Advanced (Q14-15) questions practised in 질문연습 have model answers too: listed as their own topic
+function advTopic(){return {id:"adv",en:"Advanced",ko:"Advanced (14–15번)",qs:ADVANCED.map((q,i)=>({t:"adv",q,k:ADVANCED_KO[i]||""}))}}
+function modelTopics(){return [...TOPICS,advTopic()].filter(t=>allQs(t).some(q=>myModel(q)))}
 // the listen tab the current playback was started from: switching tabs only changes what is shown, never what is playing
 const ownTab=()=>player.on&&player.src===player.opts.mode;
 function buildPlaylist(){const o=Object.assign({},player.opts,{mode:player.src||player.opts.mode});const items=[];if(o.mode==="sent")return unitPlaylist();
