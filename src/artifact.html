@@ -1252,11 +1252,14 @@ const txtHash=t=>{let h=5381;const x=(t||"").toLowerCase().replace(/[^a-z0-9]+/g
 AUD.txt={};// {m:{hash:1}, f:{...}, ko:{...}}
 async function loadTextManifests(){for(const t of ["m","f","ko"]){try{const r=await fetch("audio/s/"+t+"/manifest.json");if(r.ok)AUD.txt[t]=await r.json()}catch(e){}}}
 // account clips (web): index of hashes lives in users/<uid>/meta/clipidx, audio bytes in users/<uid>/clips/<hash>
-const CLIPS={idx:new Set(),kh:{},urls:{},busy:{}};
+const CLIPS={idx:new Set(),kh:{},urls:{},busy:{},ready:false};
 // Korean clip is valid only for the translation it was recorded from (translations can be regenerated)
 const koHash=t=>{let h=5381;for(const c of (t||""))h=((h*33)^c.codePointAt(0))>>>0;return h.toString(36)};
 const koFresh=(h,sn)=>{const k=transOf(sn);return !!k&&CLIPS.kh[h]===koHash(k)};
-async function clipIdxLoad(){if(!cloud.ref)return;try{const d=await cloud.ref.collection("meta").doc("clipidx").get();CLIPS.idx=new Set(d.exists?(d.data().hashes||[]):[]);CLIPS.kh=(d.exists&&d.data().kh)||{}}catch(e){}setTimeout(()=>clipSync(false),1500)}
+// the list of recorded sentences must be loaded before any automatic recording starts: with an empty list every sentence looks missing
+// and all of them would be recorded again from the start. If loading fails, try the list again later instead of recording.
+async function clipIdxLoad(){if(!cloud.ref)return;clearTimeout(CLIPS.rt);try{const d=await cloud.ref.collection("meta").doc("clipidx").get();CLIPS.idx=new Set(d.exists?(d.data().hashes||[]):[]);CLIPS.kh=(d.exists&&d.data().kh)||{};CLIPS.ready=true;audLog.push("녹음 목록 불러옴: "+CLIPS.idx.size+"문장")}
+  catch(e){CLIPS.ready=false;audLog.push("녹음 목록을 못 불러옴 → 30초 뒤 다시: "+(e.code||e.message||e));CLIPS.rt=setTimeout(clipIdxLoad,30e3);return}setTimeout(()=>clipSync(false),1500)}
 async function clipUrl(tag,h){const k=tag+"/"+h;if(CLIPS.urls[k])return CLIPS.urls[k];if(CLIPS.busy[k])return CLIPS.busy[k];
   CLIPS.busy[k]=(async()=>{try{const cache=await (self.caches?caches.open("oss-clips").catch(()=>null):null);const ck="/clip/"+k;
     if(cache){const hit=await cache.match(ck);if(hit){const u=URL.createObjectURL(await hit.blob());CLIPS.urls[k]=u;return u}}
@@ -1301,15 +1304,19 @@ try{const t0=Date.now();const u8=await ttsFetch("Hello! This is a voice test.","
 catch(x){const m=String(x.message||x);log("③ 음성 생성 ✗ — "+m);if(/403/.test(m))log("   → Microsoft가 Cloudflare 서버의 요청을 거절했어요 (서버 쪽 문제, 앱/주소 문제 아님)");else if(/forbidden origin/.test(m))log("   → 이 앱 주소가 Worker 허용 목록에 없어요");}}
 async function ttsFetch(text,tag){let err;for(let k=0;k<6;k++){try{return await ttsFetch1(text,tag)}catch(e){err=e;if(!/ 403|429|50[234]/.test(String(e.message||e)))throw e;await new Promise(r=>setTimeout(r,400*(k+1)))}}throw err}
 async function ttsFetch1(text,tag){const r=await fetch(TTS_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(tag==="f"?{text,tag,voice:"en-US-EmmaMultilingualNeural",rate:"-8%"}:{text,tag})});if(!r.ok)throw new Error("tts "+r.status+" "+(await r.text()).slice(0,400));const u8=new Uint8Array(await r.arrayBuffer());if(!isMp3(u8))throw new Error("tts 응답이 mp3가 아님 ("+u8.length+"B)");return u8}
-async function clipSync(force){if(!force&&!PREFILL)return;if(clipJob.on||!WEB||!cloud.ref||!TTS_URL||!navigator.onLine)return;let todo=clipMissing();if(!todo.length)return;{const want=new Map();let i=0;const its=player.on?[...player.items.slice(player.i),...player.items.slice(0,player.i)]:[];for(const it of its)for(const sn of splitSent(it.en||""))if(!want.has(txtHash(sn)))want.set(txtHash(sn),i++);todo.sort((a,b)=>(want.has(a[0])?want.get(a[0]):1e9)-(want.has(b[0])?want.get(b[0]):1e9))}
-  clipJob.on=true;clipJob.lastRun=Date.now();clipJob.lastErr="";clipJob.done=0;clipJob.total=todo.length;clipJob.err=0;clipJob.last="";const upd=()=>{const el=$("#clipst");if(el)el.replaceChildren(clipStatus())};upd();
+async function clipSync(force){if(!force&&!PREFILL)return;if(clipJob.on||!WEB||!cloud.ref||!TTS_URL||!navigator.onLine)return;if(!CLIPS.ready){if(force)clipIdxLoad();return}let todo=clipMissing();if(!todo.length)return;{const want=new Map();let i=0;const its=player.on?[...player.items.slice(player.i),...player.items.slice(0,player.i)]:[];for(const it of its)for(const sn of splitSent(it.en||""))if(!want.has(txtHash(sn)))want.set(txtHash(sn),i++);todo.sort((a,b)=>(want.has(a[0])?want.get(a[0]):1e9)-(want.has(b[0])?want.get(b[0]):1e9))}
+  clipJob.on=true;clipJob.lastRun=Date.now();clipJob.lastErr="";clipJob.done=0;clipJob.skip=0;clipJob.total=todo.length;clipJob.err=0;clipJob.last="";const upd=()=>{const el=$("#clipst");if(el)el.replaceChildren(clipStatus())};upd();
   const col=cloud.ref.collection("clips");const idxRef=cloud.ref.collection("meta").doc("clipidx");
   for(const [h,sn] of todo){if(!player||!cloud.ref)break;
     if(answering()||(!force&&bgHold())){const l0=clipJob.last;clipJob.last="재생·답변 중이라 잠시 쉬는 중";upd();while(answering()||(!force&&bgHold()))await new Promise(r=>setTimeout(r,5000));clipJob.last=l0;upd()}
-    if(!force&&!PREFILL)break;await new Promise(r=>setTimeout(r,250));try{const ko=transOf(sn);const doc={h,en:sn,t:Date.now()};const has=CLIPS.idx.has(h);
-      for(const tag of (has?["ko"]:POL_H.has(h)?[AUD.tag==="f"?"f":"m"]:["m","f","ko"])){const text=tag==="ko"?ko:sn;if(!text)continue;let bytes;try{bytes=await ttsFetch(text,tag)}catch(e){if(tag===(AUD.tag==="f"?"f":"m"))throw e;audLog.push("녹음 "+tag+" 실패(건너뜀): "+String(e.message||e).slice(0,60));continue}doc[tag]=firebase.firestore.Blob.fromUint8Array(bytes);
+    if(!force&&!PREFILL)break;try{const ko=transOf(sn);const doc={h,en:sn,t:Date.now()};const has=CLIPS.idx.has(h);
+      // not in the list: check the account first, so a sentence recorded earlier (list out of date) is not recorded again
+      let ex=null,tags=has?["ko"]:POL_H.has(h)?[AUD.tag==="f"?"f":"m"]:["m","f","ko"];
+      if(!has){try{const d0=await col.doc(h).get();if(d0.exists)ex=d0.data()}catch(e){}
+        if(ex)tags=tags.filter(t=>t==="ko"?!(ex.ko&&ex.kt===ko):!ex[t])}
+      for(const tag of tags){const text=tag==="ko"?ko:sn;if(!text)continue;await new Promise(r=>setTimeout(r,250));let bytes;try{bytes=await ttsFetch(text,tag)}catch(e){if(tag===(AUD.tag==="f"?"f":"m"))throw e;audLog.push("녹음 "+tag+" 실패(건너뜀): "+String(e.message||e).slice(0,60));continue}doc[tag]=firebase.firestore.Blob.fromUint8Array(bytes);
         try{const cache=await caches.open("oss-clips");await cache.put("/clip/"+tag+"/"+h,new Response(new Blob([bytes],{type:"audio/mpeg"})));delete CLIPS.urls[tag+"/"+h]}catch(e){}}
-      const koOk=!!(ko&&doc.ko);if(koOk)doc.kt=ko;await col.doc(h).set(doc,{merge:true});const kh=koOk?koHash(ko):"";await idxRef.set({hashes:firebase.firestore.FieldValue.arrayUnion(h),t:Date.now(),...(kh?{kh:{[h]:kh}}:{})},{merge:true});CLIPS.idx.add(h);if(kh)CLIPS.kh[h]=kh;clipJob.done++;clipJob.last=sn.slice(0,40)}
+      if(doc.ko)doc.kt=ko;const koOk=!!(ko&&(doc.ko||(ex&&ex.ko&&ex.kt===ko)));const fresh=["m","f","ko"].some(t=>doc[t]);if(fresh||!ex)await col.doc(h).set(doc,{merge:true});else clipJob.skip++;const kh=koOk?koHash(ko):"";await idxRef.set({hashes:firebase.firestore.FieldValue.arrayUnion(h),t:Date.now(),...(kh?{kh:{[h]:kh}}:{})},{merge:true});CLIPS.idx.add(h);if(kh)CLIPS.kh[h]=kh;clipJob.done++;clipJob.last=sn.slice(0,40)}
     catch(e){clipJob.err++;clipJob.last="실패: "+(e.message||e);clipJob.lastErr=(e.code?e.code+" ":"")+(e.message||String(e)).slice(0,120);if(clipJob.err>=3&&clipJob.done===0)break;if(/403/.test(clipJob.lastErr||"")&&clipJob.err>=2)break}
     upd()}
   clipJob.on=false;if(clipJob.err&&/403/.test(clipJob.lastErr||"")){clipJob.retryAt=Date.now()+10*60e3;clearTimeout(clipJob.rt);clipJob.rt=setTimeout(()=>clipSync(false),10*60e3)}else clipJob.retryAt=0;upd();if(clipJob.done)toast("자연스러운 음성 "+clipJob.done+"문장 준비됨")}
@@ -1319,7 +1326,7 @@ function clipStatus(){const miss=clipMissing().length;const n=clipSentences();co
   if(!WEB)return h("span",{class:"muted small"},"");
   if(!TTS_URL)return h("span",{class:"muted small"},"음성 서버 주소가 없어 기기 음성으로 읽어요 (설정 → 음성 서버)");
   if(!cloud.ref)return h("span",{class:"muted small"},"로그인하면 스크립트 문장을 자연스러운 음성으로 자동 녹음해요");
-  if(clipJob.on)return h("span",{class:"small",style:"color:var(--accent)"},"🎙 자동 녹음 중 "+clipJob.done+"/"+clipJob.total+(clipJob.err?" (실패 "+clipJob.err+")":"")+" · "+clipJob.last);
+  if(clipJob.on)return h("span",{class:"small",style:"color:var(--accent)"},"🎙 자동 녹음 중 "+clipJob.done+"/"+clipJob.total+(clipJob.skip?" (이미 있던 "+clipJob.skip+"개 확인)":"")+(clipJob.err?" (실패 "+clipJob.err+")":"")+" · "+clipJob.last);
   if(miss)return h("span",{class:"row",style:"flex-wrap:wrap"},h("span",{class:"small"},"🎙 자연스러운 음성 녹음 안 된 문장 "+miss+"/"+total+(clipJob.retryAt&&clipJob.retryAt>Date.now()?" · 대기 중":clipJob.lastRun?" · 마지막 시도 "+new Date(clipJob.lastRun).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"}):"")),h("button",{class:"btn sm",onclick:()=>clipSync(true)},"지금 녹음"),clipJob.lastErr?h("span",{class:"small",style:"color:var(--bad);width:100%"},/403/.test(clipJob.lastErr)?"음성 서비스(Microsoft)가 잠시 요청을 거절하고 있어요. "+(clipJob.retryAt?new Date(clipJob.retryAt).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})+"에 자동으로 다시 시도해요. ":"")+"녹음 안 된 문장은 그동안 기기 음성으로 읽어요.":"마지막 오류: "+clipJob.lastErr):null);
   return h("span",{class:"chip good"},"스크립트·표현·예문 "+total+"문장 모두 자연스러운 음성 준비됨")}
 const txtSrc=(text,lang="en")=>{const t=lang==="ko"?"ko":AUD.tag;if(t==="off")return null;const h=txtHash(text);/* text = the English sentence, also for its Korean clip */
