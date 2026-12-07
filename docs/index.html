@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261206-230005-5e091b" data-rel="322">
+<html lang="ko" data-build="20261207-141112-ca4312" data-rel="323">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -1284,6 +1284,12 @@ async function clipUrl(tag,h){const k=tag+"/"+h;if(CLIPS.urls[k])return CLIPS.ur
     const u=URL.createObjectURL(blob);CLIPS.urls[k]=u;return u}catch(e){return null}finally{delete CLIPS.busy[k]}})();return CLIPS.busy[k]}
 const TTS_DEFAULT="https://oss-tts.zzono717.workers.dev";let TTS_URL=TTS_DEFAULT;try{const v=localStorage.getItem("oss_tts_url");if(v!==null)TTS_URL=v}catch(e){}
 const clipJob={on:false,done:0,total:0,err:0,last:""};
+// automatic voicing while the app is open (setting, default on)
+let PREFILL=true;try{PREFILL=localStorage.getItem("oss_prefill")!=="0"}catch(e){}
+// background voicing yields while the learner answers, and while playback itself needs the voice server
+// (sentence-by-sentence playback, or a lecture still being built), so the two never compete for the server
+function bgHold(){try{if(answering())return true;if(!player.on||player.paused)return false;if(player.busy)return true;const it=player.items[player.i];if(!it)return false;if(it.kind==="LF")return !!it.partial;if(it.kind==="UF")return !it.src;
+  return (player.segs||[]).some(x=>x.t==="en"||x.t==="ko"||(x.t==="file"&&/^fs:/.test(x.src||"")))}catch(e){return false}}
 // listening time: count while the player is actually running; persisted every 5 minutes
 let listenTick=0;setInterval(()=>{if(!player.on||player.paused)return;S.usage=S.usage||{};S.usage.listen=(S.usage.listen||0)+30;if(++listenTick%10===0)save()},30000);
 // keep checking for sentences without a natural-voice recording (new cards, new scripts, edited translations)
@@ -1296,7 +1302,13 @@ function clipSentences(){const out={};const add=t=>{for(const sn of splitSent(t)
   // polished model answers of the 10 latest mock tests (about 120 sentences a test)
   POL_H.clear();for(const l of S.log.filter(l=>l.kind==="mock"&&(l.pq||[]).some(q=>q&&q.pol)).slice(-10))for(const q of l.pq||[])if(q&&q.pol)for(const sn of splitSent(q.pol.en)){const h=txtHash(sn);if(!out[h])POL_H.add(h);out[h]=sn}
   // my own expression cards (added from feedback) have no studio recording: record them as whole phrases
-  for(const c of (S.custom||[])){const t=String(c&&c.en||"").replace(/___/g,"something").trim();if(/[a-z]/i.test(t))out[txtHash(t)]=t}return out}
+  for(const c of (S.custom||[])){const t=String(c&&c.en||"").replace(/___/g,"something").trim();if(/[a-z]/i.test(t))out[txtHash(t)]=t}
+  // example sentences (expression cards, weak-point drill, practice records): current voice only, like polished answers
+  const ext=t=>{for(const sn of splitSent(String(t||"").replace(/___/g,"something"))){if(!/[a-z]/i.test(sn))continue;const h=txtHash(sn);if(!out[h]){POL_H.add(h);out[h]=sn}}};
+  for(const c of [...CARDS,...(S.custom||[])])if(c&&c.ex)ext(c.ex);
+  for(const P of DRILL_PATS){for(const x of P.ex||[])ext(x[0]);for(const x of P.items||[])ext(x[1]);for(const x of P.qs||[]){ext(x[0]);ext(x[1])}}
+  for(const l of S.log.filter(l=>l&&l.kind==="practice").slice(-30)){ext(l.model);for(const x of l.kx||[])if(x){ext(x.en);ext(x.ex)}}
+  return out}
 function clipMissing(){const all=clipSentences();return Object.entries(all).filter(([h,sn])=>!CLIPS.idx.has(h)||(transOf(sn)&&!koFresh(h,sn)))}
 function isMp3(u8){return u8&&u8.length>500&&((u8[0]===0x49&&u8[1]===0x44&&u8[2]===0x33)||(u8[0]===0xFF&&(u8[1]&0xE0)===0xE0))}
 async function ttsSrvDiag(log){const u=TTS_URL;log("주소: "+(u||"(비어 있음)")+" · 앱 위치: "+location.origin);
@@ -1308,23 +1320,27 @@ try{const t0=Date.now();const u8=await ttsFetch("Hello! This is a voice test.","
 catch(x){const m=String(x.message||x);log("③ 음성 생성 ✗ — "+m);if(/403/.test(m))log("   → Microsoft가 Cloudflare 서버의 요청을 거절했어요 (서버 쪽 문제, 앱/주소 문제 아님)");else if(/forbidden origin/.test(m))log("   → 이 앱 주소가 Worker 허용 목록에 없어요");}}
 async function ttsFetch(text,tag){let err;for(let k=0;k<6;k++){try{return await ttsFetch1(text,tag)}catch(e){err=e;if(!/ 403|429|50[234]/.test(String(e.message||e)))throw e;await new Promise(r=>setTimeout(r,400*(k+1)))}}throw err}
 async function ttsFetch1(text,tag){const r=await fetch(TTS_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(tag==="f"?{text,tag,voice:"en-US-EmmaMultilingualNeural",rate:"-8%"}:{text,tag})});if(!r.ok)throw new Error("tts "+r.status+" "+(await r.text()).slice(0,400));const u8=new Uint8Array(await r.arrayBuffer());if(!isMp3(u8))throw new Error("tts 응답이 mp3가 아님 ("+u8.length+"B)");return u8}
-async function clipSync(force){if(clipJob.on||!WEB||!cloud.ref||!TTS_URL||!navigator.onLine)return;let todo=clipMissing();if(!todo.length)return;{const want=new Map();let i=0;const its=player.on?[...player.items.slice(player.i),...player.items.slice(0,player.i)]:[];for(const it of its)for(const sn of splitSent(it.en||""))if(!want.has(txtHash(sn)))want.set(txtHash(sn),i++);todo.sort((a,b)=>(want.has(a[0])?want.get(a[0]):1e9)-(want.has(b[0])?want.get(b[0]):1e9))}
+async function clipSync(force){if(!force&&!PREFILL)return;if(clipJob.on||!WEB||!cloud.ref||!TTS_URL||!navigator.onLine)return;let todo=clipMissing();if(!todo.length)return;{const want=new Map();let i=0;const its=player.on?[...player.items.slice(player.i),...player.items.slice(0,player.i)]:[];for(const it of its)for(const sn of splitSent(it.en||""))if(!want.has(txtHash(sn)))want.set(txtHash(sn),i++);todo.sort((a,b)=>(want.has(a[0])?want.get(a[0]):1e9)-(want.has(b[0])?want.get(b[0]):1e9))}
   clipJob.on=true;clipJob.lastRun=Date.now();clipJob.lastErr="";clipJob.done=0;clipJob.total=todo.length;clipJob.err=0;clipJob.last="";const upd=()=>{const el=$("#clipst");if(el)el.replaceChildren(clipStatus())};upd();
   const col=cloud.ref.collection("clips");const idxRef=cloud.ref.collection("meta").doc("clipidx");
-  for(const [h,sn] of todo){if(!player||!cloud.ref)break;try{const ko=transOf(sn);const doc={h,en:sn,t:Date.now()};const has=CLIPS.idx.has(h);
+  for(const [h,sn] of todo){if(!player||!cloud.ref)break;
+    if(answering()||(!force&&bgHold())){const l0=clipJob.last;clipJob.last="재생·답변 중이라 잠시 쉬는 중";upd();while(answering()||(!force&&bgHold()))await new Promise(r=>setTimeout(r,5000));clipJob.last=l0;upd()}
+    if(!force&&!PREFILL)break;await new Promise(r=>setTimeout(r,250));try{const ko=transOf(sn);const doc={h,en:sn,t:Date.now()};const has=CLIPS.idx.has(h);
       for(const tag of (has?["ko"]:POL_H.has(h)?[AUD.tag==="f"?"f":"m"]:["m","f","ko"])){const text=tag==="ko"?ko:sn;if(!text)continue;let bytes;try{bytes=await ttsFetch(text,tag)}catch(e){if(tag===(AUD.tag==="f"?"f":"m"))throw e;audLog.push("녹음 "+tag+" 실패(건너뜀): "+String(e.message||e).slice(0,60));continue}doc[tag]=firebase.firestore.Blob.fromUint8Array(bytes);
         try{const cache=await caches.open("oss-clips");await cache.put("/clip/"+tag+"/"+h,new Response(new Blob([bytes],{type:"audio/mpeg"})));delete CLIPS.urls[tag+"/"+h]}catch(e){}}
       const koOk=!!(ko&&doc.ko);if(koOk)doc.kt=ko;await col.doc(h).set(doc,{merge:true});const kh=koOk?koHash(ko):"";await idxRef.set({hashes:firebase.firestore.FieldValue.arrayUnion(h),t:Date.now(),...(kh?{kh:{[h]:kh}}:{})},{merge:true});CLIPS.idx.add(h);if(kh)CLIPS.kh[h]=kh;clipJob.done++;clipJob.last=sn.slice(0,40)}
     catch(e){clipJob.err++;clipJob.last="실패: "+(e.message||e);clipJob.lastErr=(e.code?e.code+" ":"")+(e.message||String(e)).slice(0,120);if(clipJob.err>=3&&clipJob.done===0)break;if(/403/.test(clipJob.lastErr||"")&&clipJob.err>=2)break}
     upd()}
   clipJob.on=false;if(clipJob.err&&/403/.test(clipJob.lastErr||"")){clipJob.retryAt=Date.now()+10*60e3;clearTimeout(clipJob.rt);clipJob.rt=setTimeout(()=>clipSync(false),10*60e3)}else clipJob.retryAt=0;upd();if(clipJob.done)toast("자연스러운 음성 "+clipJob.done+"문장 준비됨")}
+function prefillToggle(){const cb=h("input",{type:"checkbox"});cb.checked=PREFILL;cb.onchange=()=>{PREFILL=cb.checked;try{localStorage.setItem("oss_prefill",PREFILL?"1":"0")}catch(e){}toast(PREFILL?"앱이 열려 있는 동안 음성을 미리 만들어요":"음성 미리 만들기를 껐어요 · 들을 때 만들어요");if(PREFILL){setTimeout(()=>clipSync(false),500);setTimeout(()=>lecPrebuild(),3000)}};
+  return h("label",{class:"muted small",style:"display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin-top:4px"},cb,"앱이 열려 있는 동안 모든 음성 미리 만들기 (재생·답변 중엔 쉬어요)")}
 function clipStatus(){const miss=clipMissing().length;const n=clipSentences();const total=Object.keys(n).length;
   if(!WEB)return h("span",{class:"muted small"},"");
   if(!TTS_URL)return h("span",{class:"muted small"},"음성 서버 주소가 없어 기기 음성으로 읽어요 (설정 → 음성 서버)");
   if(!cloud.ref)return h("span",{class:"muted small"},"로그인하면 스크립트 문장을 자연스러운 음성으로 자동 녹음해요");
   if(clipJob.on)return h("span",{class:"small",style:"color:var(--accent)"},"🎙 자동 녹음 중 "+clipJob.done+"/"+clipJob.total+(clipJob.err?" (실패 "+clipJob.err+")":"")+" · "+clipJob.last);
   if(miss)return h("span",{class:"row",style:"flex-wrap:wrap"},h("span",{class:"small"},"🎙 자연스러운 음성 녹음 안 된 문장 "+miss+"/"+total+(clipJob.retryAt&&clipJob.retryAt>Date.now()?" · 대기 중":clipJob.lastRun?" · 마지막 시도 "+new Date(clipJob.lastRun).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"}):"")),h("button",{class:"btn sm",onclick:()=>clipSync(true)},"지금 녹음"),clipJob.lastErr?h("span",{class:"small",style:"color:var(--bad);width:100%"},/403/.test(clipJob.lastErr)?"음성 서비스(Microsoft)가 잠시 요청을 거절하고 있어요. "+(clipJob.retryAt?new Date(clipJob.retryAt).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})+"에 자동으로 다시 시도해요. ":"")+"녹음 안 된 문장은 그동안 기기 음성으로 읽어요.":"마지막 오류: "+clipJob.lastErr):null);
-  return h("span",{class:"chip good"},"스크립트·내 표현 "+total+"문장 모두 자연스러운 음성 준비됨")}
+  return h("span",{class:"chip good"},"스크립트·표현·예문 "+total+"문장 모두 자연스러운 음성 준비됨")}
 const txtSrc=(text,lang="en")=>{const t=lang==="ko"?"ko":AUD.tag;if(t==="off")return null;const h=txtHash(text);/* text = the English sentence, also for its Korean clip */
   if(AUD.txt[t]&&AUD.txt[t][h])return "audio/s/"+t+"/"+h+".mp3";
   if(CLIPS.idx.has(h)&&!(CLIPS.bad&&CLIPS.bad.has(h))&&(t!=="ko"||koFresh(h,text)))return "fs:"+t+"/"+h;return null};
@@ -1383,6 +1399,7 @@ function voiceCard(){
   return h("div",{class:"card",id:"voicecard"},h("div",{class:"hdr"},h("h3",{},"음성 선택"),h("div",{class:"row"},prev,testBtn)),dlog,
     h("p",{class:"muted small"},"시험 질문·표현카드와 그 한국어 해석은 Microsoft 신경망 음성(Andrew/Ava, 한국어 SunHi)으로 녹음되어 재생돼요. 녹음이 없는 모범답안·스크립트·내 자료는 아래 기기 음성을 씁니다."),
     h("label",{class:"f"},"녹음 음성 (질문·표현카드)",recSel),
+    WEB?h("div",{style:"margin:-4px 0 8px"},prefillToggle(),h("div",{class:"small",style:"margin-top:4px"},clipStatus())):null,
     h("div",{class:"row"},h("button",{class:"btn sm",onclick:()=>speak("Hi, I'm calling to ask about the gym membership. Could you tell me what time it opens on weekends?",{key:"rp_gym_11"})},"▶ 녹음 음성 들어보기")),
     h("p",{class:"eyebrow",style:"margin-top:4px"},"기기 음성 (그 외)"),
     h("div",{class:"row"},fb("all"),fb("m"),fb("f"),h("span",{class:"muted small"},vs.length+"개 영어 음성"),h("button",{class:"btn sm ghost",onclick:()=>{speechSynthesis.getVoices();setTimeout(()=>{tts.voice=pickVoice();render();toast(ttsVoices().length+"개 음성을 다시 읽었어요")},300)}},"목록 새로고침")),
@@ -2227,11 +2244,16 @@ const lecKo=()=>1.1,lecEn=()=>1;
 // lecture speed is relative to the app's normal voice speed (English -8%, Korean -5% on the voice server), so 1x sounds like the rest of the app
 const LEC_BASE={ko:0.95,en:0.92};const pct=(x,base)=>{const v=Math.round((x*(base||1)-1)*100);return (v>=0?"+":"")+v+"%"};
 const lecClipKey=(text,lang,speed)=>{const tag=lang==="ko"?"ko":AUD.tag==="f"?"f":"m";const rate=pct(speed,lang==="ko"?LEC_BASE.ko:LEC_BASE.en);return "/lect/"+tag+"/"+rate+"/"+(lang==="ko"?"k"+koHash(text):txtHash(text))};
+// lecture/unit pieces are also kept in the account (clips collection, "L~" ids), so another device joins them instead of voicing again
+const lcRef=k=>cloud.ref.collection("clips").doc("L~"+k.slice(1).replace(/\//g,"~").replace(/%/g,"p").replace(/\+/g,"P"));
+async function lcGet(k){if(!cloud.ref)return null;try{const d=await lcRef(k).get();const v=d.exists&&d.data().b;if(!v)return null;const u8=v.toUint8Array?v.toUint8Array():v;return isMp3(u8)?u8:null}catch(e){return null}}
+function lcPut(k,u8){if(!cloud.ref||!u8||u8.length>900000)return;try{lcRef(k).set({b:firebase.firestore.Blob.fromUint8Array(u8),t:Date.now()}).catch(()=>{})}catch(e){}}
 async function lecClip(text,lang,speed){const tag=lang==="ko"?"ko":AUD.tag==="f"?"f":"m";const rate=pct(speed,lang==="ko"?LEC_BASE.ko:LEC_BASE.en);const k=lecClipKey(text,lang,speed);
   const cache=await (self.caches?caches.open("oss-clips").catch(()=>null):null);if(cache){try{const hit=await cache.match(k);if(hit)return new Uint8Array(await hit.arrayBuffer())}catch(e){}}
+  {const c=await lcGet(k);if(c){if(cache)cache.put(k,new Response(c)).catch(()=>{});return c}}
   const body=tag==="f"?{text,tag,voice:"en-US-EmmaMultilingualNeural",rate}:{text,tag,rate};
   const r=await fetch(TTS_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok)throw new Error("tts "+r.status);
-  const u8=new Uint8Array(await r.arrayBuffer());if(!isMp3(u8))throw new Error("tts 응답이 mp3가 아님");if(cache)cache.put(k,new Response(u8)).catch(()=>{});return u8}
+  const u8=new Uint8Array(await r.arrayBuffer());if(!isMp3(u8))throw new Error("tts 응답이 mp3가 아님");if(cache)cache.put(k,new Response(u8)).catch(()=>{});lcPut(k,u8);return u8}
 const lecKey=lec=>"/lec/"+lec.ts+"_v4_"+lecKo()+"_"+lecEn()+"_"+(AUD.tag==="f"?"f":"m");const LECP={};
 // one build per lecture at a time (the background job and a ▶ press share it)
 // onPart(r) gets a playable file of the parts finished so far (start listening before the whole lecture is voiced)
@@ -2251,12 +2273,12 @@ function lecBgStatus(){if(!WEB)return "";if(LECBG.on&&!String(LECBG.curKey||"").
   return h("span",{class:"small "+(r===n?"":"muted")},(r===n?"🔊 강의 "+n+"개 모두 음성 준비됨 (현재 속도)":"🔊 음성 준비됨 "+r+"/"+n+(LECBG.err?" · "+LECBG.err:" · 앱이 열려 있는 동안 자동으로 만들어요"))+mb)}
 // background voicing waits while the learner is answering (mic on or a mock test running)
 const answering=()=>(typeof MIC!=="undefined"&&MIC.active>0)||(typeof mock!=="undefined"&&!!mock&&!mock.result);
-async function lecPrebuild(){if(LECBG.on||!WEB||!TTS_URL||!navigator.onLine||answering())return;const cache=await (self.caches?caches.open("oss-clips").catch(()=>null):null);if(!cache)return;
+async function lecPrebuild(){if(!PREFILL||LECBG.on||!WEB||!TTS_URL||!navigator.onLine||answering())return;const cache=await (self.caches?caches.open("oss-clips").catch(()=>null):null);if(!cache)return;
   const lecs=[...S.log.filter(l=>l.kind==="mock"&&l.lec).slice().reverse().map(l=>l.lec),...unitList().map(x=>unitLec(x.u))];const todo=[];
   for(const lec of lecs){const k=lecKey(lec);if(LECBG.ready[k])continue;try{if(await cache.match(k)&&await cache.match(k+"_m")){LECBG.ready[k]=1;continue}}catch(e){}todo.push(lec)}
   if(!todo.length){lecBgUpd();return}
   LECBG.on=true;LECBG.total=todo.length;LECBG.done=0;LECBG.err="";
-  for(const lec of todo){while(answering())await new Promise(r=>setTimeout(r,30e3));const k=lecKey(lec);LECBG.cur=lec.title;LECBG.curKey=k;lecBgUpd();
+  for(const lec of todo){while(answering()||bgHold())await new Promise(r=>setTimeout(r,15e3));if(!PREFILL)break;const k=lecKey(lec);LECBG.cur=lec.title;LECBG.curKey=k;lecBgUpd();
     try{const had=!!LECF[k];const r=await lectureFile(lec);if(!r.miss)LECBG.ready[k]=1;else LECBG.err="음성 서버가 일부 문장을 거절해 나중에 다시 시도해요";
       if(!had&&LECF[k]&&!(player.on&&player.lecTs===lec.ts)){try{URL.revokeObjectURL(LECF[k].url)}catch(e){}delete LECF[k]}}
     catch(e){LECBG.err="음성 만들기 실패: "+String(e.message||e).slice(0,60);audLog.push("강의 미리 만들기 실패: "+(e.message||e))}
@@ -2646,7 +2668,7 @@ function playerStep(){if(!player.on||player.paused)return;const it=player.items[
     {const nx=player.segs[player.si+1];if(nx&&nx.t==="en"&&nx.text&&!nx.noUp)natUrl(nx.text)}return}
   if(seg.t==="ko"&&!seg.noUp&&!slow(seg.text)&&WEB&&TTS_URL&&navigator.onLine&&seg.text){player.segs.slice(player.si+1,player.si+4).forEach(x=>{if(x.t==="ko"&&x.text&&!slow(x.text))natFetch(x.text,"ko").catch(()=>{});else if(x.t==="en"&&x.text&&!x.noUp)natUrl(x.text).catch(()=>{})});player.busy=true;fillWait(natFetch(seg.text,"ko"),tok,9000,seg.text).then(u=>{player.busy=false;if(!player.on||player.paused||tok!==player.tok)return;if(!u){seg.noUp=true;playerStep();return}
       audPlay(u,{rate:koR(),onend:after,onerror:()=>{if(!player.on||tok!==player.tok)return;seg.noUp=true;playerStep()}})});return}
-  if(document.hidden&&player.lecture&&tts.ok){player.paused=true;player.hidPause=true;audLog.push("백그라운드: 기기 음성은 재생 불가 → 강의 일시정지");try{navigator.mediaSession.playbackState="paused"}catch(e){}return}
+  if(document.hidden&&player.lecture&&tts.ok){audLog.push("백그라운드: 음성 없는 줄 건너뜀 (멈추지 않음) · "+String(seg.text||"").slice(0,30));after();return}
   if(!tts.ok||document.hidden){after();return}
   const u=new SpeechSynthesisUtterance(seg.t==="ko"?seg.text:ttsText(seg.text));
   if(seg.t==="ko"){const kv=koVoice();u.lang="ko-KR";if(kv)u.voice=kv;u.rate=koR()}else{u.lang=tts.voice?.lang||"en-US";if(tts.voice)u.voice=tts.voice;u.rate=tts.rate}u.pitch=1;
@@ -2852,7 +2874,7 @@ function vPlayer(){const o=player.opts;o.mtopics=o.mtopics||[];const saveO=()=>{
       nCardTodo?h("button",{class:"btn",onclick:e=>unitsFromCards(e.currentTarget)},"표현카드 유닛 5개 만들기 ("+nCardTodo+"개 남음)"):null):
       h("p",{class:"muted small",style:"margin-top:8px"},"새 유닛은 Claude 앱에서 만들어요. 모의시험 자세한 피드백을 만들면 새 실수로 유닛이 자동으로 생기고, 표현카드 유닛도 거기서 만들 수 있어요."),
     h("div",{class:"note"},"한 표현마다 핵심 표현 → 응용 문장 3개 → 미니 답변 순서로, 문장마다 영어 → 한국어 → 영어로 들려줘요. 최근 모의시험에서 자주 틀린 표현이 먼저 나오고, '익숙해요'를 누른 표현은 세 바퀴에 한 번만 나와요. "+(WEB?"웹에서는 화면을 꺼도 이어서 재생돼요.":"Claude 앱 안에서는 기기 음성으로 읽어서, 일하면서 들으려면 웹 앱이 좋아요."))];
-  const clipLine=WEB?h("div",{id:"clipst",class:"note",style:"align-items:center;margin:0"},clipStatus()):null;
+  const clipLine=WEB?h("div",{},h("div",{id:"clipst",class:"note",style:"align-items:center;margin:0"},clipStatus()),prefillToggle()):null;
   const scriptOpts=[h("p",{class:"eyebrow"},"주제 선택 · 스크립트 탭에서 만든 내 스크립트 "+nScripts+"개"),
     sts.length?topicPick:h("p",{class:"muted small"},"저장된 스크립트가 아직 없어요. 스크립트 탭에서 주제별로 만들면 여기에 나타납니다."),
     h("div",{class:"cks"},ck("withQ","질문도 같이 듣기"),ck("shuffle","섞기")),
