@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261207-141112-ca4312" data-rel="323">
+<html lang="ko" data-build="20261207-150010-19a0dc" data-rel="324">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -1288,7 +1288,7 @@ const clipJob={on:false,done:0,total:0,err:0,last:""};
 let PREFILL=true;try{PREFILL=localStorage.getItem("oss_prefill")!=="0"}catch(e){}
 // background voicing yields while the learner answers, and while playback itself needs the voice server
 // (sentence-by-sentence playback, or a lecture still being built), so the two never compete for the server
-function bgHold(){try{if(answering())return true;if(!player.on||player.paused)return false;if(player.busy)return true;const it=player.items[player.i];if(!it)return false;if(it.kind==="LF")return !!it.partial;if(it.kind==="UF")return !it.src;
+function bgHold(){try{if(answering())return true;if(!player.on||player.paused)return false;if(player.bunBuilding)return true;if(player.bun&&!player.busy)return false;if(player.busy)return true;const it=player.items[player.i];if(!it)return false;if(it.kind==="LF")return !!it.partial;if(it.kind==="UF")return !it.src;
   return (player.segs||[]).some(x=>x.t==="en"||x.t==="ko"||(x.t==="file"&&/^fs:/.test(x.src||"")))}catch(e){return false}}
 // listening time: count while the player is actually running; persisted every 5 minutes
 let listenTick=0;setInterval(()=>{if(!player.on||player.paused)return;S.usage=S.usage||{};S.usage.listen=(S.usage.listen||0)+30;if(++listenTick%10===0)save()},30000);
@@ -1345,7 +1345,7 @@ const txtSrc=(text,lang="en")=>{const t=lang==="ko"?"ko":AUD.tag;if(t==="off")re
   if(AUD.txt[t]&&AUD.txt[t][h])return "audio/s/"+t+"/"+h+".mp3";
   if(CLIPS.idx.has(h)&&!(CLIPS.bad&&CLIPS.bad.has(h))&&(t!=="ko"||koFresh(h,text)))return "fs:"+t+"/"+h;return null};
 let audCb=null;
-const audLog=[];
+const audLog=[];audLog.push=function(...a){const d=new Date();const ts=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")+":"+String(d.getSeconds()).padStart(2,"0");const r=Array.prototype.push.apply(this,a.map(x=>ts+(document.hidden?" [백그라운드] ":" ")+x));while(this.length>40)this.shift();return r};
 function audPlay(src,{rate=1,onend=null,onerror=null}={}){const a=audEl();audCb=onend;const t0=Date.now();a.onended=()=>{audLog.push(src.split("/").pop()+" ok "+((Date.now()-t0)/1000).toFixed(1)+"s");if(audLog.length>30)audLog.shift();const cb=audCb;audCb=null;cb&&cb()};
   a.onerror=()=>{audLog.push(src.split("/").pop().slice(0,24)+" ERR"+(a.error?.code||"")+" "+((Date.now()-t0)/1000).toFixed(1)+"s");const cb=audCb;audCb=null;if(onerror)onerror();else cb&&cb()};
   AUD.own=Date.now();
@@ -2559,10 +2559,10 @@ function buildPlaylist(){const o=Object.assign({},player.opts,{mode:player.src||
   if(o.cards)for(const c of [...CARDS,...S.custom])items.push({kind:"C",key:c.c==="custom"?null:c.id,label:CAT[c.c]||"내 표현",en:c.en.replace(/___/g,"something"),ko:c.ko,ex:c.ex||""});
   return o.shuffle?pick(items,items.length):items}
 function savedPos(){try{const p=JSON.parse(localStorage.getItem("opic30_pos")||"null");if(p&&p.mode===player.opts.mode&&Array.isArray(p.items)&&p.items.length&&Date.now()-p.ts<6*3600e3&&p.i<p.items.length)return p}catch(e){}return null}
-function playerStart(resume){PLAYTOK++;try{localStorage.removeItem("oss_lecpos")}catch(e){}player.lecture=null;player.lecTs=null;player.src=player.opts.mode;clearTimeout(player.t);player.t=null;player.tok=(player.tok||0)+1;if(!resume&&player.opts.mode==="sent")player.opts.uonly="";if(!tts.ok&&!Object.keys(AUD.man).length){toast("이 브라우저는 음성 재생을 지원하지 않아요");return}
+function playerStart(resume){PLAYTOK++;bunReset();try{localStorage.removeItem("oss_lecpos")}catch(e){}player.lecture=null;player.lecTs=null;player.src=player.opts.mode;clearTimeout(player.t);player.t=null;player.tok=(player.tok||0)+1;if(!resume&&player.opts.mode==="sent")player.opts.uonly="";if(!tts.ok&&!Object.keys(AUD.man).length){toast("이 브라우저는 음성 재생을 지원하지 않아요");return}
   const pos=resume===true?savedPos():null;player.items=pos?pos.items:buildPlaylist();if(!player.items.length){toast("재생할 항목이 없어요. 아래에서 내용을 선택하세요");return}
   player.loop=0;player.busy=false;player.on=true;player.paused=false;player.i=pos?pos.i:0;player.segs=pos?buildSegs(player.items[pos.i]):[];player.si=pos?Math.min(pos.si,Math.max(0,player.segs.length-1)):0;ttsStop();wakeLock(true);keepAlive(true);playerStep();mediaSession();renderMini();if(view==="listen")render()}
-function playerStop(){player.lecture=null;player.lecTs=null;player.src=null;try{localStorage.removeItem("opic30_pos")}catch(e){}player.sys=false;clearInterval(player.sysT);player.on=false;player.paused=false;clearTimeout(player.t);player.t=null;ttsStop();wakeLock(false);keepAlive(false);try{navigator.mediaSession.playbackState="none"}catch(e){}renderMini();if(view==="listen")render()}
+function playerStop(){bunReset();player.lecture=null;player.lecTs=null;player.src=null;try{localStorage.removeItem("opic30_pos")}catch(e){}player.sys=false;clearInterval(player.sysT);player.on=false;player.paused=false;clearTimeout(player.t);player.t=null;ttsStop();wakeLock(false);keepAlive(false);try{navigator.mediaSession.playbackState="none"}catch(e){}renderMini();if(view==="listen")render()}
 function playerPause(){if(!player.on)return;player.sys=false;clearInterval(player.sysT);player.paused=!player.paused;clearTimeout(player.t);player.t=null;if(player.paused){audStop();if(tts.ok)speechSynthesis.cancel();keepAlive(false)}else{keepAlive(true);playerStep()}mediaSession();renderMini();if(view==="listen")ppUpd()}
 // pause/resume only changes the play buttons — no full redraw, so the page does not flash
 function ppUpd(){const ms=document.querySelectorAll("[data-pp]");if(!ms.length){render();return}ms.forEach(b=>{b.textContent=b.dataset.pp==="m"?(player.paused?"▶ 이어서":"⏸ 일시정지"):(player.paused?"▶":"⏸")});lecMark(true)}
@@ -2613,6 +2613,60 @@ function prefetchItem(it){if(!it||!WEB)return;try{for(const x of buildSegs(it).s
   if(x.t==="file"&&/^fs:/.test(x.src)){const [t2,h2]=x.src.slice(3).split("/");clipUrl(t2,h2)}
   else if(x.t==="en"&&x.text&&!x.noUp&&TTS_URL&&navigator.onLine&&AUD.tag!=="off")natUrl(x.text).catch(()=>{});
   else if(x.t==="ko"&&x.text&&TTS_URL&&navigator.onLine){const f=x.en&&txtSrc(x.en,"ko");if(f&&/^fs:/.test(f)){const [t2,h2]=f.slice(3).split("/");clipUrl(t2,h2)}else if(!f)natFetch(x.text,"ko").catch(()=>{})}}}catch(e){}}
+/* ---- bundled playback (web): a few minutes of sentences, pauses, repeats and translations joined into ONE mp3,
+   so iOS never has to start a new clip between sentences while the page is in the background ---- */
+const BUN_KINDS={A:1,Q:1,C:1};
+function bunOK(it){return WEB&&!!TTS_URL&&AUD.tag!=="off"&&navigator.onLine&&!player.lecture&&it&&BUN_KINDS[it.kind]&&!it._noBun&&(+player.opts.repeat)!==0&&Date.now()-(player.bunFail||0)>60e3}
+function bunReset(){for(const B of [player.bun]){if(B&&B.url)try{URL.revokeObjectURL(B.url)}catch(e){}}const q=player.bunQ;if(q)q.p.then(B=>{if(B&&B!==player.bun&&B.url)try{URL.revokeObjectURL(B.url)}catch(e){}}).catch(()=>{});player.bun=null;player.bunQ=null}
+const u8Of=async u=>new Uint8Array(await (await fetch(u)).arrayBuffer());
+const bunTO=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
+async function bunSeg(x,kr){
+  const ko1=Math.abs(kr-1)<0.04;const koV=t=>ko1?natFetch(t,"ko").then(u=>u&&u8Of(u)):lecClip(t,"ko",kr);
+  const get=async()=>{
+    if(x.t==="wait")return mp3Silence(x.ms/1000);
+    if(x.t==="file"){const m=/silence_(\d+)/.exec(x.src||"");if(m)return mp3Silence(+m[1]);
+      const isKo=!x.text&&!!x.ko;if(isKo&&!ko1)return koV(x.ko);
+      if(/^fs:/.test(x.src)){const [tg,hh]=x.src.slice(3).split("/");const u=await clipUrl(tg,hh);if(u)return u8Of(u);return isKo?koV(x.ko):x.text?natUrl(x.text).then(u=>u&&u8Of(u)):null}
+      return u8Of(x.src)}
+    if(x.t==="en"&&x.text)return natUrl(x.text).then(u=>u&&u8Of(u));
+    if(x.t==="ko"&&x.text)return koV(x.text);
+    return null};
+  for(let k=0;k<2;k++){try{const b=await bunTO(get(),20000);const f=b&&(x.t==="wait"||/silence_/.test(x.src||"")?b:mp3Frames(b));if(f&&f.length>=MP3F*2)return f}catch(e){}}return null}
+async function bunPool(fns,n){const out=new Array(fns.length);let k=0;await Promise.all(Array.from({length:n},async()=>{while(k<fns.length){const j=k++;out[j]=await fns[j]()}}));return out}
+async function bunBuild(i0,items,budget){player.bunBuilding=(player.bunBuilding||0)+1;const T0=Date.now();
+  try{const kr=koR()/(tts.rate||1);const parts=[],marks=[],segs={};let t=0,i=i0,miss=0;
+    while(i<items.length&&(i===i0||t<budget)&&i-i0<12){const it=items[i];if(!BUN_KINDS[it.kind])break;const ss=buildSegs(it);segs[i]=ss;
+      const bufs=await bunPool(ss.map(x=>()=>bunSeg(x,kr)),3);
+      ss.forEach((x,si)=>{marks.push({i,si,t});const b=bufs[si];if(b){parts.push(b);t+=b.length/MP3F*MP3S}else if(!(x.t==="file"&&/silence_/.test(x.src||"")))miss++});i++}
+    if(!parts.length||t<1)return null;
+    audLog.push("묶음 준비 "+(i0+1)+"~"+i+"번 · "+Math.round(t)+"초 분량 · 빠진 음성 "+miss+" · "+((Date.now()-T0)/1000).toFixed(1)+"초 걸림");
+    return {from:i0,to:i-1,items,url:URL.createObjectURL(new Blob(parts,{type:"audio/mpeg"})),marks,segs,dur:t}}
+  catch(e){audLog.push("묶음 만들기 실패: "+(e.message||e));return null}finally{player.bunBuilding--}}
+function bunGet(i,budget){const q=player.bunQ;if(q&&q.from===i&&q.items===player.items)return q.p;const p=bunBuild(i,player.items,budget);player.bunQ={from:i,items:player.items,p};return p}
+function bunMark(B,i,si){let m=null;for(const x of B.marks){if(x.i===i&&x.si<=si)m=x;if(x.i>i)break}return m}
+function bunTick(){const B=player.bun;const a=AUD.el;if(!B||!a||!player.on||a.src!==B.url||B.items!==player.items)return;const t=a.currentTime;let m=B.marks[0];for(const x of B.marks){if(x.t<=t+0.05)m=x;else break}
+  if(!m||(m.i===player.i&&m.si===player.si&&player.segs===B.segs[m.i]))return;const newItem=m.i!==player.i;player.i=m.i;player.segs=B.segs[m.i];player.si=m.si;player.cur=player.segs[m.si];
+  try{localStorage.setItem("opic30_pos",JSON.stringify({ts:Date.now(),mode:player.src||player.opts.mode,i:player.i,si:player.si,items:player.items}))}catch(e){}
+  if(view==="listen"&&!document.hidden)updateNow();if(newItem){renderMini();mediaSession()}}
+async function bunPlay(){const tok=player.tok=(player.tok||0)+1;const i=player.i;const si=player.segs&&player.segs.length?player.si:0;let B=player.bun;
+  if(!(B&&B.items===player.items&&B.from<=i&&i<=B.to)){
+    const pending=player.bunQ&&player.bunQ.from===i&&player.bunQ.items===player.items;
+    player.segs=buildSegs(player.items[i]);player.si=Math.min(si,player.segs.length-1);player.cur=player.segs[player.si];if(view==="listen"&&!document.hidden)updateNow();renderMini();mediaSession();
+    player.busy=true;const nb=await fillWait(bunGet(i,pending?180:45),tok,60000);player.busy=false;
+    if(!player.on||player.paused||tok!==player.tok){return}
+    if(!nb){audLog.push("묶음을 못 만들어 문장별 재생으로");player.bunFail=Date.now();player.bunQ=null;player.items[i]._noBun=true;player.segs=[];player.si=0;playerStep();return}
+    if(player.bun&&player.bun!==nb)try{URL.revokeObjectURL(player.bun.url)}catch(e){}player.bun=B=nb;if(player.bunQ&&player.bunQ.from===i)player.bunQ=null}
+  const m=bunMark(B,i,si)||B.marks[0];player.i=m.i;player.segs=B.segs[m.i];player.si=m.si;player.cur=player.segs[m.si];
+  const a=audEl();if(!a._bunT){a._bunT=1;a.addEventListener("timeupdate",bunTick)}
+  if(m.t>0.05)AUD.seek={t:m.t,until:Date.now()+8000};
+  audLog.push("묶음 재생 "+(B.from+1)+"~"+(B.to+1)+"번"+(m.t>0.05?" · "+Math.round(m.t)+"초부터":""));
+  audPlay(B.url,{rate:tts.rate||1,onend:()=>bunEnd(B,tok),onerror:()=>{audLog.push("묶음 재생 실패 → 문장별 재생");if(tok!==player.tok||!player.on)return;player.bunFail=Date.now();player.bun=null;player.segs=[];player.si=0;playerStep()}});
+  if(view==="listen"&&!document.hidden)updateNow();renderMini();mediaSession();
+  // build the next bundle while this one plays, so the switch is immediate
+  if(B.to+1<player.items.length)setTimeout(()=>{if(player.on&&player.bun===B)bunGet(B.to+1,180)},1500)}
+function bunEnd(B,tok){if(!player.on||player.paused||tok!==player.tok)return;player.tok++;
+  if(B.items===player.items){player.i=B.to+1;if(player.i>=player.items.length){player.i=0;player.items=buildPlaylist();bunReset()}}
+  player.loop=0;player.segs=[];player.si=0;if(view==="listen"&&!document.hidden)render();playerStep()}
 const natHas=sn=>!!NAT.urls[(AUD.tag==="f"?"f":"m")+"/"+txtHash(sn)];
 function playerSkipItem(){player.skipN=(player.skipN||0)+1;audLog.push("녹음 안 된 문장 → 항목 건너뜀");
   player.loop=0;player.i=(player.i+1)%player.items.length;player.si=0;
@@ -2624,6 +2678,7 @@ function playerStep(){if(!player.on||player.paused)return;const it=player.items[
     fillWait(lectureFile(it.lec),tok,90000).then(f=>{player.busy=false;if(!player.on||player.paused||tok!==player.tok)return;
       if(!f){audLog.push("표현 유닛 음성 준비 실패 → 문장별 재생");Object.assign(it,{kind:"L",parts:it.lec.secs.flatMap(x=>x.parts)})}else Object.assign(it,{src:f.url,chapters:f.chapters,lines:f.lines,dur:f.dur,_pid:PAGEID});
       player.segs=[];player.si=0;playerStep()});return}}
+  if(bunOK(it)){bunPlay();return}
   if(!player.segs.length){player.segs=buildSegs(it);player.si=0;setTimeout(()=>prefetchItem(player.items[(player.i+1)%player.items.length]),1500);
     // English sentences without a recording: fetch them all first. If they cannot be made, then in the background (no device voice there)
     // skip the whole item instead of stuttering or playing only its Korean; in the foreground the device voice reads them.
