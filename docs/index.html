@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261208-101354-88c419" data-rel="328">
+<html lang="ko" data-build="20261208-103950-8eeea8" data-rel="329">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -515,7 +515,33 @@ const logKey=l=>l.ts?"t|"+l.kind+"|"+l.ts:logKey0(l);
 const logDead=(dead,l)=>dead.has(logKey(l))||dead.has(logKey0(l))||(!!l.ts&&dead.has(logKey0(l)+"|"+l.ts)); // older deletions used the longer keys
 // one record per creation time: copies that drifted apart (re-graded on one side) are folded into the newest one, keeping
 // detail, lecture and answers that only the other copy has
-const RATING_F=["level","lvRaw","lvPrev","score","sum","tier","perq","regAt"];
+const RATING_F=["level","lvRaw","lvPrev","score","sum","tier","perq","regAt","gh","bd"];
+// mock re-grading keeps the earlier gradings (newest first, at most GH_MAX) so a re-grade can be undone
+const GH_MAX=3;
+// "border": the adjacent level when the rating sits on a boundary (e.g. IM3 with border IH) — only a level one step away counts
+const bdNorm=(lv,b)=>{const i=LEVELS.indexOf(lvNorm(lv)),j=LEVELS.indexOf(lvNorm(b));return i>=0&&j>=0&&Math.abs(i-j)===1?LEVELS[j]:""};
+const bdTxt=b=>b?" ("+b+" 경계)":"";
+// per-question level counts, highest first: "IH 4 · IM3 10" (skipped questions have no level and are left out)
+function lvDist(pq){const c={};for(const p of pq||[]){const v=lvNorm(p&&(p.level||p.l));if(v)c[v]=(c[v]||0)+1}return Object.keys(c).sort((a,b)=>LEVELS.indexOf(b)-LEVELS.indexOf(a)).map(k=>k+" "+c[k]).join(" · ")}
+const tmd=t=>{if(!t)return "";const d=new Date(t);return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+// one grading of a mock test: everything a re-grade replaces (the learner's answers, corrections and lecture are never part of it)
+function gradeSnap(l0,l){const src=(l0.pq&&l0.pq.length)?l0:(l||l0);return {at:l0.regAt||l0.ts||Date.now(),level:l0.level||"",lvRaw:l0.lvRaw||"",score:l0.score??null,bd:l0.bd||"",sum:l0.sum||"",tier:l0.tier||null,perq:l0.perq||[],
+  tips:(l0.fixes||(l&&l.fixes)||[]).filter(f=>f&&!f.o&&f.w).map(f=>f.w),pq:(src.pq||[]).map(q=>q?{l:q.l||"",c:q.c||"",b:q.b||""}:null)}}
+function ghPush(l0,l){l0.gh=[gradeSnap(l0,l),...(l0.gh||l&&l.gh||[])].slice(0,GH_MAX)}
+// undo: the chosen earlier grading comes back, and the one it replaces is kept in its place (so it can be undone too)
+function gradeRevert(l0,l,i){const gh=l0.gh||l&&l.gh||[];const s=gh[i];if(!s)return;const cur=gradeSnap(l0,l);const base=(l0.pq&&l0.pq.length)?l0.pq:((l&&l.pq)||[]);
+  l0.level=s.level;l0.lvRaw=s.lvRaw;l0.score=s.score;l0.bd=s.bd||"";l0.sum=s.sum;l0.tier=s.tier;l0.perq=s.perq;
+  l0.fixes=[...(l0.fixes||(l&&l.fixes)||[]).filter(f=>f&&f.o),...(s.tips||[]).map(w=>({o:"",b:"",w}))];
+  l0.pq=base.map((q,k)=>q&&s.pq&&s.pq[k]?Object.assign({},q,{l:s.pq[k].l,c:s.pq[k].c,b:s.pq[k].b}):q);
+  l0.gh=[cur,...gh.filter((_,k)=>k!==i)].slice(0,GH_MAX);l0.regAt=Date.now();
+  save();toast("채점을 되돌렸어요: "+(cur.lvRaw||cur.level)+" → "+(s.lvRaw||s.level)+bdTxt(s.bd));render()}
+function rvBtn(l0,l,i){const b=h("button",{class:"btn sm ghost"},"되돌리기");let armed=0;
+  b.onclick=e=>{if(e&&e.stopPropagation)e.stopPropagation();if(Date.now()-armed<4000){b.disabled=true;gradeRevert(l0,l,i);return}armed=Date.now();b.textContent="한 번 더 누르면 되돌려요";setTimeout(()=>{if(b.isConnected&&!b.disabled)b.textContent="되돌리기"},4000)};return b}
+function gradeHist(l0,l){const gh=l0.gh||l.gh||[];if(!gh.length)return l.lvPrev?h("p",{class:"muted small"},"다시 채점됨 · 처음 판정 "+l.lvPrev):null;
+  const line=(s,lab)=>h("span",{class:"grow small"},lab+" · "+(s.lvRaw||s.level||"?")+bdTxt(s.bd)+(s.score!=null?" · "+s.score+"점":"")+(s.perq&&s.perq.length?" · 문항별 "+lvDist(s.perq):""));
+  return h("div",{style:"display:flex;flex-direction:column;gap:6px;margin:6px 0"},h("p",{class:"eyebrow",style:"margin:0"},"채점 기록 · 지난 채점 "+GH_MAX+"회까지 보관"),
+    h("div",{class:"row"},line(l0,"지금 ("+tmd(l0.regAt||l0.ts)+")")),
+    ...gh.map((s,i)=>h("div",{class:"row"},line(s,tmd(s.at)),rvBtn(l0,l,i))))}
 function dedupeLog(){const by=new Map();let n=0;const keep=[];
   for(const l of S.log){if(!l||!l.ts){keep.push(l);continue}const k=l.kind+"|"+l.ts;const cur=by.get(k);if(!cur){by.set(k,l);keep.push(l);continue}n++;
     const [win,lose]=(l.detAt||0)>(cur.detAt||0)?[l,cur]:[cur,l];
@@ -531,7 +557,7 @@ function mergeState(o,fromCloud){if(!o||typeof o!=="object")return;mergeUsage(o.
   setTimeout(()=>{if(dedupeLog()){save();render()}},0);
   if(Array.isArray(o.del)&&o.del.length){const d=new Set(S.del||[]);o.del.forEach(k=>d.add(k));S.del=[...d].slice(-3000)}const dead=new Set(S.del||[]);if(dead.size)S.log=S.log.filter(l=>!logDead(dead,l));
   const seen=new Set([...S.log.map(key),...dead]);const byKey=new Map(S.log.map(l=>[key(l),l]));
-  for(const l of (o.log||[])){if(logDead(dead,l))continue;const k=key(l);if(!seen.has(k)){S.log.push(l);seen.add(k);continue}const cur=byKey.get(k);const hasDet2=x=>!!(x&&(x.pq||[]).some(q=>q&&(q.fx||q.t)));if(cur&&((l.detAt||0)>(cur.detAt||0)||hasDet2(l)&&!hasDet2(cur)||l.lec&&!cur.lec)){const keepRate=(cur.regAt||0)>(l.regAt||0)?RATING_F.reduce((o,f)=>(o[f]=cur[f],o),{}):null;for(const f of ["pq","pat","fixes","detAt","level","lvRaw","lvPrev","score","sum","tier","perq","regAt","lec","str","model","kx"])if(l[f]!=null)cur[f]=l[f];if(keepRate){Object.assign(cur,keepRate);if(cur.pq&&keepRate.perq)cur.pq=cur.pq.map((q,i)=>keepRate.perq[i]?Object.assign({},q,{l:keepRate.perq[i].level||q.l}):q)}if(l.a&&(!cur.a||l.a.length>cur.a.length))cur.a=l.a}
+  for(const l of (o.log||[])){if(logDead(dead,l))continue;const k=key(l);if(!seen.has(k)){S.log.push(l);seen.add(k);continue}const cur=byKey.get(k);const hasDet2=x=>!!(x&&(x.pq||[]).some(q=>q&&(q.fx||q.t)));if(cur&&((l.detAt||0)>(cur.detAt||0)||hasDet2(l)&&!hasDet2(cur)||l.lec&&!cur.lec)){const keepRate=(cur.regAt||0)>(l.regAt||0)?RATING_F.reduce((o,f)=>(o[f]=cur[f],o),{}):null;for(const f of ["pq","pat","fixes","detAt","level","lvRaw","lvPrev","score","sum","tier","perq","regAt","gh","bd","lec","str","model","kx"])if(l[f]!=null)cur[f]=l[f];if(keepRate){Object.assign(cur,keepRate);if(cur.pq&&keepRate.perq)cur.pq=cur.pq.map((q,i)=>keepRate.perq[i]?Object.assign({},q,{l:keepRate.perq[i].level||q.l}):q)}if(l.a&&(!cur.a||l.a.length>cur.a.length))cur.a=l.a}
     // a newer re-grade / re-analysis (regAt) wins for the rating fields even when the details did not change
     else if(cur&&(l.regAt||0)>(cur.regAt||0)){for(const f of [...RATING_F,"str","model","fixes","kx"])if(l[f]!=null)cur[f]=l[f];if(cur.pq&&l.pq)cur.pq=cur.pq.map((q,i)=>l.pq[i]?Object.assign({},q,{l:l.pq[i].l||q.l,c:l.pq[i].c||q.c,b:l.pq[i].b||q.b}):q);if(l.a&&(!cur.a||l.a.length>cur.a.length))cur.a=l.a}}S.log.sort((a,b)=>a.date<b.date?-1:1);
   // newer wins (exact time when known); a record sent from Claude also wins a tie, since scripts are made there
@@ -732,7 +758,7 @@ const arVer=l=>Math.max(l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0,1);
 async function histArchive(){if(!cloud.ref)return;for(const l of S.log){if(!l.ts||!hasDet(l)||(l.ar&&(l.arV||0)>=arVer(l)))continue;try{const c=Object.assign({},l);delete c.lecLog;delete c.lecDraft;await cloud.ref.collection("meta").doc("h_"+l.ts).set({l:JSON.stringify(c),t:l.ts});l.ar=true;l.arV=arVer(l);HIST[l.ts]=l}catch(e){audLog.push("기록 보관 실패: "+(e.code||e.message));break}}}
 function histLoad(ts){if(HIST[ts]||!cloud.ref)return Promise.resolve(HIST[ts]||null);return cloud.ref.collection("meta").doc("h_"+ts).get().then(d=>{if(!d.exists)return null;const l=JSON.parse(d.data().l||"null");HIST[ts]=l;return l}).catch(()=>null)}
 function cloudState(){let j="";const enc=new TextEncoder();for(const n of [40,15,5,0]){const o=Object.assign({},S);o.trans={};const keep=S.log.length-n;
-    o.log=S.log.map((l,i)=>{const arch=i<keep&&l.ar&&(l.arV||0)>=arVer(l)&&hasDet(l);if(!arch&&!l.lecLog&&!l.lecDraft)return l;const c=Object.assign({},l);delete c.lecLog;delete c.lecDraft;if(arch){delete c.a;delete c.model;delete c.pq;delete c.str}return c});
+    o.log=S.log.map((l,i)=>{const arch=i<keep&&l.ar&&(l.arV||0)>=arVer(l)&&hasDet(l);if(!arch&&!l.lecLog&&!l.lecDraft)return l;const c=Object.assign({},l);delete c.lecLog;delete c.lecDraft;if(arch){delete c.a;delete c.model;delete c.pq;delete c.str;delete c.gh}return c});
     j=JSON.stringify(o);const b=enc.encode(j).length;if(b<950000)break;audLog.push("계정 저장 크기 "+Math.round(b/1024)+"KB → 보관된 기록 상세 줄임 (최근 "+n+"개만 전체)")}return j}
 async function cloudPush(now){if(!cloud.ref)return;clearTimeout(cloud.pushT);const doIt=async()=>{try{/* merge what another device saved first, so this push never overwrites it */try{const snap=await cloud.ref.get({source:"server"});if(snap.exists){const d=snap.data();await transPull(d);if(d.updatedAt&&d.updatedAt!==cloud.lastPush&&d.state)mergeState(JSON.parse(d.state),true)}}catch(e){}
     cloud.lastPush=S.updatedAt||Date.now();await histArchive();const tAt=await transPush();await cloud.ref.set({state:cloudState(),updatedAt:cloud.lastPush,email:cloud.user?.email||"",...(tAt?{transAt:tAt}:{})},{merge:true});statsPush();cloud.lastErr=null;const el=$("#syncst");if(el)el.textContent="동기화됨 "+new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})}catch(e){cloud.lastErr=e;audLog.push("계정 저장 실패: "+(e.code||e.message));const el=$("#syncst");if(el)el.textContent="동기화 실패: "+(e.code||e.message)}};
@@ -1124,7 +1150,7 @@ const fmt=s=>String(Math.floor(s/60)).padStart(1,"0")+":"+String(s%60).padStart(
 // AI levels sometimes come back as "IM 2", "IM2+", "IM1-IM2", "Intermediate Mid 2": read the first real level; unknown stays unknown (-1) instead of silently becoming IL
 const lvNorm=l=>{const t=String(l||"").toUpperCase().replace(/INTERMEDIATE\s*MID\s*/g,"IM").replace(/INTERMEDIATE\s*HIGH/g,"IH").replace(/INTERMEDIATE\s*LOW/g,"IL").replace(/ADVANCED\s*LOW/g,"AL").replace(/NOVICE\s*(LOW|MID|HIGH)/g,(m,a)=>"N"+a[0]).replace(/IM\s*([123])/g,"IM$1");const m=t.match(/(?:^|[^A-Z])(IM[123]|NL|NM|NH|IL|IH|AL)(?![A-Z])/);return m?m[1]:""};
 const lvIdx=l=>{const i=LEVELS.indexOf(lvNorm(l));return i<0?3:i};
-const lvChip=l=>{const i=lvIdx(l);return h("span",{class:"chip "+(i>=tgtIdx()?"good":i>=tgtIdx()-2?"warn":"bad")},LEVELS[i])};
+const lvChip=(l,bd)=>{const i=lvIdx(l);return h("span",{class:"chip "+(i>=tgtIdx()?"good":i>=tgtIdx()-2?"warn":"bad")},LEVELS[i]+bdTxt(bd))};
 const pick=(a,n)=>{const c=[...a];const o=[];while(c.length&&o.length<n)o.push(c.splice(Math.floor(Math.random()*c.length),1)[0]);return o};
 const topicById=id=>TOPICS.find(t=>t.id===id);
 const PF=[["name","이름","영어 이름 또는 이름 (예: Minsu)"],["age","나이대","예: 30대 후반"],["jobDetail","하는 일","예: 전자회사 PCB 설계 엔지니어, 10년차"],["company","회사 소개","예: 1969년 설립 전자회사, 가전·반도체, 요즘 AI 쪽으로 사업 확장"],["city","사는 곳","예: 용인 수지, 서울까지 지하철 40분"],["family","함께 사는 사람","예: 아내와 둘이, 반려견 코코"],["hobby","취미·주말 루틴","예: 주말 아침 탄천 조깅, 저녁엔 넷플릭스"],["fav","좋아하는 것","예: 영화는 인터스텔라, 음악은 힙합(에픽하이), 음식은 파스타"],["personality","성격·말투","예: 느긋한 편, 계획 세우는 걸 좋아함"],["memory","기억에 남는 경험","예: 작년 가을 제주 자전거 여행, 비 맞고 고생했지만 즐거웠음"],["extra","그 밖의 디테일","예: 헬스장은 집 앞 5분, 차는 소형 SUV, 자주 가는 공원 이름"]];
@@ -1210,14 +1236,14 @@ async function evalMock(items,onText,diff){
   const body=items.map((it,i)=>it.skip?`Q${i+1}${it.kind?" ("+it.kind+")":""}: ${it.q}\nA${i+1}: (skipped by the learner on purpose — NOT part of the test: leave it out of the overall rating and of per_question)`:`Q${i+1}${it.kind?" ("+it.kind+")":""}: ${it.q}\nA${i+1}${it.secs?" ("+it.secs+"s)":""}: ${it.a||"(no answer)"}${prLine(it.pron||it.pr)}`).join("\n\n")+(items.some(it=>it.pron||it.pr)?"\n\n(Answers marked [Azure] were recorded with Azure speech recognition: the transcript is verbatim, and the numbers measure that recording. Use them only as evidence for pronunciation and fluency, never for content.)":"");
   const prompt=`${RUBRIC()}
 
-This is a full ${items.length}-question OPIc mock test taken at self-assessment difficulty ${diff||(mock?mockDiffLabel():"?")} (scale 1-6; 1-2 = easy 12-question form, 3-4 = standard, 5-6 = hardest form with advanced questions 14-15). Judge only what was demonstrated: easier forms give less evidence of IH/AL-level ability, so do not reward an easy form beyond what the answers show. Rate the overall level as a real OPIc rater would: one holistic rating for the whole sample, set by the highest level the learner sustains across the test (the floor), not by the best single answer. Per-question levels are only diagnostic. Watch for the same memorized story or template reused across questions. Then give short per-question feedback.
+This is a full ${items.length}-question OPIc mock test taken at self-assessment difficulty ${diff||(mock?mockDiffLabel():"?")} (scale 1-6; 1-2 = easy 12-question form, 3-4 = standard, 5-6 = hardest form with advanced questions 14-15). Judge only what was demonstrated: easier forms give less evidence of IH/AL-level ability, so do not reward an easy form beyond what the answers show. Rate the overall level as a real OPIc rater would: one holistic rating for the whole sample, set by the highest level the learner sustains across the test (the floor), not by the best single answer. Per-question levels are only diagnostic. Also give "border": when the sample sits on the boundary of the adjacent level, so that evidence for both is mixed and a second certified rater could reasonably give the level one step up or down, name that one adjacent level (for example level IM3 with border IH, or level IH with border IM3); use "" when the rating is clear. Keep "level" as your single best rating and never move it to hedge. Watch for the same memorized story or template reused across questions. Then give short per-question feedback.
 Background profile (NOT part of the answers; never mention places or events that appear only here — comment only on what each answer actually says): ${profileText()}
 ${nameHint()}
 ${body}
 
 Reply with ONLY one JSON object:
-{"level":"IM2","score":60,"summary":"한국어 총평 3-4문장 (레벨 판정 근거, 다음 목표)","top_fixes":["가장 시급한 개선점 3개, 한국어"],"rehearsed":"none | some | heavy","rehearsed_note":"한국어 한 줄 (some/heavy일 때만)","per_question":[{"n":1,"level":"IM2","comment":"한국어 한 줄 코멘트","better":"One improved English sentence the learner could have said"}]}`;
-  const r=await sample.json(prompt,{...(typeof onText==="function"?{onText}:{}),cache:false});if(r)r.per_question=perqAlign(items,r.per_question);return r;
+{"level":"IM2","border":"","score":60,"summary":"한국어 총평 3-4문장 (레벨 판정 근거, 다음 목표)","top_fixes":["가장 시급한 개선점 3개, 한국어"],"rehearsed":"none | some | heavy","rehearsed_note":"한국어 한 줄 (some/heavy일 때만)","per_question":[{"n":1,"level":"IM2","comment":"한국어 한 줄 코멘트","better":"One improved English sentence the learner could have said"}]}`;
+  const r=await sample.json(prompt,{...(typeof onText==="function"?{onText}:{}),cache:false});if(r){r.per_question=perqAlign(items,r.per_question);r.border=bdNorm(r.level,r.border)}return r;
 }
 // per_question aligned to the items (index i = question i+1); skipped questions get a placeholder that is never rated
 function perqAlign(items,P){P=(P||[]).filter(Boolean);const hasN=P.length&&P.every(p=>+p.n>0);const rest=P.filter(p=>!(hasN&&p.n));let k=0;
@@ -1572,7 +1598,7 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
   const tabs=h("div",{class:"segs"},...[["all","전체"],["practice","연습"],["mock","모의시험"],["chat","대화"]].map(([k,l])=>h("button",{class:"seg"+(f===k?" on":""),onclick:()=>{sub=Object.assign({},sub,{f:k,open:null});render()}},l)));
   const row=l0=>{const open=sub.open!=null&&String(sub.open)===String(id(l0));
     const sel=sub.sel;const picked=sel&&sel.has(id(l0));
-    const head=h("div",{class:"li",role:"button",style:"cursor:pointer"+(picked?";border-color:var(--bad)":""),onclick:()=>{if(sel){picked?sel.delete(id(l0)):sel.add(id(l0));render();return}sub=Object.assign({},sub,{open:open?null:id(l0)});render()}},sel?h("input",{type:"checkbox",checked:picked,style:"margin:0;accent-color:var(--bad)",onclick:e=>e.stopPropagation(),onchange:()=>{picked?sel.delete(id(l0)):sel.add(id(l0));render()}}):null,h("span",{class:"d"},l0.date.slice(5)),h("span",{class:"grow"},h("span",{class:"muted small"},(KIND[l0.kind]||l0.kind)+" · "),l0.title,l0.secs?h("span",{class:"muted small"}," · "+fmt(l0.secs)):null),l0.level?lvChip(l0.level):null,h("span",{class:"muted"},open?"▴":"▾"));
+    const head=h("div",{class:"li",role:"button",style:"cursor:pointer"+(picked?";border-color:var(--bad)":""),onclick:()=>{if(sel){picked?sel.delete(id(l0)):sel.add(id(l0));render();return}sub=Object.assign({},sub,{open:open?null:id(l0)});render()}},sel?h("input",{type:"checkbox",checked:picked,style:"margin:0;accent-color:var(--bad)",onclick:e=>e.stopPropagation(),onchange:()=>{picked?sel.delete(id(l0)):sel.add(id(l0));render()}}):null,h("span",{class:"d"},l0.date.slice(5)),h("span",{class:"grow"},h("span",{class:"muted small"},(KIND[l0.kind]||l0.kind)+" · "),l0.title,l0.secs?h("span",{class:"muted small"}," · "+fmt(l0.secs)):null),l0.level?lvChip(l0.level,l0.bd):null,h("span",{class:"muted"},open?"▴":"▾"));
     if(!open)return head;
     // details that were moved to the account archive are fetched when the record is opened
     let l=histFill(hasDet(l0)?l0:(HIST[l0.ts]||l0));
@@ -1584,7 +1610,7 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
       l.q?h("div",{},h("p",{class:"eyebrow"},"질문"),h("div",{class:"row",style:"align-items:flex-start;flex-wrap:nowrap"},h("p",{class:"small grow",style:"font-weight:600"},l.q),spkBtn(l.q,null,q?"q_"+t.id+"_"+t.qs.indexOf(q):null))):null,
       l.a?h("div",{},h("p",{class:"eyebrow"},"내 답변"),h("div",{class:"model"},l.a)):null,
       // verdict line, with 다시 분석 on its right for a practice answer
-      (()=>{const canRe=l.kind==="practice"&&l.a&&String(l.a).trim().length>=20;const v=l.level?h("p",{class:"muted small",style:canRe?"margin:0;flex:1;min-width:0":""},"AI 판정 레벨: "+(l.lvRaw||l.level)+(lvNorm(l.lvRaw||l.level)!==String(l.lvRaw||l.level).trim()?" → "+LEVELS[lvIdx(l.lvRaw||l.level)]+"로 기록":"")+(l.score!=null?" · "+l.score+"점":"")):null;
+      (()=>{const canRe=l.kind==="practice"&&l.a&&String(l.a).trim().length>=20;const v=l.level?h("p",{class:"muted small",style:canRe?"margin:0;flex:1;min-width:0":""},"AI 판정 레벨: "+(l.lvRaw||l.level)+(lvNorm(l.lvRaw||l.level)!==String(l.lvRaw||l.level).trim()?" → "+LEVELS[lvIdx(l.lvRaw||l.level)]+"로 기록":"")+bdTxt(l0.bd??l.bd)+(l.score!=null?" · "+l.score+"점":"")+(l.kind==="mock"&&lvDist(l.perq)?" · 문항별 "+lvDist(l.perq):"")):null;
         if(!canRe)return v;return h("div",{},h("div",{class:"row",style:"align-items:center;gap:8px;flex-wrap:nowrap"},v||h("span",{style:"flex:1"}),h("button",{class:"btn sm",style:"flex:none",title:"저장된 답변으로 레벨·총평·고칠 부분·모범답안·챙겨갈 표현을 새로 받아요 (설정의 채점·분석 모델 사용)",onclick:e=>practiceRegrade(l0,l,e.currentTarget)},"다시 분석")),
           l.lvPrev?h("p",{class:"muted small",style:"margin-top:2px"},"다시 분석됨 · 처음 판정 "+l.lvPrev):null)})(),tierLine(l.tier),l.pron?h("p",{class:"muted small"},"🎙 발음(Azure) 종합 "+l.pron.pron+" · 정확도 "+l.pron.acc+" · 유창성 "+l.pron.flu+(l.pron.pros!=null?" · 억양 "+l.pron.pros:"")+(l.pron.low&&l.pron.low.length?" · 연습 단어: "+l.pron.low.slice(0,6).map(x=>x.w).join(", "):"")):null,
       l.sum?h("div",{},h("p",{class:"eyebrow"},"총평"),h("p",{class:"small"},l.sum)):null,
@@ -1595,7 +1621,7 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
       l.kind==="mock"&&(l.pq||[]).length?lectureBox(l0):null,
       l.kind==="mock"&&(l.pq||[]).length?h("div",{},
         mockOld&&CLAUDE_ONLY()?h("p",{class:"muted small"},"이 모의시험은 예전 방식으로 채점돼 틀린 표현·팁이 없어요. 아래 버튼으로 저장된 답변에 대한 자세한 피드백과 음성 강의를 한 번에 받을 수 있어요 (레벨·점수는 그대로)."):null,
-        l.lvPrev?h("p",{class:"muted small"},"다시 채점됨 · 처음 판정 "+l.lvPrev):null,
+        gradeHist(l0,l),
         h("div",{class:"row"},CLAUDE_ONLY()?(recBusy(l0.ts)?busyBtn(l0.ts,"primary"):h("button",{class:"btn primary sm",onclick:e=>mockDetail(l0,l,e.currentTarget)},mockOld?"자세한 피드백 + 음성 강의 받기":"자세한 피드백 + 음성 강의 다시 받기")):null,h("button",{class:"btn sm",onclick:e=>mockRegrade(l0,l,e.currentTarget)},"다시 채점"),
           CLAUDE_ONLY()&&(l0.pq||[]).some(x=>x&&x.fx)&&(l0.pq||[]).some(x=>x&&x.a&&x.a.trim().length>20&&!x.pol)&&!recBusy(l0.ts)?h("button",{class:"btn sm",onclick:e=>polishMake(S.log.find(y=>y.ts===l0.ts)||l0,e.currentTarget)},(l0.pq||[]).some(x=>x&&x.pol)?"✨ 남은 답변 다듬기":"✨ 내 답변 다듬은 모범답안 만들기"):null),CLAUDE_ONLY()?null:claudeOnlyNote(),
         h("p",{class:"muted small"},"저장된 답변으로 다시 분석해요. 설정의 '채점·분석 모델'"+(S.profile.aiTier==="complex"?" (지금: 최고 성능)":" (지금: 기본)")+"을 써요."+((l.pq||[]).some(x=>x&&x.a&&x.a.length===600)?" 이 시험은 답변이 600자까지만 저장돼 긴 답변은 뒷부분이 빠진 채로 분석돼요.":""))):null,
@@ -2033,7 +2059,7 @@ function vMock(m){
     h("div",{class:"card"},h("h3",{},"난이도 선택 (Self Assessment)"),h("p",{class:"muted small"},"실제 오픽처럼 시작 전에 난이도를 고르고, 7번 문항 뒤에 한 번 더 '쉽게 / 비슷하게 / 어렵게'를 고를 수 있어요. 기본값은 목표 레벨에 맞춰져 있어요."),diffPicker(diffDefault(),v=>{S.profile.mockDiff=v;S.profile.mockDiffT=tgt();save();render()})),surveyCard(),
     h("div",{class:"card"},h("p",{},"난이도 "+diffDefault()+" 구성: "+DIFF_INFO[diffDefault()]+". 문항당 최대 2분."),h("p",{class:"muted small"},"끝나면 Claude가 전체를 한 번에 채점해 종합 레벨과 문항별 피드백을 줍니다. 중간에 나가면 진행 내용은 사라져요."),
       h("label",{class:"row",style:"cursor:pointer"},h("input",{type:"checkbox",id:"mock_listen",checked:tts.ok}),"실전 듣기 모드 — 질문을 음성으로만 듣고 답하기 (텍스트 숨김, 2회 재생)"),h("div",{class:"row"},h("button",{class:"btn primary",onclick:()=>{timerStop();timer.secs=0;const sel=mockSel();mock={lv:diffDefault(),sel,items:buildMock(diffDefault(),[],sel),i:0,result:null,listen:$("#mock_listen").checked&&tts.ok};mockRemember(mock.items);render()}},"시험 시작"))),
-    S.log.filter(l=>l.kind==="mock").length?h("div",{class:"card"},h("h3",{},"지난 모의시험"),h("div",{class:"list"},...S.log.filter(l=>l.kind==="mock").slice(-5).reverse().map(l=>h("div",{class:"li"},h("span",{class:"d"},l.date),h("span",{class:"grow"},l.title),lvChip(l.level))))):null);return}
+    S.log.filter(l=>l.kind==="mock").length?h("div",{class:"card"},h("h3",{},"지난 모의시험"),h("div",{class:"list"},...S.log.filter(l=>l.kind==="mock").slice(-5).reverse().map(l=>h("div",{class:"li"},h("span",{class:"d"},l.date),h("span",{class:"grow"},l.title),lvChip(l.level,l.bd))))):null);return}
   if(mock.result)return vMockResult(m);
   if(mock.i===7&&!mock.adjusted&&mock.items.length>8){const cur=mock.lv;const b=(d,label,sub)=>h("button",{class:"btn"+(d===0?" primary":""),style:"flex:1;flex-direction:column;min-width:96px",disabled:cur+d<1||cur+d>6,onclick:()=>mockAdjust(d)},h("b",{},label),h("span",{class:"small muted"},cur+d>=1&&cur+d<=6?"난이도 "+(cur+d):"—"));
     put(m,h("div",{},h("p",{class:"eyebrow"},"7번 문항 완료 · 난이도 재조정"),h("h1",{},"남은 문항 난이도")),
@@ -2134,20 +2160,20 @@ async function mockRegrade(l0,l,btn){if(!sample){toast(ERR.not_granted);return}c
   btn.disabled=true;const t0=btn.textContent;btn.textContent="다시 채점 중… (30–90초)";
   try{const items=pq.map((x,i)=>({q:x.q,a:x.a,kind:((l.perq||[])[i]||{}).kind||"",secs:x.s||0,pron:x.pr||null,skip:!!x.sk}));const r=await aiRetry(()=>evalMock(items,null,l.diff),"모의시험 채점");
     if(!r||!r.level)throw new Error("빈 응답");
-    l0.lvPrev=l0.lvPrev||(l.lvRaw||l.level);l0.level=lvNorm(r.level)||r.level;l0.lvRaw=r.level;l0.score=r.score;l0.sum=r.summary||l0.sum;l0.tier=r._tier;l0.regAt=Date.now();
+    ghPush(l0,l);l0.lvPrev=l0.lvPrev||(l.lvRaw||l.level);l0.level=lvNorm(r.level)||r.level;l0.lvRaw=r.level;l0.bd=r.border||"";l0.score=r.score;l0.sum=r.summary||l0.sum;l0.tier=r._tier;l0.regAt=Date.now();
     l0.pq=pq.map((x,i)=>{const d=(r.per_question||[]).find(p=>+p.n===i+1)||(r.per_question||[])[i]||{};return Object.assign({},x,{l:d.level||x.l,c:d.comment||x.c,b:d.better||x.b})});
     l0.perq=(r.per_question||[]).map(p=>({n:p.n,level:p.level,kind:((l.perq||[])[(p.n||1)-1]||{}).kind}));
     l0.fixes=[...(l0.fixes||l.fixes||[]).filter(f=>f.o),...(r.top_fixes||[]).slice(0,5).map(t=>({o:"",b:"",w:String(t)}))];l0.detAt=Date.now();
-    save();toast("다시 채점했어요: "+(l0.lvPrev&&l0.lvPrev!==r.level?l0.lvPrev+" → ":"")+r.level);render()}
+    save();toast("다시 채점했어요: "+(l0.gh[0]&&(l0.gh[0].lvRaw||l0.gh[0].level)!==r.level?(l0.gh[0].lvRaw||l0.gh[0].level)+" → ":"")+r.level+bdTxt(r.border)+" · 이전 채점은 채점 기록에 보관돼요");render()}
   catch(e){btn.disabled=false;btn.textContent=t0;toast("채점하지 못했어요: "+errMsg(e))}}
 async function mockRegradeNow(btn){if(!sample){toast(ERR.not_granted);return}const r0=mock.result;btn.disabled=true;const t0=btn.textContent;btn.textContent="다시 채점 중… (30–90초)";
   try{const r=await aiRetry(()=>evalMock(mock.items,null),"모의시험 채점");if(!r||!r.level)throw new Error("빈 응답");
     r._ts=r0._ts;r._prev=r0._prev||r0.level;mock.result=r;
     const l0=S.log.find(x=>x.kind==="mock"&&x.ts===r0._ts);
-    if(l0){l0.lvPrev=l0.lvPrev||(l0.lvRaw||l0.level);l0.level=lvNorm(r.level)||r.level;l0.lvRaw=r.level;l0.score=r.score;l0.sum=r.summary||l0.sum;l0.tier=r._tier;l0.regAt=Date.now();
+    if(l0){ghPush(l0,null);l0.lvPrev=l0.lvPrev||(l0.lvRaw||l0.level);l0.level=lvNorm(r.level)||r.level;l0.lvRaw=r.level;l0.bd=r.border||"";l0.score=r.score;l0.sum=r.summary||l0.sum;l0.tier=r._tier;l0.regAt=Date.now();
       l0.pq=(r.per_question||[]).map((x,i)=>({...((mock.items[i]||{}).skip?{sk:1}:{}),q:(mock.items[i]||{}).q||"",a:((mock.items[i]||{}).a||"").slice(0,3000),s:(mock.items[i]||{}).secs||0,pr:(mock.items[i]||{}).pron||null,l:x.level,c:x.comment,b:x.better}));
       l0.perq=(r.per_question||[]).map(p=>({n:p.n,level:p.level,kind:(mock.items[(p.n||1)-1]||{}).kind}));delete l0.pat;l0.fixes=(r.top_fixes||[]).slice(0,5).map(t=>({o:"",b:"",w:String(t)}));l0.detAt=Date.now();save()}
-    toast("다시 채점했어요: "+(r._prev!==r.level?r._prev+" → ":"")+r.level);render()}
+    toast("다시 채점했어요: "+(r._prev!==r.level?r._prev+" → ":"")+r.level+bdTxt(r.border)+" · 이전 채점은 채점 기록에 보관돼요");render()}
   catch(e){btn.disabled=false;btn.textContent=t0;toast("채점하지 못했어요: "+errMsg(e))}}
 const splitKo=t=>String(t||"").split(/(?<=[.!?…])\s+/).map(x=>x.trim()).filter(Boolean);
 // AUDIO LECTURE — written in short steps (questions 1-5, 6-10, 11-15, then opening and closing) so an interruption (screen off, app in the background)
@@ -2406,12 +2432,12 @@ async function vMockResult(m){
   if(mock.result==="pending"){const box=h("div",{class:"card"},h("div",{class:"thinking"},h("i"),h("i"),h("i"),h("span",{class:"muted small",style:"margin-left:6px"},"15문항 채점 중… (30–90초)")));
     put(m,h("h1",{},"채점 중"),box);
     if(!sample){box.replaceChildren(h("p",{},ERR.not_granted),h("button",{class:"btn",onclick:()=>{mock=null;render()}},"닫기"));return}
-    try{const r=await evalMock(mock.items,null);{const ap=new Set();for(const it of mock.items){const nf=fixNames(it.a,r.name_fixes);if(nf.applied.length){it.a=nf.text;nf.applied.forEach(x=>ap.add(x))}}r._nfix=[...ap]}mock.result=r;r._ts=Date.now();S.log.push({date:todayStr(),ts:r._ts,kind:"mock",tier:r._tier,qt:"mock",sum:r.summary||"",pq:(r.per_question||[]).map((x,i)=>({...((mock.items[i]||{}).skip?{sk:1}:{}),q:(mock.items[i]||{}).q||"",a:((mock.items[i]||{}).a||"").slice(0,3000),s:(mock.items[i]||{}).secs||0,pr:(mock.items[i]||{}).pron||null,l:x.level,c:x.comment,b:x.better,g:x.good||"",t:x.tip||"",fx:(x.fixes||[]).filter(f=>f&&f.original&&f.better).slice(0,3).map(f=>({o:f.original,b:f.better,w:f.why||""}))})),pat:(r.patterns||[]).slice(0,3),title:"모의시험 "+mock.items.length+"문항 · 난이도 "+mockDiffLabel(),diff:mockDiffLabel(),level:(lvNorm(r.level)||r.level),lvRaw:r.level,score:r.score,secs:mock.items.reduce((a,x)=>a+(x.secs||0),0),fixes:[...(r.per_question||[]).flatMap(x=>(x.fixes||[]).filter(f=>f&&f.original&&f.better).map(f=>({o:f.original,b:f.better,w:f.why||""}))),...(r.top_fixes||[]).slice(0,5).map(t=>({o:"",b:"",w:String(t)}))],perq:(r.per_question||[]).map(p=>({n:p.n,level:p.level,kind:(mock.items[(p.n||1)-1]||{}).kind}))});save();render()}
+    try{const r=await evalMock(mock.items,null);{const ap=new Set();for(const it of mock.items){const nf=fixNames(it.a,r.name_fixes);if(nf.applied.length){it.a=nf.text;nf.applied.forEach(x=>ap.add(x))}}r._nfix=[...ap]}mock.result=r;r._ts=Date.now();S.log.push({date:todayStr(),ts:r._ts,kind:"mock",tier:r._tier,qt:"mock",sum:r.summary||"",pq:(r.per_question||[]).map((x,i)=>({...((mock.items[i]||{}).skip?{sk:1}:{}),q:(mock.items[i]||{}).q||"",a:((mock.items[i]||{}).a||"").slice(0,3000),s:(mock.items[i]||{}).secs||0,pr:(mock.items[i]||{}).pron||null,l:x.level,c:x.comment,b:x.better,g:x.good||"",t:x.tip||"",fx:(x.fixes||[]).filter(f=>f&&f.original&&f.better).slice(0,3).map(f=>({o:f.original,b:f.better,w:f.why||""}))})),pat:(r.patterns||[]).slice(0,3),title:"모의시험 "+mock.items.length+"문항 · 난이도 "+mockDiffLabel(),diff:mockDiffLabel(),level:(lvNorm(r.level)||r.level),lvRaw:r.level,bd:r.border||"",score:r.score,secs:mock.items.reduce((a,x)=>a+(x.secs||0),0),fixes:[...(r.per_question||[]).flatMap(x=>(x.fixes||[]).filter(f=>f&&f.original&&f.better).map(f=>({o:f.original,b:f.better,w:f.why||""}))),...(r.top_fixes||[]).slice(0,5).map(t=>({o:"",b:"",w:String(t)}))],perq:(r.per_question||[]).map(p=>({n:p.n,level:p.level,kind:(mock.items[(p.n||1)-1]||{}).kind}))});save();render()}
     catch(e){box.replaceChildren(h("p",{style:"color:var(--bad)"},errMsg(e)),h("div",{class:"row"},h("button",{class:"btn",onclick:()=>{render()}},"다시 시도"),h("button",{class:"btn ghost",onclick:()=>{mock=null;render()}},"닫기")))}
     return}
   const r=mock.result;
   put(m,h("div",{},h("p",{class:"eyebrow"},"Mock result"),h("h1",{},"모의시험 결과")),
-    h("div",{class:"card"},h("div",{class:"lvl"},h("b",{},r.level),h("span",{class:"muted mono"},(r.score??"")+" / 100"),lvIdx(r.level)>=tgtIdx()?h("span",{class:"chip good"},"목표 달성"):h("span",{class:"chip warn"},"목표 "+tgt())),h("p",{},r.summary||""),rehWarn(r),tierLine(r._tier),nameNote(r._nfix),
+    h("div",{class:"card"},h("div",{class:"lvl"},h("b",{},r.level),r.border?h("span",{class:"muted"},"("+r.border+" 경계)"):null,h("span",{class:"muted mono"},(r.score??"")+" / 100"),lvIdx(r.level)>=tgtIdx()?h("span",{class:"chip good"},"목표 달성"):h("span",{class:"chip warn"},"목표 "+tgt())),lvDist(r.per_question)?h("p",{class:"muted small",style:"margin:0"},"문항별 판정: "+lvDist(r.per_question)):null,h("p",{},r.summary||""),rehWarn(r),tierLine(r._tier),nameNote(r._nfix),
       r.top_fixes?.length?h("div",{},h("p",{class:"eyebrow"},"가장 먼저 고칠 것"),h("ol",{style:"margin:4px 0 0;padding-left:18px"},...r.top_fixes.map(s=>h("li",{},s)))):null),
     r._detail?mockPatterns(r.patterns):h("div",{class:"card"},h("h3",{},"자세한 피드백 + 음성 강의"),h("p",{class:"muted small"},"문항마다 틀린 표현 → 고친 표현과 이유, 잘한 점, 마무리, 다음에 어떻게 말하면 좋을지, 반복된 실수를 정리하고, 이어서 그 내용으로 일하면서 들을 음성 강의를 만들어요. (2–3분)"),CLAUDE_ONLY()?h("button",{class:"btn primary",onclick:e=>mockDetailNow(r,e.currentTarget)},"자세한 피드백 + 음성 강의 받기"):claudeOnlyNote()),
     h("h3",{style:"margin:6px 2px 0"},"문항별 피드백"),
