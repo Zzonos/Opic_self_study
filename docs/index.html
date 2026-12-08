@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261208-103950-8eeea8" data-rel="329">
+<html lang="ko" data-build="20261208-192720-0ba1e0" data-rel="330">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -537,11 +537,16 @@ function gradeRevert(l0,l,i){const gh=l0.gh||l&&l.gh||[];const s=gh[i];if(!s)ret
   save();toast("채점을 되돌렸어요: "+(cur.lvRaw||cur.level)+" → "+(s.lvRaw||s.level)+bdTxt(s.bd));render()}
 function rvBtn(l0,l,i){const b=h("button",{class:"btn sm ghost"},"되돌리기");let armed=0;
   b.onclick=e=>{if(e&&e.stopPropagation)e.stopPropagation();if(Date.now()-armed<4000){b.disabled=true;gradeRevert(l0,l,i);return}armed=Date.now();b.textContent="한 번 더 누르면 되돌려요";setTimeout(()=>{if(b.isConnected&&!b.disabled)b.textContent="되돌리기"},4000)};return b}
+// earlier gradings stay folded until asked for; the choice is remembered for the session (re-renders keep it)
+const GH_OPEN=new Set();
 function gradeHist(l0,l){const gh=l0.gh||l.gh||[];if(!gh.length)return l.lvPrev?h("p",{class:"muted small"},"다시 채점됨 · 처음 판정 "+l.lvPrev):null;
   const line=(s,lab)=>h("span",{class:"grow small"},lab+" · "+(s.lvRaw||s.level||"?")+bdTxt(s.bd)+(s.score!=null?" · "+s.score+"점":"")+(s.perq&&s.perq.length?" · 문항별 "+lvDist(s.perq):""));
+  const key=l0.ts,lab=o=>o?"지난 채점 접기 ▴":"지난 채점 "+gh.length+"회 보기 ▾";const open=GH_OPEN.has(key);
+  const list=h("div",{style:"display:"+(open?"flex":"none")+";flex-direction:column;gap:6px"},...gh.map((s,i)=>h("div",{class:"row"},line(s,tmd(s.at)),rvBtn(l0,l,i))));
+  const tg=h("button",{class:"btn sm ghost"},lab(open));
+  tg.onclick=e=>{if(e&&e.stopPropagation)e.stopPropagation();const o=!GH_OPEN.has(key);if(o)GH_OPEN.add(key);else GH_OPEN.delete(key);list.style.display=o?"flex":"none";tg.textContent=lab(o)};
   return h("div",{style:"display:flex;flex-direction:column;gap:6px;margin:6px 0"},h("p",{class:"eyebrow",style:"margin:0"},"채점 기록 · 지난 채점 "+GH_MAX+"회까지 보관"),
-    h("div",{class:"row"},line(l0,"지금 ("+tmd(l0.regAt||l0.ts)+")")),
-    ...gh.map((s,i)=>h("div",{class:"row"},line(s,tmd(s.at)),rvBtn(l0,l,i))))}
+    h("div",{class:"row"},line(l0,"지금 ("+tmd(l0.regAt||l0.ts)+")"),tg),list)}
 function dedupeLog(){const by=new Map();let n=0;const keep=[];
   for(const l of S.log){if(!l||!l.ts){keep.push(l);continue}const k=l.kind+"|"+l.ts;const cur=by.get(k);if(!cur){by.set(k,l);keep.push(l);continue}n++;
     const [win,lose]=(l.detAt||0)>(cur.detAt||0)?[l,cur]:[cur,l];
