@@ -2112,9 +2112,23 @@ function mockQCard(p,it){if(p&&p.skip)return h("div",{class:"card"},h("p",{class
 const CLAUDE_ONLY=()=>!!window.claude?.use;
 const claudeOnlyNote=()=>h("p",{class:"muted small"},"자세한 피드백과 음성 강의는 Claude 앱에서 만들 수 있어요. Claude에서 만든 뒤 '웹으로 통합'하면 여기서도 보고 들을 수 있어요.");
 // after the detail is saved, the lecture is made from it right away
-async function detailThenLecture(l0,btn){if(!l0)return;const b=btn||document.createElement("button");b.disabled=true;b.textContent="음성 강의 만드는 중… (1–2분)";toast("자세한 피드백 완료 — 이어서 음성 강의를 만들어요");await lectureMake(l0,b);try{await polishMake(l0)}catch(e){}try{await unitsFromMock()}catch(e){}}
+async function detailThenLecture(l0,btn,miss){if(!l0)return;const b=btn||document.createElement("button");b.disabled=true;b.textContent="음성 강의 만드는 중… (1–2분)";toast("자세한 피드백 완료"+(miss&&miss.length?" (Q"+miss.join("·Q")+"는 못 받아 이전 내용 유지)":"")+" — 이어서 음성 강의를 만들어요");await lectureMake(l0,b);try{await polishMake(l0)}catch(e){}try{await unitsFromMock()}catch(e){}}
 // answer-level weak points the detailed feedback checks in every answer (closing has its own field)
 const CK_AREA={focus:"질문 초점",structure:"구성",tense:"시제",flow:"연결·흐름",detail:"디테일"};
+// which question each item of a per-question AI reply belongs to (Map: question number → item). "n" should be the
+// question number, but a reply sometimes numbers the batch 1, 2, 3… or writes "Q12": those are matched by position
+// instead of being thrown away
+function aiMatch(list,nums){const out=new Map();const items=(Array.isArray(list)?list:[]).filter(x=>x&&typeof x==="object");if(!items.length||!nums.length)return out;
+  const num=x=>{const v=x.n??x.num;const m=typeof v==="number"?v:parseInt(String(v??"").replace(/^\D+/,""),10);return Number.isFinite(m)?m:NaN};
+  const ns=items.map(num),want=new Set(nums);
+  const direct=new Set(ns).size===ns.length&&ns.every(v=>want.has(v));
+  const fits=items.length<=nums.length;
+  const seq=fits&&nums[0]!==1&&ns.every((v,k)=>v===k+1);// numbered 1, 2, 3… inside this batch
+  const blank=fits&&ns.every(v=>!Number.isFinite(v));// no usable numbers at all: the items come in the order asked
+  if(direct)items.forEach((x,k)=>out.set(ns[k],x));
+  else if(seq||blank)items.forEach((x,k)=>out.set(nums[k],x));
+  else items.forEach((x,k)=>{if(want.has(ns[k])&&!out.has(ns[k]))out.set(ns[k],x)});// keep only the ones that name a question asked
+  return out}
 async function mockDetailAI(pq,lvl,kinds,step){const kd=i=>kinds&&kinds[i]?" ["+kinds[i]+"]":"";
   const body=pq.map((x,i)=>x.sk?`Q${i+1}${kd(i)}: ${x.q||""}\nA${i+1}: (skipped by the learner on purpose — NOT part of the test: no feedback for it)`:`Q${i+1}${kd(i)}: ${x.q||""}\nA${i+1}${x.s?" ("+x.s+"s)":""}: ${x.a||"(no answer)"}${prLine(x.pr||x.pron)}`).join("\n\n");
   const rules=`- "checks": the answer-level weak points of this answer, at most 3, most important first. Include only areas that really fell short and leave out areas that were fine. "area" is one of:
@@ -2130,36 +2144,47 @@ async function mockDetailAI(pq,lvl,kinds,step){const kd=i=>kinds&&kinds[i]?" ["+
   const patRule=`- "patterns": up to 4 weak areas that repeat across several answers (grammar or answer-level, from ALL the answers above). "issue" = 한국어, "qs" = the question numbers where it showed, "ex" = one example: learner's words → corrected, "fix" = 한국어 1-2문장: how to correct it and a concrete way to practise it.`;
   // two halves, so each reply stays short enough to come back whole; the second also finds the patterns across all answers
   const idx=pq.map((x,i)=>i).filter(i=>!pq[i].sk);const mid=Math.ceil(idx.length/2);const parts=[idx.slice(0,mid),idx.slice(mid)].filter(a=>a.length);
-  const per=[];let patterns=[];
-  for(let k=0;k<parts.length;k++){const nums=parts[k].map(i=>i+1);const last=k===parts.length-1;if(step)step(k+1,parts.length);
-    const prompt=`You are an experienced OPIc rater and speaking coach for a Korean learner (target ${tgt()}). Below are the questions and the learner's answers (voice-dictated) from a mock test that was already rated ${lvl||"?"} overall. Do NOT re-rate; give detailed feedback the learner can act on: what fell short in each answer and exactly how to fix it.
-Give per_question feedback ONLY for questions ${nums.join(", ")}; the other answers are context.
+  const byN=new Map();let patterns=[];
+  const ask=(nums,last,label)=>{const prompt=`You are an experienced OPIc rater and speaking coach for a Korean learner (target ${tgt()}). Below are the questions and the learner's answers (voice-dictated) from a mock test that was already rated ${lvl||"?"} overall. Do NOT re-rate; give detailed feedback the learner can act on: what fell short in each answer and exactly how to fix it.
+Give per_question feedback ONLY for questions ${nums.join(", ")} (one item each, in this order); the other answers are context. "n" is the question number as written (Q${nums[0]} → ${nums[0]}).
 ${rules}${last?"\n"+patRule:""}
 ${nameHint()}
 ${body}
 
 Reply with ONLY JSON: {${last?`"patterns":[{"issue":"한국어","qs":[3,6],"ex":"learner's words → corrected","fix":"한국어"}],`:""}"per_question":[{"n":${nums[0]},"comment":"...","good":"...","checks":[{"area":"structure","issue":"한국어","say":"...","how":"한국어"}],"fixes":[{"type":"시제","original":"...","better":"...","why":"..."}],"tip":"...","closing":{"ok":false,"issue":"한국어","en":"...","ko":"..."},"better":"..."}]}
-Keep every string short; no double quotes inside strings.`;
-    const r=await aiRetry(()=>sample.json(prompt,{cache:false}),"모의시험 피드백 "+(k+1)+"/"+parts.length);const got=(r&&r.per_question)||[];if(!got.length)throw new Error("빈 응답");
-    got.forEach((g,j)=>{if(g&&!(+g.n))g.n=nums[j]});per.push(...got);if(last)patterns=(r.patterns||[])}
-  return {patterns:patterns.filter(x=>x&&x.issue).slice(0,4).map(x=>({issue:String(x.issue),qs:(Array.isArray(x.qs)?x.qs:[]).map(Number).filter(n=>n>0).slice(0,8),ex:String(x.ex||""),fix:String(x.fix||"")})),at:i=>per.find(p=>p&&+p.n===i+1)||{}}}
+Keep every string short; no double quotes inside strings.`;return aiRetry(()=>sample.json(prompt,{cache:false}),label)};
+  // keep each item under its question number; an item a reply cut off at the length limit is unfinished, so it is asked again
+  const take=(r,nums)=>{const list=(r&&r.per_question)||[];const m=aiMatch(list,nums);
+    if(r&&r._cut){const lastItem=list[list.length-1];for(const [k,v] of m)if(v===lastItem)m.delete(k)}
+    for(const [k,v] of m){v.n=k;byN.set(k,v)}};
+  for(let k=0;k<parts.length;k++){const nums=parts[k].map(i=>i+1);const last=k===parts.length-1;if(step)step(k+1,parts.length);
+    const r=await ask(nums,last,"모의시험 피드백 "+(k+1)+"/"+parts.length);take(r,nums);if(last)patterns=(r&&r.patterns)||[]}
+  // questions a reply left out (or cut short) are asked once more, three at a time, instead of being saved blank
+  const want=idx.map(i=>i+1),miss=want.filter(n=>!byN.has(n));
+  if(miss.length){audLog.push("자세한 피드백: Q"+miss.join(",Q")+" 빠짐 → 다시 요청");if(step)step(parts.length,parts.length,true);
+    for(let j=0;j<miss.length;j+=3){const nums=miss.slice(j,j+3);try{take(await ask(nums,false,"모의시험 피드백 빠진 문항"),nums)}catch(e){}}
+    const still=miss.filter(n=>!byN.has(n));audLog.push("자세한 피드백 다시 요청 → "+(miss.length-still.length)+"/"+miss.length+"개 받음"+(still.length?" · 못 받은 문항 Q"+still.join(",Q"):""))}
+  if(!byN.size)throw new Error("빈 응답");
+  return {patterns:patterns.filter(x=>x&&x.issue).slice(0,4).map(x=>({issue:String(x.issue),qs:(Array.isArray(x.qs)?x.qs:[]).map(Number).filter(n=>n>0).slice(0,8),ex:String(x.ex||""),fix:String(x.fix||"")})),
+    at:i=>byN.get(i+1)||{},has:i=>byN.has(i+1),missing:want.filter(n=>!byN.has(n))}}
 const fxOf=d=>(d.fixes||[]).filter(f=>f&&f.original&&f.better).slice(0,5);
 const ckOf=d=>(d.checks||[]).filter(c=>c&&CK_AREA[c.area]&&c.issue).slice(0,3).map(c=>({a:c.area,i:String(c.issue),s:String(c.say||""),h:String(c.how||"")}));
 const clOf=d=>{const c=d&&d.closing;return c&&c.ok===false&&c.en?{i:String(c.issue||""),en:String(c.en),ko:String(c.ko||"")}:null};
 // write the detail into a saved record (history keeps it; corrections feed the weak-point drill)
-function mockDetailSave(l0,pq,D){l0.pq=pq.map((x,i)=>{const d=D.at(i);return Object.assign({},x,{c:d.comment||x.c,g:d.good||"",t:d.tip||"",cl:clOf(d),b:d.better||x.b,ck:ckOf(d),fx:fxOf(d).map(f=>({o:f.original,b:f.better,w:f.why||"",ty:f.type||""}))})});
-  l0.pat=D.patterns;l0.fixes=[...l0.pq.flatMap(x=>x.fx),...(l0.fixes||[]).filter(f=>!f.o)];l0.detAt=Date.now();save()}
+// a question the reply did not cover keeps what it had (a new reply never blanks earlier feedback)
+function mockDetailSave(l0,pq,D){l0.pq=pq.map((x,i)=>{if(D.has&&!D.has(i))return x;const d=D.at(i);return Object.assign({},x,{c:d.comment||x.c,g:d.good||"",t:d.tip||"",cl:clOf(d),b:d.better||x.b,ck:ckOf(d),fx:fxOf(d).map(f=>({o:f.original,b:f.better,w:f.why||"",ty:f.type||""}))})});
+  l0.pat=D.patterns;l0.fixes=[...l0.pq.flatMap(x=>x.fx||[]),...(l0.fixes||[]).filter(f=>!f.o)];l0.detAt=Date.now();save()}
 // history: a saved mock test (answers kept up to 600 characters each)
 async function mockDetail(l0,l,btn){if(!sample){toast(ERR.not_granted);return}const pq=(l.pq||[]).filter(x=>x);if(!pq.length)return;if(recBusy(l0.ts)){toast("이미 만들고 있어요");return}btn.disabled=true;btn.textContent="자세한 피드백 만드는 중… (1–2분)";DETJOB={ts:l0.ts};
   try{const kinds=pq.map((x,i)=>((l.perq||[]).find(p=>p&&+p.n===i+1)||{}).kind||"");
-    const D=await mockDetailAI(pq,l.lvRaw||l.level,kinds,(k,n)=>{const t="자세한 피드백 만드는 중 "+k+"/"+n+"…";DETJOB.label=t;btn.textContent=t});if(l0.a==null&&l.a)l0.a=l.a;DETJOB.label="강의 대본 준비 중…";mockDetailSave(l0,pq,D);render();await detailThenLecture(l0);DETJOB=null;render()}
+    const D=await mockDetailAI(pq,l.lvRaw||l.level,kinds,(k,n,re)=>{const t="자세한 피드백 만드는 중 "+(re?"· 빠진 문항 다시":k+"/"+n)+"…";DETJOB.label=t;btn.textContent=t});if(l0.a==null&&l.a)l0.a=l.a;DETJOB.label="강의 대본 준비 중…";mockDetailSave(l0,pq,D);render();await detailThenLecture(l0,null,D.missing);DETJOB=null;render()}
   catch(e){DETJOB=null;btn.disabled=false;btn.textContent="자세한 피드백 + 음성 강의 받기";toast("만들지 못했어요: "+errMsg(e))}}
 // result screen: the test just taken (full answers)
 async function mockDetailNow(r,btn){if(!sample){toast(ERR.not_granted);return}btn.disabled=true;btn.textContent="자세한 피드백 만드는 중… (1–2분)";
-  try{const D=await mockDetailAI(mock.items.map(it=>({q:it.q,a:it.a,s:it.secs,pron:it.pron,...(it.skip?{sk:1}:{})})),r.level,mock.items.map(it=>it.kind||""),(k,n)=>{btn.textContent="자세한 피드백 만드는 중 "+k+"/"+n+"…"});
-    (r.per_question||[]).forEach((p,k)=>{const d=D.at((p.n||k+1)-1);p.comment=d.comment||p.comment;p.good=d.good||"";p.tip=d.tip||"";p.better=d.better||p.better;p.fixes=fxOf(d);p.checks=ckOf(d);p.closing=clOf(d)});r.patterns=D.patterns;r._detail=true;
+  try{const D=await mockDetailAI(mock.items.map(it=>({q:it.q,a:it.a,s:it.secs,pron:it.pron,...(it.skip?{sk:1}:{})})),r.level,mock.items.map(it=>it.kind||""),(k,n,re)=>{btn.textContent="자세한 피드백 만드는 중 "+(re?"· 빠진 문항 다시":k+"/"+n)+"…"});
+    (r.per_question||[]).forEach((p,k)=>{if(!D.has((p.n||k+1)-1))return;const d=D.at((p.n||k+1)-1);p.comment=d.comment||p.comment;p.good=d.good||"";p.tip=d.tip||"";p.better=d.better||p.better;p.fixes=fxOf(d);p.checks=ckOf(d);p.closing=clOf(d)});r.patterns=D.patterns;r._detail=true;
     const l0=S.log.find(x=>x.kind==="mock"&&x.ts===r._ts);if(l0&&l0.pq)mockDetailSave(l0,l0.pq.map((x,i)=>Object.assign({},x,{a:((mock.items[i]||{}).a||x.a||"").slice(0,3000)})),D);
-    render();await detailThenLecture(l0)}
+    render();await detailThenLecture(l0,null,D.missing)}
   catch(e){btn.disabled=false;btn.textContent="자세한 피드백 + 음성 강의 받기";toast("만들지 못했어요: "+errMsg(e))}}
 // re-analyse a saved question-practice answer with the current model; updates the record in place (first verdict kept as lvPrev)
 async function practiceRegrade(l0,l,btn){if(!sample){toast(ERR.not_granted);return}const a=String(l.a||"").trim();if(a.length<20||!l.q)return;
@@ -2257,22 +2282,36 @@ let POLJOB=null;
 async function polishMake(l0,btn){if(!sample)return;const live=()=>S.log.find(x=>x.kind===l0.kind&&x.ts===l0.ts)||l0;let L=live();const pq=(L.pq||[]);
   const todo=pq.map((x,i)=>x&&x.a&&x.a.trim().length>20&&!x.pol?i:-1).filter(i=>i>=0);if(!todo.length)return 0;
   if(POLJOB&&POLJOB.ts===l0.ts){toast("이미 만들고 있어요");return}const job={ts:l0.ts};POLJOB=job;const groups=[];for(let i=0;i<todo.length;i+=5)groups.push(todo.slice(i,i+5));
-  const upd=k=>{job.label="내 답변 다듬는 중 "+k+"/"+groups.length+"…";if(btn){btn.disabled=true;btn.textContent="⏳ "+job.label}document.querySelectorAll('[data-lecprog="'+l0.ts+'"]').forEach(el=>{el.textContent=el.tagName==="BUTTON"?"⏳ "+job.label:job.label})};
-  let n=0;try{for(let g=0;g<groups.length;g++){upd(g+1);const qs=groups[g];
+  const upd=(k,re)=>{job.label="내 답변 다듬는 중 "+k+"/"+groups.length+(re?" · 빠진 문항 다시":"")+"…";if(btn){btn.disabled=true;btn.textContent="⏳ "+job.label}document.querySelectorAll('[data-lecprog="'+l0.ts+'"]').forEach(el=>{el.textContent=el.tagName==="BUTTON"?"⏳ "+job.label:job.label})};
+  // one request for the given questions; returns the indexes it saved (every request is written to the log)
+  const ask=async(qs,label)=>{const nums=qs.map(i=>i+1);
       const p=`You are an OPIc speaking coach. Rewrite each of the learner's answers below into a natural ${tgt()}-level spoken answer.
 KEEP the learner's own content: the same story, facts, people, places, opinions and the same order of ideas. Do not invent new events; small natural details that connect the learner's ideas are fine.
 FIX: grammar, tense (past stories stay in past tense), articles and plurals, word choice; remove fillers (uh, um), restarts and repeated words; join short choppy sentences with connectors (so, but, because, when, after that, that's why).
 STRUCTURE: a clear first sentence that answers the question, the learner's details in their order, and a short closing line (add one if the learner had none).
 LENGTH: about the same as the original, at least 6 sentences and at most about 170 words. Spoken style, contractions OK.
 For each answer also give a Korean translation and one short Korean line on the main changes.
+Write one item for each question below (${nums.map(x=>"Q"+x).join(", ")}), in this order. "n" is the question number as written (Q${nums[0]} → ${nums[0]}), not the position in this list.
 ${qs.map(i=>{const x=pq[i];return `Q${i+1}: ${x.q||""}\nLearner's answer: ${(x.a||"").slice(0,2200)}${(x.fx||[]).length?"\nKnown corrections: "+x.fx.map(f=>f.o+" → "+f.b).join(" | "):""}`}).join("\n\n")}
 
-Reply with ONLY JSON: {"answers":[{"n":1,"en":"...","ko":"...","changes":"한국어 한 줄"}]} — no double quotes inside strings.`;
-      const r=await aiRetry(()=>sample.json(p,{cache:false}),"내 답변 다듬기 "+(g+1)+"/"+groups.length);L=live();
-      for(const a of (r&&r.answers)||[]){const i=(+a.n)-1;if(qs.includes(i)&&L.pq[i]&&a.en){L.pq[i].pol={en:String(a.en),ko:String(a.ko||""),ch:String(a.changes||""),at:Date.now()};n++}}
-      L.detAt=Math.max(L.detAt||0,Date.now());save()}
-    POLJOB=null;toast("내 답변 다듬은 모범답안 "+n+"개를 만들었어요 · 문항별 피드백에서 볼 수 있어요");render();return n}
-  catch(e){POLJOB=null;toast("다듬은 답변을 만들지 못했어요: "+errMsg(e)+" · 다시 누르면 남은 것만 만들어요");render();return n}}
+Reply with ONLY JSON: {"answers":[{"n":${nums[0]},"en":"...","ko":"...","changes":"한국어 한 줄"}]} — no double quotes inside strings.`;
+      const r=await aiRetry(()=>sample.json(p,{cache:false}),label);L=live();
+      const list=Array.isArray(r)?r:(r&&(r.answers||r.items))||[];const m=aiMatch(list,nums);
+      // a reply cut at the length limit ends in an unfinished answer: leave that one for the retry
+      if(r&&r._cut){const lastItem=list[list.length-1];for(const [k,v] of m)if(v===lastItem)m.delete(k)}
+      const saved=[];for(const [num,a] of m){const i=num-1;const en=String(a.en||a.answer||"").trim();
+        if(qs.includes(i)&&L.pq[i]&&en){L.pq[i].pol={en,ko:String(a.ko||""),ch:String(a.changes||a.ch||""),at:Date.now()};saved.push(i)}}
+      if(saved.length){L.detAt=Math.max(L.detAt||0,Date.now());save()}
+      audLog.push(label+": "+nums.map(x=>"Q"+x).join(",")+" → "+saved.length+"개 저장"+(saved.length<qs.length?" (응답 "+list.length+"개"+(list.length?", 번호 "+list.map(a=>a&&a.n).join("/"):"")+(r&&r._cut?", 끝 잘림":"")+")":""));
+      return saved};
+  let n=0;try{for(let g=0;g<groups.length;g++){upd(g+1);const lb="내 답변 다듬기 "+(g+1)+"/"+groups.length;
+      const got=await ask(groups[g],lb);n+=got.length;
+      // questions the reply left out are asked once more, on their own
+      const left=groups[g].filter(i=>!got.includes(i));if(left.length){upd(g+1,true);n+=(await ask(left,lb+" 빠진 문항")).length}}
+    POLJOB=null;const miss=todo.length-n;
+    toast(miss<=0?"내 답변 다듬은 모범답안 "+n+"개를 만들었어요 · 문항별 피드백에서 볼 수 있어요":n?"내 답변 다듬은 모범답안을 "+todo.length+"개 중 "+n+"개 만들었어요 · 남은 "+miss+"개는 '남은 답변 다듬기'를 다시 눌러 주세요":"다듬은 답변을 만들지 못했어요 · 잠시 뒤 '남은 답변 다듬기'를 다시 눌러 주세요");
+    render();return n}
+  catch(e){POLJOB=null;audLog.push("내 답변 다듬기 중단: "+errMsg(e));toast("다듬은 답변을 만들지 못했어요: "+errMsg(e)+" · 다시 누르면 남은 것만 만들어요");render();return n}}
 function polBox(x){const p=x&&x.pol;if(!p)return null;return h("details",{style:"margin-top:4px;border-left:3px solid var(--accent);padding-left:8px"},h("summary",{class:"small",style:"font-weight:600;color:var(--accent)"},"✨ 내 답변 다듬은 모범답안"),
   h("p",{class:"en",style:"margin:6px 0 2px;line-height:1.6"},p.en),h("div",{class:"row",style:"align-items:center;gap:6px"},h("button",{class:"spk","aria-label":"듣기",title:"듣기",html:SPK_ICON,onclick:e=>speak(p.en,{btn:e.currentTarget,whole:true})}),h("span",{class:"muted small"},"듣기")),
   p.ko?h("p",{class:"muted small",style:"margin:2px 0"},p.ko):null,p.ch?h("p",{class:"small",style:"margin:2px 0"},h("b",{},"바뀐 점 "),p.ch):null)}
