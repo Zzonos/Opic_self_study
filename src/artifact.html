@@ -1615,7 +1615,7 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
         h("div",{class:"row"},CLAUDE_ONLY()?(recBusy(l0.ts)?busyBtn(l0.ts,"primary"):h("button",{class:"btn primary sm",onclick:e=>mockDetail(l0,l,e.currentTarget)},mockOld?"자세한 피드백 + 음성 강의 받기":"자세한 피드백 + 음성 강의 다시 받기")):null,h("button",{class:"btn sm",onclick:e=>mockRegrade(l0,l,e.currentTarget)},"다시 채점"),gp.btn,
           CLAUDE_ONLY()&&(l0.pq||[]).some(x=>x&&x.fx)&&(l0.pq||[]).some(x=>x&&x.a&&x.a.trim().length>20&&!x.pol)&&!recBusy(l0.ts)?h("button",{class:"btn sm",onclick:e=>polishMake(S.log.find(y=>y.ts===l0.ts)||l0,e.currentTarget)},(l0.pq||[]).some(x=>x&&x.pol)?"✨ 남은 답변 다듬기":"✨ 내 답변 다듬은 모범답안 만들기"):null),gp.panel,CLAUDE_ONLY()?null:claudeOnlyNote(),
         h("p",{class:"muted small"},"저장된 답변으로 다시 분석해요. 설정의 '채점·분석 모델'"+(S.profile.aiTier==="complex"?" (지금: 최고 성능)":" (지금: 기본)")+"을 써요."+((l.pq||[]).some(x=>x&&x.a&&x.a.length===600)?" 이 시험은 답변이 600자까지만 저장돼 긴 답변은 뒷부분이 빠진 채로 분석돼요.":""))):null,
-      (l.pq||[]).length?h("details",{open:!!(l.pq||[]).some(x=>x&&x.fx)},h("summary",{},"문항별 피드백 ("+l.pq.length+")"),mockPatterns(l.pat),...l.pq.map((x,i)=>x&&x.sk?h("div",{style:"margin-top:8px",class:"muted small"},"Q"+(i+1)+" "+(x.q||"").slice(0,60)+"… · 건너뜀 (종합평가 제외)"):h("div",{style:"margin-top:10px;display:flex;flex-direction:column;gap:4px"},h("p",{class:"small",style:"font-weight:600"},(i+1)+". "+(x.q||"")+(x.l?" · "+x.l:"")),x.a?h("p",{class:"muted small"},x.a):null,x.pr&&x.pr.pron!=null?h("p",{class:"muted small"},"🎙 Azure 발음 "+x.pr.pron+" · 정확도 "+x.pr.acc+" · 유창성 "+x.pr.flu+(x.pr.pros!=null?" · 억양 "+x.pr.pros:"")+(x.s?" · "+fmt(x.s):"")):null,x.c?h("p",{class:"small"},x.c):null,x.g?h("p",{class:"small",style:"color:var(--good)"},"👍 "+x.g):null,mockFixList(x.fx),mockClosing(x.cl),x.t?h("p",{class:"small"},h("b",{},"💡 다음에는 "),x.t):null,x.b?h("p",{class:"small",style:"color:var(--accent)"},"→ "+x.b):null,polBox(x)))):null,
+      (l.pq||[]).length?h("details",{open:!!(l.pq||[]).some(x=>x&&x.fx)},h("summary",{},"문항별 피드백 ("+l.pq.length+")"),mockPatterns(l.pat),...l.pq.map((x,i)=>x&&x.sk?h("div",{style:"margin-top:8px",class:"muted small"},"Q"+(i+1)+" "+(x.q||"").slice(0,60)+"… · 건너뜀 (종합평가 제외)"):h("div",{style:"margin-top:10px;display:flex;flex-direction:column;gap:4px"},h("p",{class:"small",style:"font-weight:600"},(i+1)+". "+(x.q||"")+(x.l?" · "+x.l:"")),x.a?h("p",{class:"muted small"},x.a):null,x.pr&&x.pr.pron!=null?h("p",{class:"muted small"},"🎙 Azure 발음 "+x.pr.pron+" · 정확도 "+x.pr.acc+" · 유창성 "+x.pr.flu+(x.pr.pros!=null?" · 억양 "+x.pr.pros:"")+(x.s?" · "+fmt(x.s):"")):null,x.c?h("p",{class:"small"},x.c):null,x.g?h("p",{class:"small",style:"color:var(--good)"},"👍 "+x.g):null,mockChecks(x.ck),mockFixList(x.fx),mockClosing(x.cl),x.t?h("p",{class:"small"},h("b",{},"💡 다음에는 "),x.t):null,x.b?h("p",{class:"small",style:"color:var(--accent)"},"→ "+x.b):null,polBox(x)))):null,
       l.recovered&&!l.a?h("p",{class:"muted small"},"예전 기록이라 내 답변·총평은 저장돼 있지 않아요."):!hasDet(l)&&!fx.length?h("p",{class:"muted small"},HIST["_"+l0.ts]&&!HIST[l0.ts]&&cloud.ref?"세부 내용을 불러오는 중이거나, 세부 내용이 저장되기 전에 만든 기록이에요.":"세부 내용이 저장되기 전에 만든 기록이라 점수만 남아 있어요."):null,
       h("div",{class:"row"},t&&q?h("button",{class:"btn sm primary",onclick:()=>go("practice",{topic:t,q,kind:QT[q.t]})},"이 질문 다시 연습"):null,(()=>{const b=h("button",{class:"btn sm ghost",style:"color:var(--bad);margin-left:auto",onclick:()=>{if(b.dataset.ok){histDelete([l0])}else{b.dataset.ok=1;b.textContent="한 번 더 누르면 삭제";setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent="🗑 이 기록 삭제"}},3000)}}},"🗑 이 기록 삭제");return b})()));
     return h("div",{},head,det)};
@@ -2088,18 +2088,22 @@ function vMock(m){
 }
 // mock feedback pieces (result screen and history share them)
 function mockFixList(fx){fx=(fx||[]).filter(f=>f&&(f.original||f.o)&&(f.better||f.b));if(!fx.length)return null;
-  return h("div",{style:"display:flex;flex-direction:column;gap:6px"},h("p",{class:"eyebrow"},"틀린 표현 → 이렇게"),...fx.map(f=>h("div",{class:"fix"},h("span",{class:"o"},f.original||f.o),h("span",{class:"b"},"→ "+(f.better||f.b)),(f.why||f.w)?h("span",{class:"w"},f.why||f.w):null)))}
+  return h("div",{style:"display:flex;flex-direction:column;gap:6px"},h("p",{class:"eyebrow"},"틀린 표현 → 이렇게"),...fx.map(f=>h("div",{class:"fix"},(f.ty||f.type)?h("span",{class:"small muted",style:"font-weight:600"},f.ty||f.type):null,h("span",{class:"o"},f.original||f.o),h("span",{class:"b"},"→ "+(f.better||f.b)),(f.why||f.w)?h("span",{class:"w"},f.why||f.w):null)))}
+// answer-level weak points: what fell short (focus, structure, tense, flow, detail) and the sentence to say instead
+function mockChecks(ck){ck=(ck||[]).filter(c=>c&&c.i);if(!ck.length)return null;
+  return h("div",{style:"display:flex;flex-direction:column;gap:6px"},h("p",{class:"eyebrow"},"부족한 부분 → 이렇게 고쳐요"),
+    ...ck.map(c=>h("div",{class:"fix",style:"border-left-color:var(--warn)"},h("span",{class:"small",style:"font-weight:600"},(CK_AREA[c.a]||c.a||"")+" — "+c.i),c.s?h("span",{class:"b"},"→ "+c.s):null,c.h?h("span",{class:"w"},c.h):null,c.s?h("div",{class:"row"},spkBtn(c.s)):null)))}
 function mockClosing(c){if(!c||!c.en)return null;return h("div",{class:"fix",style:"border-left-color:var(--accent)"},h("span",{class:"small",style:"font-weight:600"},"🔚 마무리"+(c.i?" — "+c.i:"")),h("span",{class:"b"},c.en),c.ko?h("span",{class:"w"},c.ko):null,h("div",{class:"row"},spkBtn(c.en)))}
 function mockPatterns(ps){ps=(ps||[]).filter(x=>x&&x.issue);if(!ps.length)return null;
   return h("div",{class:"card"},h("h3",{},"반복된 실수 · 습관"),h("p",{class:"muted small"},"여러 문항에서 되풀이된 것들이에요. 이것부터 고치면 전체 레벨이 올라가요."),
-    ...ps.map(x=>h("div",{class:"fix",style:"border-left-color:var(--warn)"},h("span",{class:"b"},x.issue),x.ex?h("span",{class:"small mono"},x.ex):null,x.fix?h("span",{class:"w"},"→ "+x.fix):null)))}
+    ...ps.map(x=>h("div",{class:"fix",style:"border-left-color:var(--warn)"},h("span",{class:"b"},x.issue+(x.qs&&x.qs.length?" · Q"+x.qs.join("·Q"):"")),x.ex?h("span",{class:"small mono"},x.ex):null,x.fix?h("span",{class:"w"},"→ "+x.fix):null)))}
 function mockQCard(p,it){if(p&&p.skip)return h("div",{class:"card"},h("p",{class:"eyebrow"},"Q"+p.n+(it&&it.kind?" · "+it.kind:"")),h("p",{class:"muted small"},"건너뜀 · 종합평가에 반영 안 함"));const fx=(p.fixes||[]).filter(f=>f&&f.original&&f.better);
-  const save=fx.length||p.better||p.closing?h("button",{class:"btn sm",onclick:e=>{addCards([...fx.map(f=>({en:f.better,ko:f.why||"",why:"모의시험 Q"+p.n+": "+f.original})),...(p.better?[{en:p.better,ko:"",why:"모의시험 Q"+p.n+" 모범 문장"}]:[]),...(p.closing?[{en:p.closing.en,ko:p.closing.ko,why:"모의시험 Q"+p.n+" 마무리"}]:[])],"mock");e.currentTarget.disabled=true}},"고친 표현 카드로 저장"):null;
+  const save=fx.length||p.better||p.closing||(p.checks||[]).some(c=>c&&c.s)?h("button",{class:"btn sm",onclick:e=>{addCards([...(p.checks||[]).filter(c=>c&&c.s).map(c=>({en:c.s,ko:c.h||"",why:"모의시험 Q"+p.n+" "+(CK_AREA[c.a]||"")})),...fx.map(f=>({en:f.better,ko:f.why||"",why:"모의시험 Q"+p.n+": "+f.original})),...(p.better?[{en:p.better,ko:"",why:"모의시험 Q"+p.n+" 모범 문장"}]:[]),...(p.closing?[{en:p.closing.en,ko:p.closing.ko,why:"모의시험 Q"+p.n+" 마무리"}]:[])],"mock");e.currentTarget.disabled=true}},"고친 표현 카드로 저장"):null;
   return h("div",{class:"card"},h("div",{class:"row"},h("span",{class:"mono small muted"},"Q"+p.n),h("span",{class:"grow small"},it.kind||""),lvChip(p.level)),
     it.q?h("p",{class:"small",style:"font-weight:600"},it.q):null,
     it.a?h("details",{},h("summary",{class:"small"},"내 답변 보기"+(it.secs?" · "+fmt(it.secs):"")),h("p",{class:"muted small",style:"margin-top:6px"},it.a)):h("p",{class:"muted small"},"(답변 없음)"),
     p.comment?h("p",{class:"small"},p.comment):null,p.good?h("p",{class:"small",style:"color:var(--good)"},"👍 "+p.good):null,
-    mockFixList(fx),mockClosing(p.closing),p.tip?h("p",{class:"small"},h("b",{},"💡 다음에는 "),p.tip):null,
+    mockChecks(p.checks),mockFixList(fx),mockClosing(p.closing),p.tip?h("p",{class:"small"},h("b",{},"💡 다음에는 "),p.tip):null,
     p.better?h("div",{},h("p",{class:"eyebrow"},"이렇게 말해 보세요"),h("p",{class:"small",style:"color:var(--accent)"},p.better),h("div",{class:"row",style:"margin-top:4px"},spkBtn(p.better),save)):save)}
 // an earlier mock test (before detailed feedback): grade its saved answers again for corrections, tips and repeated mistakes.
 // The level and score stay as they were — only the detail is added.
@@ -2107,32 +2111,51 @@ const CLAUDE_ONLY=()=>!!window.claude?.use;
 const claudeOnlyNote=()=>h("p",{class:"muted small"},"자세한 피드백과 음성 강의는 Claude 앱에서 만들 수 있어요. Claude에서 만든 뒤 '웹으로 통합'하면 여기서도 보고 들을 수 있어요.");
 // after the detail is saved, the lecture is made from it right away
 async function detailThenLecture(l0,btn){if(!l0)return;const b=btn||document.createElement("button");b.disabled=true;b.textContent="음성 강의 만드는 중… (1–2분)";toast("자세한 피드백 완료 — 이어서 음성 강의를 만들어요");await lectureMake(l0,b);try{await polishMake(l0)}catch(e){}try{await unitsFromMock()}catch(e){}}
-async function mockDetailAI(pq,lvl){const body=pq.map((x,i)=>x.sk?`Q${i+1}: ${x.q||""}\nA${i+1}: (skipped by the learner on purpose — NOT part of the test: leave it out of the overall rating and of per_question)`:`Q${i+1}: ${x.q||""}\nA${i+1}${x.s?" ("+x.s+"s)":""}: ${x.a||"(no answer)"}${prLine(x.pr||x.pron)}`).join("\n\n");
-  const prompt=`You are an experienced OPIc rater and speaking coach for a Korean learner (target ${tgt()}). Below are the questions and the learner's answers (voice-dictated) from a mock test that was already rated ${lvl||"?"} overall. Do NOT re-rate; give feedback the learner can act on.
-- "fixes": up to 3 real mistakes per answer, most important first. "original" = the learner's exact words copied from the answer (short span), "better" = the natural corrected version, "why" = 한국어 한 줄. Grammar, wrong word, Korean-style phrasing, tense etc. Skip misheard names and fillers. No fixes for a solid answer.
-- "good": 한국어 한 줄, one specific thing done well. "comment": 한국어 1-2문장. "tip": 한국어 1-2문장, how to build this answer better next time (구성, 더 넣을 디테일, 쓸 표현). "better": one improved English sentence.
-- "closing": check how the answer ENDS. If it stops abruptly, trails off ("so... yeah", "that's it"), or never wraps up, give "ok":false, "issue" = 한국어 한 줄 (무엇이 부족한지), and "en" = 1-2 natural English closing sentences that fit THIS answer's content (sum up + a short feeling/opinion or a link back to the question; no generic "That's all, thank you"), plus "ko" = its Korean meaning. If the ending is already good, "ok":true and leave the rest empty.
-- "patterns": up to 3 mistakes that repeat across several answers.
+// answer-level weak points the detailed feedback checks in every answer (closing has its own field)
+const CK_AREA={focus:"질문 초점",structure:"구성",tense:"시제",flow:"연결·흐름",detail:"디테일"};
+async function mockDetailAI(pq,lvl,kinds,step){const kd=i=>kinds&&kinds[i]?" ["+kinds[i]+"]":"";
+  const body=pq.map((x,i)=>x.sk?`Q${i+1}${kd(i)}: ${x.q||""}\nA${i+1}: (skipped by the learner on purpose — NOT part of the test: no feedback for it)`:`Q${i+1}${kd(i)}: ${x.q||""}\nA${i+1}${x.s?" ("+x.s+"s)":""}: ${x.a||"(no answer)"}${prLine(x.pr||x.pron)}`).join("\n\n");
+  const rules=`- "checks": the answer-level weak points of this answer, at most 3, most important first. Include only areas that really fell short and leave out areas that were fine. "area" is one of:
+  focus = did it answer every part the question asked and stay on the question's subject;
+  structure = the frame for this question type: description = overview, then specific details, then a feeling or opinion; routine = when and how often, then the steps in order, then why; experience or past event = background, what happened, the problem or turning point, the result, then a feeling; comparison or change = the past with a concrete example, the present with a concrete example, then the reason for the change; role-play asking = the required number of real questions, asked directly; role-play problem = explain the situation, then 2-3 concrete alternatives; advanced = a clear position, reasons with a personal example, then a wrap-up;
+  tense = time frames kept consistent (a past story in past tense, habits in present, plans in future);
+  flow = connectors and paragraph flow (endless "and so", restarts or hesitation that break the story, missing transitions);
+  detail = vague or generic content where a concrete example, number, place or feeling was needed.
+  "issue" = 한국어 한 줄 (what fell short; quote the learner's words where it shows). "say" = one natural English sentence (or two short ones) that fixes it, built from THIS answer's content, for the learner to say next time. "how" = 한국어 한 줄, the habit or frame to use next time.
+- "fixes": up to 5 real mistakes per answer, most important first. "type" = one of 시제, 관사, 전치사, 수일치, 어휘, 어순, 한국식 표현, 문장 구조. "original" = the learner's exact words copied from the answer (short span), "better" = the natural corrected version, "why" = 한국어 한 줄. Skip misheard names, fillers, false starts and self-corrections. No fixes for a solid answer.
+- "good": 한국어 한 줄, one specific thing done well. "comment": 한국어 1-2문장. "tip": 한국어 1-2문장, the one thing to build into this answer next time (do not repeat the checks word for word). "better": one improved English sentence.
+- "closing": check how the answer ENDS. If it stops abruptly, trails off ("so... yeah", "that's it"), or never wraps up, give "ok":false, "issue" = 한국어 한 줄 (무엇이 부족한지), and "en" = 1-2 natural English closing sentences that fit THIS answer's content (sum up + a short feeling/opinion or a link back to the question; no generic "That's all, thank you"), plus "ko" = its Korean meaning. If the ending is already good, "ok":true and leave the rest empty.`;
+  const patRule=`- "patterns": up to 4 weak areas that repeat across several answers (grammar or answer-level, from ALL the answers above). "issue" = 한국어, "qs" = the question numbers where it showed, "ex" = one example: learner's words → corrected, "fix" = 한국어 1-2문장: how to correct it and a concrete way to practise it.`;
+  // two halves, so each reply stays short enough to come back whole; the second also finds the patterns across all answers
+  const idx=pq.map((x,i)=>i).filter(i=>!pq[i].sk);const mid=Math.ceil(idx.length/2);const parts=[idx.slice(0,mid),idx.slice(mid)].filter(a=>a.length);
+  const per=[];let patterns=[];
+  for(let k=0;k<parts.length;k++){const nums=parts[k].map(i=>i+1);const last=k===parts.length-1;if(step)step(k+1,parts.length);
+    const prompt=`You are an experienced OPIc rater and speaking coach for a Korean learner (target ${tgt()}). Below are the questions and the learner's answers (voice-dictated) from a mock test that was already rated ${lvl||"?"} overall. Do NOT re-rate; give detailed feedback the learner can act on: what fell short in each answer and exactly how to fix it.
+Give per_question feedback ONLY for questions ${nums.join(", ")}; the other answers are context.
+${rules}${last?"\n"+patRule:""}
 ${nameHint()}
 ${body}
 
-Reply with ONLY JSON: {"patterns":[{"issue":"한국어","ex":"learner's words → corrected","fix":"한국어"}],"per_question":[{"n":1,"comment":"...","good":"...","fixes":[{"original":"...","better":"...","why":"..."}],"tip":"...","closing":{"ok":false,"issue":"한국어","en":"...","ko":"..."},"better":"..."}]}
+Reply with ONLY JSON: {${last?`"patterns":[{"issue":"한국어","qs":[3,6],"ex":"learner's words → corrected","fix":"한국어"}],`:""}"per_question":[{"n":${nums[0]},"comment":"...","good":"...","checks":[{"area":"structure","issue":"한국어","say":"...","how":"한국어"}],"fixes":[{"type":"시제","original":"...","better":"...","why":"..."}],"tip":"...","closing":{"ok":false,"issue":"한국어","en":"...","ko":"..."},"better":"..."}]}
 Keep every string short; no double quotes inside strings.`;
-  const r=await aiRetry(()=>sample.json(prompt,{cache:false}),"모의시험 피드백");const per=r&&r.per_question||[];if(!per.length)throw new Error("빈 응답");
-  return {patterns:(r.patterns||[]).slice(0,3),at:i=>per.find(p=>+p.n===i+1)||per[i]||{}}}
-const fxOf=d=>(d.fixes||[]).filter(f=>f&&f.original&&f.better).slice(0,3);
+    const r=await aiRetry(()=>sample.json(prompt,{cache:false}),"모의시험 피드백 "+(k+1)+"/"+parts.length);const got=(r&&r.per_question)||[];if(!got.length)throw new Error("빈 응답");
+    got.forEach((g,j)=>{if(g&&!(+g.n))g.n=nums[j]});per.push(...got);if(last)patterns=(r.patterns||[])}
+  return {patterns:patterns.filter(x=>x&&x.issue).slice(0,4).map(x=>({issue:String(x.issue),qs:(Array.isArray(x.qs)?x.qs:[]).map(Number).filter(n=>n>0).slice(0,8),ex:String(x.ex||""),fix:String(x.fix||"")})),at:i=>per.find(p=>p&&+p.n===i+1)||{}}}
+const fxOf=d=>(d.fixes||[]).filter(f=>f&&f.original&&f.better).slice(0,5);
+const ckOf=d=>(d.checks||[]).filter(c=>c&&CK_AREA[c.area]&&c.issue).slice(0,3).map(c=>({a:c.area,i:String(c.issue),s:String(c.say||""),h:String(c.how||"")}));
 const clOf=d=>{const c=d&&d.closing;return c&&c.ok===false&&c.en?{i:String(c.issue||""),en:String(c.en),ko:String(c.ko||"")}:null};
 // write the detail into a saved record (history keeps it; corrections feed the weak-point drill)
-function mockDetailSave(l0,pq,D){l0.pq=pq.map((x,i)=>{const d=D.at(i);return Object.assign({},x,{c:d.comment||x.c,g:d.good||"",t:d.tip||"",cl:clOf(d),b:d.better||x.b,fx:fxOf(d).map(f=>({o:f.original,b:f.better,w:f.why||""}))})});
+function mockDetailSave(l0,pq,D){l0.pq=pq.map((x,i)=>{const d=D.at(i);return Object.assign({},x,{c:d.comment||x.c,g:d.good||"",t:d.tip||"",cl:clOf(d),b:d.better||x.b,ck:ckOf(d),fx:fxOf(d).map(f=>({o:f.original,b:f.better,w:f.why||"",ty:f.type||""}))})});
   l0.pat=D.patterns;l0.fixes=[...l0.pq.flatMap(x=>x.fx),...(l0.fixes||[]).filter(f=>!f.o)];l0.detAt=Date.now();save()}
 // history: a saved mock test (answers kept up to 600 characters each)
-async function mockDetail(l0,l,btn){if(!sample){toast(ERR.not_granted);return}const pq=(l.pq||[]).filter(x=>x);if(!pq.length)return;if(recBusy(l0.ts)){toast("이미 만들고 있어요");return}btn.disabled=true;btn.textContent="자세한 피드백 만드는 중… (30–60초)";DETJOB={ts:l0.ts};
-  try{const D=await mockDetailAI(pq,l.lvRaw||l.level);if(l0.a==null&&l.a)l0.a=l.a;DETJOB.label="강의 대본 준비 중…";mockDetailSave(l0,pq,D);render();await detailThenLecture(l0);DETJOB=null;render()}
+async function mockDetail(l0,l,btn){if(!sample){toast(ERR.not_granted);return}const pq=(l.pq||[]).filter(x=>x);if(!pq.length)return;if(recBusy(l0.ts)){toast("이미 만들고 있어요");return}btn.disabled=true;btn.textContent="자세한 피드백 만드는 중… (1–2분)";DETJOB={ts:l0.ts};
+  try{const kinds=pq.map((x,i)=>((l.perq||[]).find(p=>p&&+p.n===i+1)||{}).kind||"");
+    const D=await mockDetailAI(pq,l.lvRaw||l.level,kinds,(k,n)=>{const t="자세한 피드백 만드는 중 "+k+"/"+n+"…";DETJOB.label=t;btn.textContent=t});if(l0.a==null&&l.a)l0.a=l.a;DETJOB.label="강의 대본 준비 중…";mockDetailSave(l0,pq,D);render();await detailThenLecture(l0);DETJOB=null;render()}
   catch(e){DETJOB=null;btn.disabled=false;btn.textContent="자세한 피드백 + 음성 강의 받기";toast("만들지 못했어요: "+errMsg(e))}}
 // result screen: the test just taken (full answers)
-async function mockDetailNow(r,btn){if(!sample){toast(ERR.not_granted);return}btn.disabled=true;btn.textContent="자세한 피드백 만드는 중… (30–60초)";
-  try{const D=await mockDetailAI(mock.items.map(it=>({q:it.q,a:it.a,s:it.secs,pron:it.pron})),r.level);
-    (r.per_question||[]).forEach((p,k)=>{const d=D.at((p.n||k+1)-1);p.comment=d.comment||p.comment;p.good=d.good||"";p.tip=d.tip||"";p.better=d.better||p.better;p.fixes=fxOf(d);p.closing=clOf(d)});r.patterns=D.patterns;r._detail=true;
+async function mockDetailNow(r,btn){if(!sample){toast(ERR.not_granted);return}btn.disabled=true;btn.textContent="자세한 피드백 만드는 중… (1–2분)";
+  try{const D=await mockDetailAI(mock.items.map(it=>({q:it.q,a:it.a,s:it.secs,pron:it.pron,...(it.skip?{sk:1}:{})})),r.level,mock.items.map(it=>it.kind||""),(k,n)=>{btn.textContent="자세한 피드백 만드는 중 "+k+"/"+n+"…"});
+    (r.per_question||[]).forEach((p,k)=>{const d=D.at((p.n||k+1)-1);p.comment=d.comment||p.comment;p.good=d.good||"";p.tip=d.tip||"";p.better=d.better||p.better;p.fixes=fxOf(d);p.checks=ckOf(d);p.closing=clOf(d)});r.patterns=D.patterns;r._detail=true;
     const l0=S.log.find(x=>x.kind==="mock"&&x.ts===r._ts);if(l0&&l0.pq)mockDetailSave(l0,l0.pq.map((x,i)=>Object.assign({},x,{a:((mock.items[i]||{}).a||x.a||"").slice(0,3000)})),D);
     render();await detailThenLecture(l0)}
   catch(e){btn.disabled=false;btn.textContent="자세한 피드백 + 음성 강의 받기";toast("만들지 못했어요: "+errMsg(e))}}
@@ -2173,8 +2196,9 @@ const LEC_RULES=`AUDIO RULES — each part is read by a separate voice:
 - {"en":"..."}: English the learner should just hear (e.g. what they said wrong).
 - {"rep":"...","ko":"뜻"}: English sentence for the learner to repeat out loud — a pause follows. Keep each under 20 words.
 Keep Korean parts short (1-3 sentences each). Spoken Korean (해요체), friendly 1:1 tutor, short sentences, natural transitions. No double quotes inside strings.`;
-function lecQText(x,i){if(x&&x.sk)return `Q${i+1}: ${x.q||""}\n(The learner skipped this question on purpose. Do not teach it; if its section comes up, say in one short Korean line that it was skipped and move on.)`;const fx=(x.fx||[]).map(f=>`  - "${f.o}" → "${f.b}" (${f.w||""})`).join("\n");
-  return `Q${i+1}${x.l?" ["+x.l+"]":""}: ${x.q||""}\nAnswer: ${(x.a||"(no answer)").slice(0,1500)}${x.c?"\nComment: "+x.c:""}${fx?"\nCorrections:\n"+fx:""}${x.t?"\nTip: "+x.t:""}${x.cl&&x.cl.en?"\nBetter closing: "+x.cl.en+(x.cl.i?" ("+x.cl.i+")":""):""}${x.b?"\nModel sentence: "+x.b:""}`}
+function lecQText(x,i){if(x&&x.sk)return `Q${i+1}: ${x.q||""}\n(The learner skipped this question on purpose. Do not teach it; if its section comes up, say in one short Korean line that it was skipped and move on.)`;const fx=(x.fx||[]).map(f=>`  - ${f.ty?"["+f.ty+"] ":""}"${f.o}" → "${f.b}" (${f.w||""})`).join("\n");
+  const ck=(x.ck||[]).map(c=>`  - [${CK_AREA[c.a]||c.a}] ${c.i}${c.s?" → say: "+c.s:""}${c.h?" ("+c.h+")":""}`).join("\n");
+  return `Q${i+1}${x.l?" ["+x.l+"]":""}: ${x.q||""}\nAnswer: ${(x.a||"(no answer)").slice(0,1500)}${x.c?"\nComment: "+x.c:""}${ck?"\nWeak points (answer level):\n"+ck:""}${fx?"\nCorrections:\n"+fx:""}${x.t?"\nTip: "+x.t:""}${x.cl&&x.cl.en?"\nBetter closing: "+x.cl.en+(x.cl.i?" ("+x.cl.i+")":""):""}${x.b?"\nModel sentence: "+x.b:""}`}
 const lecNorm=arr=>(arr||[]).map(x=>({title:String(x&&x.title||""),parts:((x&&x.parts)||[]).map(p=>p&&p.rep?{rep:String(p.rep),ko:String(p.ko||"")}:p&&p.en?{en:String(p.en)}:p&&p.ko?{ko:String(p.ko)}:null).filter(Boolean)})).filter(x=>x.parts.length);
 const lecGroups=n=>{const g=[];for(let i=0;i<n;i+=5)g.push(Array.from({length:Math.min(5,n-i)},(_,k)=>i+k));return g};
 let LECJOB=null;
@@ -2199,7 +2223,7 @@ ${prevLast?`The previous part ended with the section "${prevLast.title}", whose 
 Start with a short, natural transition from there (e.g. "다음은 여섯 번째 질문이에요").`:"Start right after the opening: go straight into the first question (e.g. \"먼저 첫 번째 질문부터 볼게요\")."}
 DO NOT: greet, say 오늘/수고했어요/잘하셨어요 as a wrap-up, summarize the lecture, say 마지막으로 or 끝으로, or tell the learner what to remember from today — the closing section does that. End each section on its last teaching point.
 Section titles: "Q번호 · 짧은 주제" (e.g. "Q6 · 직장 생활 변화 비교") so numbering stays consistent across parts.
-Write the sections for these questions only (one section per question worth discussing; skip or merge solid answers; at most 3 sections). In each: say what the question asked (in Korean), quote what the learner said that was wrong, give the corrected English for the learner to repeat, explain why in Korean in one or two sentences; if the ending was weak, give a closing to repeat. About ${Math.round(9/groups.length)} minutes when read aloud in total.
+Write the sections for these questions only (one section per question worth discussing; skip or merge solid answers; at most 3 sections). In each: say what the question asked (in Korean); first cover its most important answer-level weak point (task focus, structure, tense, flow or detail): say in Korean what fell short and give the fixed English sentence for the learner to repeat; then quote what the learner said that was wrong, give the corrected English for the learner to repeat, explain why in Korean in one or two sentences; if the ending was weak, give a closing to repeat. Choose the most useful points; do not try to cover every correction. About ${Math.round(9/groups.length)} minutes when read aloud in total.
 ${LEC_RULES}
 
 ${groups[gi].map(i=>lecQText(pq[i],i)).join("\n\n")}
@@ -2208,7 +2232,7 @@ Reply with ONLY JSON: {"sections":[{"title":"섹션 제목","parts":[{"ko":"..."
       lecTrace(l0,(gi+1)+"단계 요청");const t1=Date.now();const r=await aiRetry(()=>sample.json(p,{cache:false}),"음성 강의 "+(gi+1)+"/"+nSteps);if(stale()){lecTrace(l0,(gi+1)+"단계 응답 (이미 새로 시작돼 버림)");return}lecTrace(l0,(gi+1)+"단계 완료 "+Math.round((Date.now()-t1)/1000)+"초");
       L=live();L.lecDraft=L.lecDraft&&L.lecDraft.n===pq.length?L.lecDraft:{n:pq.length,parts:{},at:Date.now()};L.lecDraft.parts[gi]=lecNorm(r&&r.sections);L.lecDraft.at=Date.now();save()}
     prog(nSteps);L=live();const body=groups.flatMap((_,gi)=>L.lecDraft.parts[gi]||[]).map(sec=>({title:sec.title,parts:sec.parts.filter(x=>!(x.ko&&!x.rep&&/수고(했|하셨|많)|오늘 (공부|강의)는 여기까지|오늘은 .{0,20}(만|두 가지|세 가지).{0,6}기억하세요/.test(x.ko)))}));if(!body.length)throw new Error("빈 대본");
-    const reps=body.flatMap(x=>x.parts.filter(p=>p.rep).map(p=>p.rep)).slice(0,30);const pat=(l0.pat||[]).map(x=>`- ${x.issue}${x.ex?" | "+x.ex:""}${x.fix?" | "+x.fix:""}`).join("\n");
+    const reps=body.flatMap(x=>x.parts.filter(p=>p.rep).map(p=>p.rep)).slice(0,30);const pat=(l0.pat||[]).map(x=>`- ${x.issue}${x.qs&&x.qs.length?" (Q"+x.qs.join(", Q")+")":""}${x.ex?" | "+x.ex:""}${x.fix?" | "+x.fix:""}`).join("\n");
     const p2=`${head}
 The question-by-question sections are already written (titles below, in order). Now write the OPENING and the CLOSING, and a short title.
 - 오프닝: overall result in one or two sentences and the 2-3 habits to fix first${pat?" (use the repeated mistakes below)":""} — they must be habits that the sections below actually cover. End with one line that leads into the first section.
@@ -2429,7 +2453,7 @@ async function vMockResult(m){
   put(m,h("div",{},h("p",{class:"eyebrow"},"Mock result"),h("h1",{},"모의시험 결과")),
     h("div",{class:"card"},h("div",{class:"lvl"},h("b",{},r.level),r.border?h("span",{class:"muted"},"("+r.border+" 경계)"):null,h("span",{class:"muted mono"},(r.score??"")+" / 100"),lvIdx(r.level)>=tgtIdx()?h("span",{class:"chip good"},"목표 달성"):h("span",{class:"chip warn"},"목표 "+tgt())),lvDist(r.per_question)?h("p",{class:"muted small",style:"margin:0"},"문항별 판정: "+lvDist(r.per_question)):null,h("p",{},r.summary||""),rehWarn(r),tierLine(r._tier),nameNote(r._nfix),
       r.top_fixes?.length?h("div",{},h("p",{class:"eyebrow"},"가장 먼저 고칠 것"),h("ol",{style:"margin:4px 0 0;padding-left:18px"},...r.top_fixes.map(s=>h("li",{},s)))):null),
-    r._detail?mockPatterns(r.patterns):h("div",{class:"card"},h("h3",{},"자세한 피드백 + 음성 강의"),h("p",{class:"muted small"},"문항마다 틀린 표현 → 고친 표현과 이유, 잘한 점, 마무리, 다음에 어떻게 말하면 좋을지, 반복된 실수를 정리하고, 이어서 그 내용으로 일하면서 들을 음성 강의를 만들어요. (2–3분)"),CLAUDE_ONLY()?h("button",{class:"btn primary",onclick:e=>mockDetailNow(r,e.currentTarget)},"자세한 피드백 + 음성 강의 받기"):claudeOnlyNote()),
+    r._detail?mockPatterns(r.patterns):h("div",{class:"card"},h("h3",{},"자세한 피드백 + 음성 강의"),h("p",{class:"muted small"},"문항마다 부족한 부분(질문 초점·구성·시제·흐름·디테일)과 고쳐 말할 문장, 틀린 표현 → 고친 표현과 이유, 잘한 점, 마무리, 반복된 실수와 교정법을 정리하고, 이어서 그 내용으로 일하면서 들을 음성 강의를 만들어요. (3–4분)"),CLAUDE_ONLY()?h("button",{class:"btn primary",onclick:e=>mockDetailNow(r,e.currentTarget)},"자세한 피드백 + 음성 강의 받기"):claudeOnlyNote()),
     h("h3",{style:"margin:6px 2px 0"},"문항별 피드백"),
     ...(r.per_question||[]).map(p=>mockQCard(p,mock.items[(p.n||1)-1]||{})),
     r._prev?h("p",{class:"muted small"},"다시 채점됨 · 처음 판정 "+r._prev):null,
