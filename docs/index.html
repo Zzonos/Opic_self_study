@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261209-214929-4a856d" data-rel="332">
+<html lang="ko" data-build="20261209-220344-2d7295" data-rel="333">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -110,6 +110,8 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mu
 .fb .lvl b{font-family:var(--display);font-size:40px;line-height:1}
 .fix{border-left:3px solid var(--bad);padding:6px 12px;display:flex;flex-direction:column;gap:3px;background:var(--bg);border-radius:0 10px 10px 0}
 .fix .o{text-decoration:line-through;color:var(--mute)}
+/* question-by-question feedback in a saved mock test: a hairline between questions */
+.qsep{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
 .fix .b{font-weight:500}
 .fix .w{font-size:13px;color:var(--mute)}
 .model{background:var(--bg);border-radius:10px;padding:12px;line-height:1.7;white-space:pre-wrap}
@@ -1634,7 +1636,7 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
         h("div",{class:"row"},CLAUDE_ONLY()?(recBusy(l0.ts)?busyBtn(l0.ts,"primary"):h("button",{class:"btn primary sm",onclick:e=>mockDetail(l0,l,e.currentTarget)},mockOld?"자세한 피드백 + 음성 강의 받기":"자세한 피드백 + 음성 강의 다시 받기")):null,h("button",{class:"btn sm",onclick:e=>mockRegrade(l0,l,e.currentTarget)},"다시 채점"),gp.btn,
           CLAUDE_ONLY()&&(l0.pq||[]).some(x=>x&&x.fx)&&(l0.pq||[]).some(x=>x&&x.a&&x.a.trim().length>20&&!x.pol)&&!recBusy(l0.ts)?h("button",{class:"btn sm",onclick:e=>polishMake(S.log.find(y=>y.ts===l0.ts)||l0,e.currentTarget)},(l0.pq||[]).some(x=>x&&x.pol)?"✨ 남은 답변 다듬기":"✨ 내 답변 다듬은 모범답안 만들기"):null),gp.panel,CLAUDE_ONLY()?null:claudeOnlyNote(),
         h("p",{class:"muted small"},"저장된 답변으로 다시 분석해요. 설정의 '채점·분석 모델'"+(S.profile.aiTier==="complex"?" (지금: 최고 성능)":" (지금: 기본)")+"을 써요."+((l.pq||[]).some(x=>x&&x.a&&x.a.length===600)?" 이 시험은 답변이 600자까지만 저장돼 긴 답변은 뒷부분이 빠진 채로 분석돼요.":""))):null,
-      (l.pq||[]).length?h("details",{open:!!(l.pq||[]).some(x=>x&&x.fx)},h("summary",{},"문항별 피드백 ("+l.pq.length+")"),mockPatterns(l.pat),...l.pq.map((x,i)=>x&&x.sk?h("div",{style:"margin-top:8px",class:"muted small"},"Q"+(i+1)+" "+(x.q||"").slice(0,60)+"… · 건너뜀 (종합평가 제외)"):h("div",{style:"margin-top:10px;display:flex;flex-direction:column;gap:4px"},h("p",{class:"small",style:"font-weight:600"},(i+1)+". "+(x.q||"")+(x.l?" · "+x.l:"")),x.a?h("p",{class:"muted small"},x.a):null,x.pr&&x.pr.pron!=null?h("p",{class:"muted small"},"🎙 Azure 발음 "+x.pr.pron+" · 정확도 "+x.pr.acc+" · 유창성 "+x.pr.flu+(x.pr.pros!=null?" · 억양 "+x.pr.pros:"")+(x.s?" · "+fmt(x.s):"")):null,x.c?h("p",{class:"small"},x.c):null,x.g?h("p",{class:"small",style:"color:var(--good)"},"👍 "+x.g):null,mockChecks(x.ck),mockFixList(x.fx),mockClosing(x.cl),x.t?h("p",{class:"small"},h("b",{},"💡 다음에는 "),x.t):null,x.b?h("p",{class:"small",style:"color:var(--accent)"},"→ "+x.b):null,polBox(x)))):null,
+      (l.pq||[]).length?h("details",{open:!!(l.pq||[]).some(x=>x&&x.fx)},h("summary",{},"문항별 피드백 ("+l.pq.length+")"),mockPatterns(l.pat),...l.pq.map((x,i)=>x&&x.sk?h("div",{class:"qsep muted small"},"Q"+(i+1)+" "+(x.q||"").slice(0,60)+"… · 건너뜀 (종합평가 제외)"):h("div",{class:"qsep",style:"display:flex;flex-direction:column;gap:4px"},h("p",{class:"small",style:"font-weight:600"},(i+1)+". "+(x.q||"")+(x.l?" · "+x.l:"")),x.a?h("p",{class:"muted small"},x.a):null,x.pr&&x.pr.pron!=null?h("p",{class:"muted small"},"🎙 Azure 발음 "+x.pr.pron+" · 정확도 "+x.pr.acc+" · 유창성 "+x.pr.flu+(x.pr.pros!=null?" · 억양 "+x.pr.pros:"")+(x.s?" · "+fmt(x.s):"")):null,x.c?h("p",{class:"small"},x.c):null,x.g?h("p",{class:"small",style:"color:var(--good)"},"👍 "+x.g):null,mockChecks(x.ck),mockFixList(x.fx),mockClosing(x.cl),x.t?h("p",{class:"small"},h("b",{},"💡 다음에는 "),x.t):null,x.b?h("p",{class:"small",style:"color:var(--accent)"},"→ "+x.b):null,polBox(x)))):null,
       l.recovered&&!l.a?h("p",{class:"muted small"},"예전 기록이라 내 답변·총평은 저장돼 있지 않아요."):!hasDet(l)&&!fx.length?h("p",{class:"muted small"},HIST["_"+l0.ts]&&!HIST[l0.ts]&&cloud.ref?"세부 내용을 불러오는 중이거나, 세부 내용이 저장되기 전에 만든 기록이에요.":"세부 내용이 저장되기 전에 만든 기록이라 점수만 남아 있어요."):null,
       h("div",{class:"row"},t&&q?h("button",{class:"btn sm primary",onclick:()=>go("practice",{topic:t,q,kind:QT[q.t]})},"이 질문 다시 연습"):null,(()=>{const b=h("button",{class:"btn sm ghost",style:"color:var(--bad);margin-left:auto",onclick:()=>{if(b.dataset.ok){histDelete([l0])}else{b.dataset.ok=1;b.textContent="한 번 더 누르면 삭제";setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent="🗑 이 기록 삭제"}},3000)}}},"🗑 이 기록 삭제");return b})()));
     return h("div",{},head,det)};
