@@ -379,6 +379,11 @@ const allQs=t=>[...t.qs,...(t.more||[])];
 const employed=()=>/회사원|사업가/.test(S?.profile?.job||"");
 function mySurvey(){const s=[...(S.profile.survey||[])].filter(id=>id!=="work"||employed());if(employed()&&!S.profile.workOff&&!s.includes("work"))s.unshift("work");return s}
 const QT={intro:"자기소개",desc:"묘사",routine:"습관·루틴",exp:"경험",compare:"비교·변화",adv:"고난도"};
+// experience questions come in two kinds in the instructors' type lists: the first / most recent time (or how it started)
+// and a memorable, unexpected or problem experience; an explicit q.sub wins over the wording check
+const EXP_MEM=/\b(memorabl\w*|unforgettabl\w*|unexpected\w*|went wrong|not go as planned|problems?|troubles?|embarrass\w*|funny|special|impress\w*|exciting|surpris\w*|best|worst|beautiful|proud|mistakes?|disagree\w*|conflicts?|hurt|injur\w*|sick|lost|broke\w*|cancel\w*|late|hard to)\b/i;
+const expSub=q=>q.sub||(EXP_MEM.test(q.q)?"mem":/\b(last|recent|recently|first|start|started|began|begin)\b/i.test(q.q)?"recent":"mem");
+const QTX=q=>q.t==="exp"?(expSub(q)==="recent"?"최근·처음 경험":"기억에 남는 경험"):QT[q.t];
 
 const ROLEPLAYS=[
  {id:"rp_movie",k11:"상황을 드릴게요. 친구와 영화를 보고 싶습니다. 영화관에 전화해 영화와 상영 시간에 대해 서너 가지 질문하세요.",k12:"문제가 생겼어요. 영화관에 도착하니 표가 매진됐습니다. 친구에게 상황을 설명하고 대안을 두세 가지 제안하세요.",k13:"매진이나 취소로 계획이 틀어진 적이 있나요? 무슨 일이 있었는지 말해 주세요.",ko:"영화 티켓",q11:"I'd like to give you a situation and ask you to act it out. You want to see a movie with a friend. Call the theater and ask three or four questions about the movie and the showtimes.",
@@ -412,6 +417,11 @@ const ADVANCED=[
 
 const ADVANCED_KO=["대도시에 사는 게 낫다는 사람도 있고 시골을 선호하는 사람도 있습니다. 어느 쪽을 선호하고 왜 그런가요?", "오늘날 사람들이 여가를 보내는 방식을 20년 전과 비교해 보세요. 무엇이 달라졌나요?", "당신 나라의 젊은이들이 오늘날 직면한 가장 큰 어려움은 무엇이라고 생각하나요? 왜요?", "기술이 삶을 편리하게 하지만 더 스트레스를 준다는 말이 있습니다. 어떻게 생각하나요?", "당신 나라 사람들이 환경에 대해 갖는 우려는 무엇인가요? 그에 대해 어떤 조치가 취해지고 있나요?", "당신 나라에서 인기 있는 두 가지 교통수단을 비교해 보세요. 각각의 장단점은 무엇인가요?"];
 for(const r of QBX.roleplays||[])if(!ROLEPLAYS.some(x=>x.id===r.id))ROLEPLAYS.push(r);for(const a of QBX.advanced||[])if(!ADVANCED.includes(a.q)){ADVANCED.push(a.q);ADVANCED_KO.push(a.k)}
+// 14–15 sets (difficulty 5–6): 14 compares (past vs now, or A vs B), 15 asks about an issue, the news or people's views on the same topic.
+// a / b point at an existing question ({ref: index}) or bring a new one ({q,k}), appended so adv_N keys stay the same;
+// lv 6 = social / current issues, 5 = everyday topics; tid = survey / unexpected topics the set is about (avoided when they are in 2–10)
+const ADV_PAIRS=(QBX.adv_pairs||[]).map(p=>{const ix=x=>{if(!x)return -1;if(x.ref!=null)return ADVANCED[x.ref]!=null?x.ref:-1;let i=ADVANCED.indexOf(x.q);if(i<0){i=ADVANCED.length;ADVANCED.push(x.q);ADVANCED_KO.push(x.k||"")}return i};
+  return {...p,i:ix(p.a),j:ix(p.b)}}).filter(p=>p.i>=0&&p.j>=0);
 const CARDS=[
  {c:"filler",en:"Well, let me think...",ko:"음, 생각 좀 해볼게요 (시간 벌기)",ex:"Well, let me think... I'd say my favorite place is the park near my apartment.",exko:"음, 생각해 보면… 제일 좋아하는 곳은 아파트 근처 공원이에요."},
  {c:"filler",en:"That's a good question.",ko:"좋은 질문이네요 (시간 벌기)",ex:"That's a good question. Honestly, I haven't thought about it much, but I'd say jogging.",exko:"좋은 질문이네요. 솔직히 별로 생각해 본 적은 없는데, 조깅이라고 할게요."},
@@ -1987,10 +1997,12 @@ async function vChatSummary(m){
 
 /* ---- MOCK ---- */
 let mock=null;
-// OPIc self-assessment difficulty (1-6), modelled on the Korean OPIc form structure (community guides / test reviews):
+// OPIc self-assessment difficulty (1-6), modelled on the Korean OPIc form structure (community guides / instructors' type lists / test reviews):
 // 1-2: 12 questions, easy description/routine sets on survey topics; 3-4: 15 questions, survey + unexpected sets, role-play 11-13,
-// 14-15 extra survey/unexpected (4 leans to past experience/comparison); 5-6: same base, harder types, 14-15 advanced issue questions.
-const DIFF_INFO={1:"12문항 · 쉬운 묘사·습관 위주, 짧게 답해도 되는 질문",2:"12문항 · 쉬운 묘사·습관 + 간단한 경험",3:"15문항 · 서베이 2세트 + 돌발 1세트 + 롤플레이 + 14–15 추가 주제",4:"15문항 · 3과 같은 틀, 경험·비교 질문 비중↑",5:"15문항 · 경험·비교 위주 콤보 + 롤플레이 + 14–15 고난도(사회 이슈)",6:"15문항 · 5와 같은 틀, 가장 어려운 유형 위주 + 14–15 고난도"};
+// 14-15 extra survey/unexpected (4 leans to past experience/comparison); 5-6: 3-question combos (set 1 description → routine → recent experience,
+// sets 2-3 description → recent experience → comparison or memorable experience), role-play 11-13, 14-15 one advanced set (14 comparison → 15 issue, same topic).
+// From 3, questions 5-7 are a survey or an unexpected topic; 8-10 are unexpected.
+const DIFF_INFO={1:"12문항 · 쉬운 묘사·습관 위주, 짧게 답해도 되는 질문",2:"12문항 · 쉬운 묘사·습관 + 간단한 경험",3:"15문항 · 서베이 1–2세트 + 돌발 1–2세트 + 롤플레이 + 14–15 추가 주제",4:"15문항 · 3과 같은 틀, 경험·비교 질문 비중↑",5:"15문항 · 콤보 묘사→습관→최근 경험 / 묘사→최근 경험→비교·기억에 남는 경험 + 롤플레이 + 14 비교→15 같은 주제 이슈 (일상 주제 위주)",6:"15문항 · 1–13번은 5와 같고, 14 비교→15 같은 주제 이슈가 사회·시사 주제 위주"};
 // user-set: IM3 → 5, IH/AL → 6 (the top step); lower grades one step apart below that
 const DIFF_REC={AL:{def:6,range:"6"},IH:{def:6,range:"6"},IM3:{def:5,range:"5"},IM2:{def:4,range:"4"},IM1:{def:3,range:"3"},IL:{def:2,range:"2"},"NM–NH":{def:1,range:"1"}};
 const diffDefault=()=>{const v=+S.profile.mockDiff;return v>=1&&v<=6&&S.profile.mockDiffT===tgt()?v:(DIFF_REC[tgt()]||{def:4}).def};
@@ -2000,22 +2012,37 @@ function buildMock(lv,used,sel){lv=Math.min(6,Math.max(1,+lv||4));used=new Set(u
   const lru=(list,age,n)=>pick(list,list.length).sort((a,b)=>age(a)-age(b)).slice(0,n);
   const free=t=>!used.has(t.id);const take=(list,n)=>{const o=lru(list.filter(free),tAge,n);o.forEach(t=>used.add(t.id));return o};
   const mine=TOPICS.filter(t=>t.group==="서베이"&&(sel.survey||[]).includes(t.id));const surveyAll=TOPICS.filter(t=>t.group==="서베이");const sudden=TOPICS.filter(t=>t.group==="돌발");
-  const orders={1:["desc","routine","desc"],2:["desc","routine","exp"],3:["desc","routine","exp"],4:["desc","exp","compare"],5:["desc","exp","compare"],6:["exp","compare","exp"]}[lv];
-  const asItem=(t,q,pre)=>({kind:(pre||"")+t.en+" · "+QT[q.t],q:q.q,key:q.mi!=null?"q_"+t.id+"_m"+q.mi:"q_"+t.id+"_"+t.qs.indexOf(q),tid:t.id});
+  const orders={1:["desc","routine","desc"],2:["desc","routine","exp"],3:["desc","routine","exp"],4:["desc","exp","compare"]}[lv];
+  // 5–6 follow the instructors' type lists: set 1 = description → routine → recent / first experience; sets 2–3 = description →
+  // recent / first experience → a comparison or a memorable experience (never the same kind of experience twice in a set)
+  const orderOf=k=>lv<=4?orders:k===0?["desc","routine","exp:recent"]:["desc","exp:recent",Math.random()<.5?"compare":"exp:mem"];
+  const asItem=(t,q,pre)=>({kind:(pre||"")+t.en+" · "+QTX(q),q:q.q,key:q.mi!=null?"q_"+t.id+"_m"+q.mi:"q_"+t.id+"_"+t.qs.indexOf(q),tid:t.id});
   const fresh=(list)=>lru(list,x=>qAge(x.q),1)[0];
-  // n questions from topic t following the preferred types; unexpected topics have only 2 questions → borrow one from another unused unexpected topic
-  const setOf=(t,ord,n,pre)=>{const qs=[];const P=allQs(t);for(const o of ord){if(qs.length>=n)break;const c=P.filter(x=>x.t===o&&!qs.includes(x));if(c.length)qs.push(fresh(c))}
-    while(qs.length<n){const rest=P.filter(x=>!qs.includes(x)&&x.t!=="intro");if(!rest.length)break;const pref=rest.filter(x=>ord.includes(x.t));qs.push(fresh(pref.length?pref:rest))}
+  const fits=(x,o)=>o==="exp"?x.t==="exp":o.startsWith("exp:")?x.t==="exp"&&expSub(x)===o.slice(4):x.t===o;
+  // stand-ins, in order, when a topic has no question of the wanted type
+  const ALT={desc:["routine","compare","exp"],routine:["desc","compare","exp"],exp:["compare","desc","routine"],"exp:recent":["exp:mem","compare","desc","routine"],"exp:mem":["compare","exp:recent","desc","routine"],compare:["exp:mem","exp:recent","desc","routine"]};
+  // n questions from topic t in the order of the wanted types; a topic with too few questions borrows one from another unused topic
+  const setOf=(t,ord,n,pre)=>{const qs=[];const P=allQs(t).filter(x=>x.t!=="intro");const subs=ord.some(o=>o.startsWith("exp:"));
+    const ok=x=>!qs.includes(x)&&!(subs&&x.t==="exp"&&qs.some(y=>y.t==="exp"&&expSub(y)===expSub(x)));
+    for(const o of ord){if(qs.length>=n)break;for(const w of [o,...(ALT[o]||[])]){const c=P.filter(x=>fits(x,w)&&ok(x));if(c.length){qs.push(fresh(c));break}}}
+    while(qs.length<n){const rest=P.filter(x=>!qs.includes(x));if(!rest.length)break;qs.push(fresh(rest))}
     const out=qs.map(q=>asItem(t,q,pre));
     if(out.length<n){const t2=take(t.group==="돌발"?sudden:surveyAll,1)[0];if(t2){const P2=allQs(t2).filter(x=>x.t!=="intro");const q2=fresh(P2.filter(x=>x.t==="exp").length?P2.filter(x=>x.t==="exp"):P2);if(q2)out.push(asItem(t2,q2,pre))}}return out};
   const surveyPick=n=>{const o=take(mine.filter(t=>must.has(t.id)),n);if(o.length<n)o.push(...take(mine,n-o.length));if(o.length<n)o.push(...take(surveyAll,n-o.length));return o};
   const items=[{kind:"자기소개",q:TOPICS[0].qs[0].q,key:"q_intro_0"}];
-  const combos=lv<=2||!useSudden?surveyPick(3):[...surveyPick(2),...(take(sudden,1).length?[...used].slice(-1).map(id=>TOPICS.find(t=>t.id===id)):surveyPick(1))];
-  combos.forEach(t=>items.push(...setOf(t,orders,3)));
+  // 2–4 survey; 5–7 survey or unexpected (about half the time from level 3, unless two ★ topics need both survey sets); 8–10 unexpected
+  let combos;if(lv<=2||!useSudden)combos=surveyPick(3);
+  else{const mustN=mine.filter(t=>must.has(t.id)&&free(t)).length;combos=surveyPick(1);const mid=mustN<2&&Math.random()<.5?take(sudden,1):[];
+    combos.push(...(mid.length?mid:surveyPick(1)));const s=take(sudden,1);combos.push(...(s.length?s:surveyPick(1)))}
+  combos.forEach((t,k)=>items.push(...setOf(t,orderOf(k),3)));
+  // 14–15 (5–6): one set on a topic not used in 2–10; 6 leans to social / current issues (7 in 10), 5 to everyday topics
+  const pairPick=()=>{const pool=ADV_PAIRS.filter(p=>![].concat(p.tid||[]).some(id=>used.has(id)));const want=Math.random()<.7?lv:11-lv;const pref=pool.filter(p=>p.lv===want);
+    return lru(pref.length?pref:pool.length?pool:ADV_PAIRS,p=>Math.max(qAge(ADVANCED[p.i]),qAge(ADVANCED[p.j])),1)[0]};
   const rp=lru(ROLEPLAYS,r=>Math.max(qAge(r.q11),qAge(r.q12),qAge(r.q13)),1)[0];
   if(lv<=2)items.push({kind:"롤플레이 · 질문하기",q:rp.q11,key:rp.id+"_11"},{kind:"롤플레이 · 관련 경험",q:rp.q13,key:rp.id+"_13"});
   else{items.push({kind:"롤플레이 11 · 질문하기",q:rp.q11,key:rp.id+"_11"},{kind:"롤플레이 12 · 문제 해결",q:rp.q12,key:rp.id+"_12"},{kind:"롤플레이 13 · 경험",q:rp.q13,key:rp.id+"_13"});
-    if(lv>=5)lru(ADVANCED,qAge,2).forEach(q=>items.push({kind:"14–15 · 고난도",q,key:"adv_"+ADVANCED.indexOf(q)}));
+    if(lv>=5){const p=pairPick();if(p)items.push({kind:"14 · 고난도 비교 · "+p.ko,q:ADVANCED[p.i],key:"adv_"+p.i},{kind:"15 · 고난도 이슈·의견 · "+p.ko,q:ADVANCED[p.j],key:"adv_"+p.j});
+      else lru(ADVANCED,qAge,2).forEach(q=>items.push({kind:"14–15 · 고난도",q,key:"adv_"+ADVANCED.indexOf(q)}))}
     else{const t=(useSudden?take(sudden,1)[0]:null)||surveyPick(1)[0]||take(surveyAll,1)[0];items.push(...setOf(t,lv===4?["exp","compare","desc"]:["desc","exp"],2,"14–15 · "))}}
   return items.slice(0,lv<=2?12:15).map(it=>({...it,a:"",secs:0}))}
 // after question 7 the real test offers one re-selection: easier / same / harder — rebuild questions 8+

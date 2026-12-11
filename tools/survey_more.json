@@ -100,7 +100,7 @@
 {"id":"swim","en":"Swimming","ko":"수영","sv":"운동","qs":[
  {"t":"desc","q":"You indicated that you swim. Where do you usually go swimming? Describe the place.","k":"수영을 한다고 했죠. 보통 어디서 수영하나요? 그곳을 묘사해 주세요."},
  {"t":"routine","q":"How often do you swim, and what do you do before and after swimming? Describe your routine.","k":"수영은 얼마나 자주 하고, 수영 전후에 무엇을 하나요? 루틴을 설명해 주세요."},
- {"t":"exp","q":"Tell me about how you learned to swim. Who taught you, and was it difficult?","k":"수영을 배운 때를 말해 주세요. 누가 가르쳐 줬고 어려웠나요?"},
+ {"t":"exp","sub":"recent","q":"Tell me about how you learned to swim. Who taught you, and was it difficult?","k":"수영을 배운 때를 말해 주세요. 누가 가르쳐 줬고 어려웠나요?"},
  {"t":"exp","q":"Tell me about a memorable experience you had while swimming, such as at the beach or in a pool on vacation.","k":"해변이나 휴가지 수영장처럼 수영하다 있었던 기억에 남는 경험을 말해 주세요."},
  {"t":"compare","q":"How are swimming pools or swimming facilities today different from those in the past?","k":"요즘 수영장이나 수영 시설은 예전과 어떻게 다른가요?"},
  {"t":"desc","q":"What are the benefits of swimming compared to other exercises?","k":"다른 운동과 비교해 수영의 장점은 무엇인가요?"}]},

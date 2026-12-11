@@ -42,13 +42,16 @@
    {"t":"exp","q":"Tell me about a time you made a mistake at work, or had a disagreement with a coworker. How did you handle it?","k":"회사에서 실수를 했거나 동료와 의견이 맞지 않았던 때에 대해 말해 주세요. 어떻게 대처했나요?"}
   ],
   "housework": [
-   {"t":"exp","q":"Tell me about a time something went wrong while you were doing housework. What happened, and how did you fix it?","k":"집안일을 하다가 일이 잘못됐던 때에 대해 말해 주세요. 무슨 일이 있었고 어떻게 해결했나요?"}
+   {"t":"exp","q":"Tell me about a time something went wrong while you were doing housework. What happened, and how did you fix it?","k":"집안일을 하다가 일이 잘못됐던 때에 대해 말해 주세요. 무슨 일이 있었고 어떻게 해결했나요?"},
+   {"t":"exp","sub":"recent","q":"Tell me about the first time you had to do housework on your own, such as when you first lived alone. What was hard for you at first, and how did you learn?","k":"처음으로 혼자 집안일을 해야 했던 때(예: 처음 혼자 살았을 때)를 말해 주세요. 처음에 무엇이 어려웠고, 어떻게 익혔나요?"}
   ],
   "weather": [
-   {"t":"exp","q":"Tell me about a day when the weather was very memorable, such as a big storm, heavy snow, or a heat wave.","k":"큰 태풍, 폭설, 폭염처럼 날씨가 아주 기억에 남았던 날에 대해 말해 주세요."}
+   {"t":"exp","q":"Tell me about a day when the weather was very memorable, such as a big storm, heavy snow, or a heat wave.","k":"큰 태풍, 폭설, 폭염처럼 날씨가 아주 기억에 남았던 날에 대해 말해 주세요."},
+   {"t":"exp","sub":"recent","q":"Tell me about the last time the weather was really nice. Where did you go, and what did you do?","k":"마지막으로 날씨가 정말 좋았던 날을 말해 주세요. 어디에 갔고 무엇을 했나요?"}
   ],
   "fashion": [
-   {"t":"compare","q":"What kinds of clothes or fashion items are popular among people in your country these days? Why do you think they are popular?","k":"요즘 당신 나라 사람들 사이에서 어떤 옷이나 패션 아이템이 인기 있나요? 왜 인기가 있다고 생각하나요?"}
+   {"t":"compare","q":"What kinds of clothes or fashion items are popular among people in your country these days? Why do you think they are popular?","k":"요즘 당신 나라 사람들 사이에서 어떤 옷이나 패션 아이템이 인기 있나요? 왜 인기가 있다고 생각하나요?"},
+   {"t":"exp","sub":"mem","q":"Tell me about a special occasion when you had to dress up, such as a wedding or a job interview. What did you wear, and how did you feel?","k":"결혼식이나 면접처럼 차려입어야 했던 특별한 날에 대해 말해 주세요. 무엇을 입었고 기분이 어땠나요?"}
   ],
   "food": [
    {"t":"exp","q":"Tell me about a time you cooked or tried a new food for the first time. What was it like?","k":"새로운 음식을 처음 요리했거나 먹어 본 때에 대해 말해 주세요. 어땠나요?"}
@@ -83,12 +86,30 @@
   "homeimp": [
    {"t":"routine","q":"What do you usually do to keep your home clean and comfortable?","k":"집을 깨끗하고 편안하게 유지하려고 보통 무엇을 하나요?"},
    {"t":"desc","q":"Describe your favorite room in your home. What does it look like, and what would you like to change?","k":"집에서 가장 좋아하는 방을 묘사해 주세요. 어떻게 생겼고 무엇을 바꾸고 싶나요?"},
-   {"t":"exp","q":"Tell me about a time you moved, or helped someone move. How did it go?","k":"이사했거나 누군가의 이사를 도왔던 때에 대해 말해 주세요. 어떻게 됐나요?"}
+   {"t":"exp","q":"Tell me about a time you moved, or helped someone move. How did it go?","k":"이사했거나 누군가의 이사를 도왔던 때에 대해 말해 주세요. 어떻게 됐나요?"},
+   {"t":"exp","sub":"recent","q":"Tell me about the last time you bought something to make your home nicer, such as plants, lights, or a small piece of furniture. Why did you choose it, and where did you put it?","k":"마지막으로 집을 더 좋게 만들려고 무언가(화분, 조명, 작은 가구 등)를 샀던 때를 말해 주세요. 왜 그걸 골랐고, 어디에 두었나요?"}
   ],
   "youth": [
-   {"t":"exp","q":"Tell me about a young person you know. What do they do in their free time, and what are they interested in?","k":"아는 젊은 사람 한 명에 대해 말해 주세요. 여가 시간에 무엇을 하고 무엇에 관심이 있나요?"},
+   {"t":"desc","q":"Tell me about a young person you know. What do they do in their free time, and what are they interested in?","k":"아는 젊은 사람 한 명에 대해 말해 주세요. 여가 시간에 무엇을 하고 무엇에 관심이 있나요?"},
    {"t":"desc","q":"What do young people in your country spend their money on these days?","k":"요즘 당신 나라 젊은이들은 어디에 돈을 쓰나요?"},
-   {"t":"exp","q":"Tell me about something you learned from a younger person, such as a new app, trend, or way of thinking.","k":"새로운 앱, 유행, 사고방식처럼 젊은 사람에게서 배운 것에 대해 말해 주세요."}
+   {"t":"exp","q":"Tell me about something you learned from a younger person, such as a new app, trend, or way of thinking.","k":"새로운 앱, 유행, 사고방식처럼 젊은 사람에게서 배운 것에 대해 말해 주세요."},
+   {"t":"routine","q":"How do young people in your country usually look for a job? Describe the steps they go through.","k":"당신 나라의 젊은 사람들은 보통 어떻게 일자리를 구하나요? 거치는 과정을 설명해 주세요."},
+   {"t":"exp","sub":"recent","q":"Tell me about the last time you spent time with a younger person, such as a younger relative or coworker. What did you do together, and what did you talk about?","k":"마지막으로 어린 친척이나 후배 같은 젊은 사람과 시간을 보냈던 때를 말해 주세요. 함께 무엇을 했고 어떤 이야기를 나눴나요?"}
+  ],
+  "home": [
+   {"t":"exp","sub":"recent","q":"Tell me about when you first moved into your current home. How did you find it, and what was moving day like?","k":"지금 사는 집에 처음 이사 왔을 때를 말해 주세요. 그 집은 어떻게 찾았고, 이삿날은 어땠나요?"}
+  ],
+  "internet": [
+   {"t":"routine","q":"When you need to find information online, how do you usually do it? Explain the steps you take.","k":"온라인에서 정보를 찾아야 할 때 보통 어떻게 하나요? 거치는 과정을 단계별로 설명해 주세요."}
+  ],
+  "transport": [
+   {"t":"exp","sub":"recent","q":"Tell me about the last time you took a bus or the subway. Where were you going, and how was the trip?","k":"마지막으로 버스나 지하철을 탔던 때를 말해 주세요. 어디에 가는 길이었고, 가는 길은 어땠나요?"}
+  ],
+  "health": [
+   {"t":"exp","sub":"recent","q":"When did you first start paying attention to your health? What made you start, and what did you change in your daily life?","k":"건강에 처음 신경 쓰기 시작한 건 언제인가요? 계기는 무엇이었고, 생활에서 무엇을 바꿨나요?"}
+  ],
+  "tech": [
+   {"t":"routine","q":"How do you usually set up a new device, such as a phone or a laptop, when you first get it? Walk me through the steps.","k":"휴대폰이나 노트북 같은 새 기기를 처음 사면 보통 어떻게 설정하나요? 과정을 순서대로 말해 주세요."}
   ]
  },
  "roleplays": [
@@ -124,5 +145,34 @@
   {"q":"Delivery apps and fast delivery services are very common now. What are the good points and bad points of these services for society?","k":"배달 앱과 빠른 배송 서비스가 이제 아주 흔합니다. 이런 서비스가 사회에 주는 좋은 점과 나쁜 점은 무엇인가요?"},
   {"q":"What do you think is the most important invention of the last 20 years? Explain how it has changed people's lives.","k":"지난 20년간 가장 중요한 발명품은 무엇이라고 생각하나요? 그것이 사람들의 삶을 어떻게 바꿨는지 설명해 주세요."},
   {"q":"Many young people in your country are choosing not to get married or have children. Why do you think this is happening, and what effects could it have?","k":"당신 나라의 많은 젊은이들이 결혼이나 출산을 하지 않기로 선택하고 있습니다. 왜 이런 일이 일어난다고 생각하고, 어떤 영향이 있을 수 있나요?"}
+ ],
+ "adv_pairs": [
+  {"id":"work6","lv":6,"tid":["work"],"ko":"직장","a":{"ref":20},"b":{"ref":7}},
+  {"id":"home6","lv":6,"tid":["home"],"ko":"주거","a":{"ref":0},"b":{"ref":8}},
+  {"id":"transport6","lv":6,"tid":["transport"],"ko":"교통","a":{"ref":5},"b":{"ref":13}},
+  {"id":"shop6","lv":6,"tid":["shopping"],"ko":"쇼핑·배달","a":{"ref":9},"b":{"ref":21}},
+  {"id":"internet6","lv":6,"tid":["internet","sns"],"ko":"인터넷","a":{"q":"Compare how people used the internet ten years ago with how they use it today. What has changed the most, and why?","k":"10년 전 사람들이 인터넷을 쓰던 방식과 오늘날의 방식을 비교해 주세요. 무엇이 가장 많이 바뀌었고 왜 그런가요?"},"b":{"ref":19}},
+  {"id":"family6","lv":6,"tid":["youth"],"ko":"가족·결혼","a":{"ref":15},"b":{"ref":23}},
+  {"id":"env6","lv":6,"tid":["recycling","weather"],"ko":"환경","a":{"q":"Compare the environmental problems your country had when you were young with the ones it has today. What has gotten better, and what has gotten worse?","k":"당신이 어렸을 때 당신 나라가 겪던 환경 문제와 오늘날의 환경 문제를 비교해 주세요. 무엇이 나아졌고 무엇이 나빠졌나요?"},"b":{"ref":4}},
+  {"id":"aging6","lv":6,"tid":[],"ko":"고령화","a":{"q":"Compare the lives of older people in your country today with the lives of older people when you were young. What has changed?","k":"오늘날 당신 나라 노인들의 삶을 당신이 어렸을 때 노인들의 삶과 비교해 주세요. 무엇이 달라졌나요?"},"b":{"ref":14}},
+  {"id":"sns6","lv":6,"tid":["sns"],"ko":"SNS","a":{"q":"Compare how people kept in touch with their friends before social media with how they do it now. What are the biggest differences?","k":"SNS가 생기기 전 사람들이 친구와 연락하던 방식과 지금의 방식을 비교해 주세요. 가장 큰 차이는 무엇인가요?"},"b":{"ref":10}},
+  {"id":"tech6","lv":6,"tid":["tech","phone"],"ko":"기술","a":{"ref":22},"b":{"ref":3}},
+  {"id":"news6","lv":6,"tid":[],"ko":"뉴스","a":{"q":"Compare the ways people got the news in the past with the ways they get it now. Which way do you think is more reliable, and why?","k":"예전에 사람들이 뉴스를 접하던 방식과 지금의 방식을 비교해 주세요. 어느 쪽이 더 믿을 만하다고 생각하고 왜 그런가요?"},"b":{"ref":17}},
+  {"id":"money6","lv":6,"tid":["bank"],"ko":"돈·물가","a":{"ref":16},"b":{"q":"Prices of many everyday things have gone up recently. How has this affected people in your country, and how are they dealing with it?","k":"최근 많은 생필품 가격이 올랐습니다. 이것이 당신 나라 사람들에게 어떤 영향을 주었고, 사람들은 어떻게 대처하고 있나요?"}},
+  {"id":"edu6","lv":6,"tid":[],"ko":"교육","a":{"ref":18},"b":{"q":"Many students in your country spend a lot of time and money on private classes after school. What do people think about this, and what problems does it cause?","k":"당신 나라의 많은 학생들이 방과 후 사교육에 많은 시간과 돈을 씁니다. 사람들은 이에 대해 어떻게 생각하고, 이로 인해 어떤 문제가 생기나요?"}},
+  {"id":"youth6","lv":6,"tid":["youth","work"],"ko":"청년·일자리","a":{"ref":12},"b":{"ref":2}},
+  {"id":"leisure5","lv":5,"tid":[],"ko":"여가","a":{"ref":1},"b":{"q":"What free-time activities are popular with people in your country these days? Why do you think so many people enjoy them?","k":"요즘 당신 나라 사람들에게 인기 있는 여가 활동은 무엇인가요? 왜 그렇게 많은 사람들이 즐긴다고 생각하나요?"}},
+  {"id":"work5","lv":5,"tid":["work"],"ko":"근무 방식","a":{"ref":6},"b":{"q":"Many companies now let workers choose when and where they work. What do people in your country think about this kind of flexible work, and why?","k":"요즘 많은 회사가 직원이 언제, 어디서 일할지 고를 수 있게 해 줍니다. 당신 나라 사람들은 이런 유연근무를 어떻게 생각하고, 왜 그런가요?"}},
+  {"id":"shop5","lv":5,"tid":["shopping"],"ko":"쇼핑","a":{"q":"Compare shopping at a traditional market with shopping at a large supermarket. What are the good points of each?","k":"전통 시장에서 장을 보는 것과 대형 마트에서 장을 보는 것을 비교해 주세요. 각각 어떤 점이 좋은가요?"},"b":{"ref":11}},
+  {"id":"music5","lv":5,"tid":["music","concert","singing","shows"],"ko":"음악·공연","a":{"q":"Compare the music that was popular when you were a teenager with the music that is popular now. What are the differences?","k":"당신이 10대였을 때 인기 있던 음악과 요즘 인기 있는 음악을 비교해 주세요. 어떤 차이가 있나요?"},"b":{"q":"Concert ticket prices have gone up a lot recently. Why do you think this is happening, and how has it changed the way people enjoy music?","k":"최근 콘서트 티켓 가격이 많이 올랐습니다. 왜 그렇다고 생각하고, 사람들이 음악을 즐기는 방식은 어떻게 바뀌었나요?"}},
+  {"id":"movies5","lv":5,"tid":["movies","tv"],"ko":"영화·TV","a":{"q":"Compare watching movies at a theater with watching them at home on streaming services. Which do you prefer, and why?","k":"영화관에서 영화를 보는 것과 집에서 스트리밍 서비스로 보는 것을 비교해 주세요. 어느 쪽을 더 좋아하고 왜 그런가요?"},"b":{"q":"What kinds of movies or TV shows are popular in your country these days? Why do you think people like them so much?","k":"요즘 당신 나라에서는 어떤 영화나 TV 프로그램이 인기 있나요? 사람들이 왜 그렇게 좋아한다고 생각하나요?"}},
+  {"id":"travel5","lv":5,"tid":["dtravel","otravel","dtrip","otrip","vacation"],"ko":"여행","a":{"q":"Compare how people traveled in the past with how they travel now. What are the similarities and differences?","k":"예전 사람들이 여행하던 방식과 요즘 여행하는 방식을 비교해 주세요. 비슷한 점과 다른 점은 무엇인가요?"},"b":{"q":"When people in your country travel abroad, which countries do they usually go to? Why do they choose those places?","k":"당신 나라 사람들은 해외여행을 갈 때 주로 어느 나라에 가나요? 왜 그곳을 고를까요?"}},
+  {"id":"food5","lv":5,"tid":["food","restaurant","cooking","cafe"],"ko":"음식·외식","a":{"q":"Compare eating at home with eating out at restaurants. What are the good points of each?","k":"집에서 먹는 것과 식당에서 외식하는 것을 비교해 주세요. 각각 어떤 점이 좋은가요?"},"b":{"q":"What foods or restaurants are trendy in your country these days? Why do you think people are so interested in them?","k":"요즘 당신 나라에서 유행하는 음식이나 식당은 무엇인가요? 사람들이 왜 그렇게 관심을 갖는다고 생각하나요?"}},
+  {"id":"phone5","lv":5,"tid":["phone","tech","internet","sns"],"ko":"휴대폰","a":{"q":"Compare the phone you use now with the first phone you had. How have phones changed?","k":"지금 쓰는 휴대폰과 처음 가졌던 휴대폰을 비교해 주세요. 휴대폰은 어떻게 바뀌었나요?"},"b":{"q":"Many people say they use their phones too much. What do people in your country worry about when it comes to phone use, and what do they do about it?","k":"많은 사람들이 휴대폰을 너무 많이 쓴다고 말합니다. 당신 나라 사람들은 휴대폰 사용에 대해 어떤 걱정을 하고, 어떻게 대처하나요?"}},
+  {"id":"fitness5","lv":5,"tid":["gym","jogging","yoga","health","bike","swim","hiking"],"ko":"운동·건강","a":{"q":"Compare how people in your country exercised in the past with how they exercise now. What has changed?","k":"예전에 당신 나라 사람들이 운동하던 방식과 지금 운동하는 방식을 비교해 주세요. 무엇이 달라졌나요?"},"b":{"q":"Many people in your country spend a lot of money on their health, such as gym memberships or health supplements. Why do you think this is, and what is your opinion about it?","k":"당신 나라의 많은 사람들이 헬스장 회원권이나 건강보조식품처럼 건강에 많은 돈을 씁니다. 왜 그렇다고 생각하고, 이에 대한 당신의 의견은 무엇인가요?"}},
+  {"id":"holiday5","lv":5,"tid":["holiday"],"ko":"명절","a":{"q":"Compare how people in your country celebrated big holidays when you were a child with how they celebrate them now. What has changed?","k":"당신이 어렸을 때 사람들이 큰 명절을 보내던 방식과 지금 보내는 방식을 비교해 주세요. 무엇이 달라졌나요?"},"b":{"q":"During big holidays, many people in your country travel to see their families. What problems do people have during the holidays, such as heavy traffic, and how do they deal with them?","k":"큰 명절이면 당신 나라의 많은 사람들이 가족을 보러 이동합니다. 명절에 사람들은 교통 체증 같은 어떤 문제를 겪고, 어떻게 대처하나요?"}},
+  {"id":"weather5","lv":5,"tid":["weather"],"ko":"계절·날씨","a":{"q":"Compare two seasons in your country. How are they different, and which one do you like better?","k":"당신 나라의 두 계절을 비교해 주세요. 어떻게 다르고, 어느 계절을 더 좋아하나요?"},"b":{"q":"Many people say the weather in your country has changed in recent years. What changes have people noticed, and how do they affect daily life?","k":"최근 몇 년 사이 당신 나라의 날씨가 많이 변했다고들 합니다. 사람들은 어떤 변화를 느끼고, 그 변화는 일상에 어떤 영향을 주나요?"}},
+  {"id":"appliance5","lv":5,"tid":["appliance","housework","home","furniture","homeimp"],"ko":"가전·집안일","a":{"q":"Compare the home appliances people used in the past with the ones they use now. How have they changed housework?","k":"예전에 사람들이 쓰던 가전제품과 지금 쓰는 가전제품을 비교해 주세요. 그 변화로 집안일은 어떻게 달라졌나요?"},"b":{"q":"What new home appliances or gadgets are popular in your country these days? Why do people want them?","k":"요즘 당신 나라에서 인기 있는 새로운 가전제품이나 기기는 무엇인가요? 사람들은 왜 그것을 원하나요?"}},
+  {"id":"pets5","lv":5,"tid":["pets"],"ko":"반려동물","a":{"q":"Compare having a dog with having a cat as a pet. What are the good points and the difficulties of each?","k":"반려동물로 개를 키우는 것과 고양이를 키우는 것을 비교해 주세요. 각각의 좋은 점과 어려운 점은 무엇인가요?"},"b":{"q":"Many people in your country have pets these days. Why do you think so many people raise pets, and what problems can this cause?","k":"요즘 당신 나라에는 반려동물을 키우는 사람이 많습니다. 왜 그렇게 많은 사람들이 반려동물을 키운다고 생각하고, 이로 인해 어떤 문제가 생길 수 있나요?"}}
  ]
 }
