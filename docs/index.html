@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261211-194307-843078" data-rel="337">
+<html lang="ko" data-build="20261211-201320-09cc15" data-rel="338">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -2188,7 +2188,7 @@ async function mockDetailAI(pq,lvl,kinds,step){const kd=i=>kinds&&kinds[i]?" ["+
   const body=pq.map((x,i)=>x.sk?`Q${i+1}${kd(i)}: ${x.q||""}\nA${i+1}: (skipped by the learner on purpose — NOT part of the test: no feedback for it)`:`Q${i+1}${kd(i)}: ${x.q||""}\nA${i+1}${x.s?" ("+x.s+"s)":""}: ${x.a||"(no answer)"}${prLine(x.pr||x.pron)}`).join("\n\n");
   const rules=`- "checks": the answer-level weak points of this answer, at most 3, most important first. Include only areas that really fell short and leave out areas that were fine. "area" is one of:
   focus = did it answer every part the question asked and stay on the question's subject;
-  structure = the frame for this question type: description = overview, then specific details, then a feeling or opinion; routine = when and how often, then the steps in order, then why; experience or past event = background, what happened, the problem or turning point, the result, then a feeling; comparison or change = the past with a concrete example, the present with a concrete example, then the reason for the change; role-play asking = the required number of real questions, asked directly; role-play problem = explain the situation, then 2-3 concrete alternatives; advanced = a clear position, reasons with a personal example, then a wrap-up;
+  structure = the frame for this question type: description = overview, then specific details, then a feeling or opinion; routine = when and how often, then the steps in order, then why; experience or past event = background, what happened, the problem or turning point, the result, then a feeling; comparison or change (also 14 · 고난도 비교), by what the question compares: past vs now = the past with a concrete example, the present with a concrete example, then the reason for the change; A vs B (two things, places or ways, no change over time asked) = A with a concrete example, B with a concrete example, then which one is better or preferred and why — never ask an A vs B answer for a past example or a reason for a change; role-play asking = the required number of real questions, asked directly; role-play problem = explain the situation, then 2-3 concrete alternatives; advanced = a clear position, reasons with a personal example, then a wrap-up;
   tense = time frames kept consistent (a past story in past tense, habits in present, plans in future);
   flow = connectors and paragraph flow (endless "and so", restarts or hesitation that break the story, missing transitions);
   detail = vague or generic content where a concrete example, number, place or feeling was needed.
