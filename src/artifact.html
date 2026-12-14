@@ -1888,11 +1888,12 @@ function coachCard(a){const cached=S.analysis;const fresh=cached&&(Date.now()-(c
     (r.strengths||[]).length?sec("지금 잘하고 있는 것",...r.strengths.map(x=>h("p",{class:"small"},"✓ "+x))):null,
     (r.categories||[]).length&&!r.misses?sec("반복되는 실수",...r.categories.map(c=>h("div",{class:"fix"},h("span",{class:"b"},c.name+(c.count?" ×"+c.count:"")),c.example&&(c.example.o||c.example.b)?h("span",{class:"small"},h("span",{class:"o"},c.example.o||"")," → ",h("b",{},c.example.b||"")):null,h("span",{class:"w"},c.tip||"")))):null,
     (r.habits||[]).length?sec("말버릇·습관",...r.habits.map(x=>h("p",{class:"small"},"• "+x))):null,
-    (r.type_tips||[]).length?sec("약한 유형 공략",...r.type_tips.map(t=>h("div",{class:"card",style:"padding:10px 12px;gap:4px"},h("b",{class:"small"},t.type),h("p",{class:"small"},t.tip||""),t.template?h("p",{class:"small mono",style:"white-space:pre-wrap;color:var(--accent)"},t.template):null))):null,
-    (r.plan||[]).length?sec("다음 7일 처방",...r.plan.map(x=>typeof x==="string"?h("p",{class:"small"},"• "+x):h("div",{class:"li"},h("span",{class:"d"},x.day||""),h("span",{class:"grow small"},x.task||""),x.minutes?h("span",{class:"muted small"},x.minutes+"분"):null))):null,
+    (r.type_tips||[]).length?sec("약한 유형 공략",...r.type_tips.map(t=>h("div",{class:"card",style:"padding:10px 12px;gap:4px"},h("b",{class:"small"},t.type),h("p",{class:"small"},t.tip||""),t.template?h("p",{class:"small mono",style:"white-space:pre-wrap;color:var(--accent)"},t.template):null,
+      t.example?h("div",{style:"display:flex;flex-direction:column;gap:2px;margin-top:4px"},h("div",{class:"row",style:"flex-wrap:nowrap;align-items:center;gap:6px"},h("span",{class:"eyebrow grow"},"내 배경에 맞춘 예시"),spkBtn(t.example)),h("p",{class:"small",style:"white-space:pre-wrap"},t.example)):null))):null,
     (r.drills||[]).length&&!r.phrases?sec("입에 붙일 문장",...r.drills.map(d=>h("div",{class:"row",style:"flex-wrap:nowrap;align-items:flex-start"},h("div",{class:"grow"},h("p",{class:"small",style:"font-weight:600"},d.en||""),d.ko?h("p",{class:"muted small"},d.ko):null),d.en?spkBtn(d.en):null))):null,
-    (r.comment&&!r.headline)?h("p",{},r.comment):null].filter(Boolean));if(intro)intro.hidden=true;pbox.replaceChildren(...phrSection())};
-  const pbox=h("div",{style:"display:flex;flex-direction:column;gap:6px"},...phrSection());
+    (r.comment&&!r.headline)?h("p",{},r.comment):null].filter(Boolean));if(intro)intro.hidden=true;pbox.replaceChildren(...phrSection());planBox.replaceChildren(...[((r.plan||[]).length?sec("다음 7일 처방",...r.plan.map(x=>typeof x==="string"?h("p",{class:"small"},"• "+x):h("div",{class:"li"},h("span",{class:"d"},x.day||""),h("span",{class:"grow small"},x.task||""),x.minutes?h("span",{class:"muted small"},x.minutes+"분"):null))):null)].filter(Boolean));pbox.hidden=!pbox.childElementCount;planBox.hidden=!planBox.childElementCount};
+  // the 7-day plan sits below the phrases to learn
+  const pbox=h("div",{style:"display:flex;flex-direction:column;gap:6px"},...phrSection()),planBox=h("div",{style:"display:flex;flex-direction:column;gap:6px"});pbox.hidden=!pbox.childElementCount;planBox.hidden=true;
   if(cached)show(cached);
   const prog=h("span",{class:"muted small"});
   const btn=h("button",{class:"btn primary",disabled:!sample,onclick:async()=>{btn.disabled=true;btn.textContent="분석 중…";try{
@@ -1916,10 +1917,10 @@ Reply with ONLY one JSON object:
 "strengths":["데이터에 근거한 잘하는 점 2-3개"],
 ${hasMiss?`"misses":[{"key":"missTop의 key 그대로","name":"구체적인 한국어 이름 (예: 비교 문제에서 '지금' 쪽만 말함)","tip":"고치는 요령 한두 문장","example":{"o":"학습자가 실제로 쓴 표현","b":"고친 표현"}}],`:`"categories":[{"name":"실수 유형 (예: 과거시제 누락)","count":3,"tip":"고치는 요령 한두 문장","example":{"o":"학습자가 실제로 쓴 표현","b":"고친 표현"}}],`}
 "habits":["답변에서 보이는 말버릇·패턴 (반복 단어, 짧은 문장 나열, 마무리 없음 등) 2-3개, 각각 대안 포함"],
-"type_tips":[{"type":"가장 약한 유형 이름","tip":"이 유형에서 점수를 올리는 방법 2-3문장","template":"그대로 써먹을 영어 답변 뼈대 3-5줄 (빈칸은 ___)"}],
+"type_tips":[{"type":"가장 약한 유형 이름","tip":"이 유형에서 점수를 올리는 방법 2-3문장","template":"그대로 써먹을 영어 답변 뼈대 3-5줄 (빈칸은 ___)","example":"위 뼈대의 빈칸을 이 학습자의 실제 배경으로 채운 간단한 영어 예시 답변 3-5줄"}],
 "plan":[{"day":"1일차","task":"구체적인 할 일 (앱의 연습/대화/듣기/표현카드 기능을 활용)","minutes":30}],
 "phrases":[{"p":"빈칸(___)이 있는 영어 구문 틀 (10단어 이하)","ko":"뜻","when":"쓰는 자리 (어떤 유형의 답변 어디에서)","ex":"이 학습자의 답변 내용으로 만든 예문 한 문장","rx":"used to .{1,60}these days"}]}
-${hasMiss?"misses: one item for each missTop entry, with the same key, in the same order; name it more specifically than its label, from its examples; the counts are the app's, so do not write numbers":"categories at most 5 (most frequent first)"}, type_tips for the 1-2 weakest types, plan exactly 7 days of ~30 minutes.
+${hasMiss?"misses: one item for each missTop entry, with the same key, in the same order; name it more specifically than its label, from its examples; the counts are the app's, so do not write numbers":"categories at most 5 (most frequent first)"}, type_tips for the 1-2 weakest types — each "example" fills its template with THIS learner's own background (job, home, family, hobbies and topics from the profile and answers; plain believable details where they say nothing) in short, simple ${tgt()}-level English, plan exactly 7 days of ~30 minutes.
 phrases: 6-8 reusable frames at ${tgt()} level that fill THIS learner's gaps (${hasMiss?"missTop, ":""}the weakest types, 14-15 opinions) — short and flexible, not memorised-sounding scripts; skip the ones in phrasesAlready. "rx" finds the frame's fixed words in a sentence, written with ONLY letters, spaces, apostrophes, ( | ) for alternatives and the wildcard .{1,60}; let it also match the usual contraction (e.g. "(that's|that is) why").`,{cache:false,onText:({text})=>{prog.textContent="작성 중… "+(text||"").length+"자"}});
     if(Array.isArray(r.misses))r.misses=r.misses.filter(x=>x&&x.key).slice(0,5).map(x=>({key:String(x.key),name:String(x.name||""),tip:String(x.tip||""),example:x.example&&typeof x.example==="object"?{o:String(x.example.o||""),b:String(x.example.b||"")}:null}));
     if(r.phrases){r.phrases=phrClean(r.phrases,8);phrAdd(r.phrases,"coach",Date.now())}
@@ -1928,7 +1929,7 @@ phrases: 6-8 reusable frames at ${tgt()} level that fill THIS learner's gaps (${
   return h("div",{class:"card"},h("div",{class:"hdr",style:"align-items:center"},h("div",{class:"row",style:"gap:8px"},h("h3",{},"AI 코치"),fresh?h("span",{class:"chip good"},"최근 분석"):cached?h("span",{class:"chip warn"},"1주 이상 지남"):null),h("div",{class:"row",style:"gap:6px"},prog,btn)),
     sample?null:h("p",{class:"muted small"},"Claude에서 열면 AI 코치 분석이 가능해요"),
     cached?null:(intro=h("p",{class:"muted small"},"내 기록·교정·최근 답변과 모의시험을 바탕으로 목표까지의 차이, 자주 놓치는 패턴의 이름과 고치는 요령, 약한 유형 공략법, 7일 처방, 익히면 좋은 구문을 만들어요.")),
-    box,pbox)}
+    box,pbox,planBox)}
 
 /* ---- CHAT (AI 회화) ---- */
 const SCEN=[
