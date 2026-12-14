@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261211-201320-09cc15" data-rel="338">
+<html lang="ko" data-build="20261214-223308-f050f6" data-rel="339">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -566,14 +566,18 @@ function gradeHistParts(l0,l){const gh=l0.gh||l.gh||[];
 function dedupeLog(){const by=new Map();let n=0;const keep=[];
   for(const l of S.log){if(!l||!l.ts){keep.push(l);continue}const k=l.kind+"|"+l.ts;const cur=by.get(k);if(!cur){by.set(k,l);keep.push(l);continue}n++;
     const [win,lose]=(l.detAt||0)>(cur.detAt||0)?[l,cur]:[cur,l];
-    for(const f of ["lec","pat","pron","model","str"])if(win[f]==null&&lose[f]!=null)win[f]=lose[f];
-    if(!(win.pq||[]).some(q=>q&&(q.fx||q.t))&&(lose.pq||[]).some(q=>q&&(q.fx||q.t))){win.pq=lose.pq;win.pat=win.pat||lose.pat}
+    for(const f of ["lec","pat","phr","pron","model","str"])if(win[f]==null&&lose[f]!=null)win[f]=lose[f];
+    if(!(win.pq||[]).some(q=>q&&(q.fx||q.t))&&(lose.pq||[]).some(q=>q&&(q.fx||q.t))){win.pq=lose.pq;win.pat=win.pat||lose.pat;win.phr=win.phr||lose.phr}
     if(!win.a&&lose.a)win.a=lose.a;
     const rg=(lose.regAt||0)>(win.regAt||0)?lose:null;if(rg){for(const f of [...RATING_F,...(win.kind==="practice"?["str","model","fixes","kx"]:[])])if(rg[f]!=null)win[f]=rg[f];
       if(win.pq&&rg.pq)win.pq=win.pq.map((q,i)=>rg.pq[i]?Object.assign({},q,{l:rg.pq[i].l,c:rg.pq[i].c||q.c}):q)}
     if(win!==cur){keep[keep.indexOf(cur)]=win;by.set(k,win)}}
   if(n){S.log=keep;audLog.push("같은 기록 "+n+"건 하나로 합침")}return n}
 function mergeUsage(u){if(!u||typeof u!=="object")return;S.usage=S.usage||{};const mx=(a,b)=>{for(const [k,v] of Object.entries(b||{})){if(typeof v==="number")a[k]=Math.max(a[k]||0,v);else if(v&&typeof v==="object"){a[k]=a[k]&&typeof a[k]==="object"?a[k]:{};mx(a[k],v)}}};mx(S.usage,u)}
+// phrase bank from another device or the web app: the newer entry wins, the answers it was used in are joined
+function phrMerge(a,b){a=Object.assign({},a||{});for(const [k,v] of Object.entries(b||{})){if(!v||!v.p)continue;const cur=a[k];if(!cur){a[k]=v;continue}
+    const w=Object.assign({},(v.u||0)>(cur.u||0)?v:cur);const seen=new Set();w.used=[...(cur.used||[]),...(v.used||[])].filter(u=>u&&u.k&&!seen.has(u.k)&&seen.add(u.k)).sort((x,y)=>(x.ts||0)-(y.ts||0)).slice(-20);
+    w.learnedAt=cur.learnedAt||v.learnedAt;w.at=Math.min(cur.at||Infinity,v.at||Infinity);if(!isFinite(w.at))delete w.at;a[k]=w}return a}
 function mergeState(o,fromCloud){if(!o||typeof o!=="object")return;mergeUsage(o.usage);const key=logKey;
   setTimeout(()=>{if(dedupeLog()){save();render()}},0);
   if(Array.isArray(o.del)&&o.del.length){const d=new Set(S.del||[]);o.del.forEach(k=>d.add(k));S.del=[...d].slice(-3000)}const dead=new Set(S.del||[]);if(dead.size)S.log=S.log.filter(l=>!logDead(dead,l));
@@ -591,7 +595,7 @@ function mergeState(o,fromCloud){if(!o||typeof o!=="object")return;mergeUsage(o.
   for(const c of (o.custom||[])){if(delC.has(c.en))continue;const cur=S.custom.find(x=>x.en===c.en);if(!cur){S.custom.push(c);continue}if(c.ko&&(!cur.ko||(cur.koSrc==="mt"&&c.koSrc!=="mt"))){cur.ko=c.ko;if(c.koSrc)cur.koSrc=c.koSrc;else delete cur.koSrc}
     for(const f of ["ex","exko","why"])if(c[f]&&!cur[f])cur[f]=c[f]}for(const t of (o.texts||[]))if(!S.texts.some(x=>x.id===t.id||x.text===t.text))S.texts.push(t);
   if(o.profile&&(o.profileAt||S.profileAt)){if((o.profileAt||0)>(S.profileAt||0)){S.profile=Object.assign({},S.profile,o.profile);S.profileAt=o.profileAt}else for(const [k,v] of Object.entries(o.profile)){const cur=S.profile[k];if(cur==null||cur===""||(Array.isArray(cur)&&!cur.length))S.profile[k]=v}profSnap=JSON.stringify(S.profile)}
-  else if(o.profile){const newer=(o.updatedAt||0)>(S.updatedAt||0);for(const [k,v] of Object.entries(o.profile)){const cur=S.profile[k];const empty=cur==null||cur===""||(Array.isArray(cur)&&!cur.length);if(newer||empty||(k==="survey"&&!fromCloud&&Array.isArray(v)&&v.length))S.profile[k]=v}profSnap=JSON.stringify(S.profile)}if(o.analysis&&(o.analysis.ts||0)>(S.analysis?.ts||0))S.analysis=o.analysis;if(o.drill&&o.drill.p){S.drill=S.drill&&S.drill.p?S.drill:{p:{}};for(const [k,v] of Object.entries(o.drill.p)){const cur=S.drill.p[k];if(!cur||(v&&(v.at||0)>(cur.at||0)))S.drill.p[k]=v}}if(o.today&&o.today.date===todayStr()){for(const k of ["cards","script","practice","drill"])S.today[k]=Math.max(S.today[k]||0,o.today[k]||0)}S.units=S.units||{};for(const [k,v] of Object.entries(o.units||{}))if(v&&(!S.units[k]||(v.at||0)>(S.units[k].at||0)))S.units[k]=v;S.unitSt=S.unitSt||{};for(const [k,v] of Object.entries(o.unitSt||{}))if(v&&(!S.unitSt[k]||(v.at||0)>(S.unitSt[k].at||0)))S.unitSt[k]=v;if((o.updatedAt||0)>(S.updatedAt||0))S.updatedAt=o.updatedAt;if(!fromCloud)save();else{stVer++;setTimeout(prepSyncCode,50);try{localStorage.setItem("opic30",JSON.stringify(S))}catch(e){}}}
+  else if(o.profile){const newer=(o.updatedAt||0)>(S.updatedAt||0);for(const [k,v] of Object.entries(o.profile)){const cur=S.profile[k];const empty=cur==null||cur===""||(Array.isArray(cur)&&!cur.length);if(newer||empty||(k==="survey"&&!fromCloud&&Array.isArray(v)&&v.length))S.profile[k]=v}profSnap=JSON.stringify(S.profile)}if(o.analysis&&(o.analysis.ts||0)>(S.analysis?.ts||0))S.analysis=o.analysis;if(o.drill&&o.drill.p){S.drill=S.drill&&S.drill.p?S.drill:{p:{}};for(const [k,v] of Object.entries(o.drill.p)){const cur=S.drill.p[k];if(!cur||(v&&(v.at||0)>(cur.at||0)))S.drill.p[k]=v}}if(o.today&&o.today.date===todayStr()){for(const k of ["cards","script","practice","drill"])S.today[k]=Math.max(S.today[k]||0,o.today[k]||0)}S.units=S.units||{};for(const [k,v] of Object.entries(o.units||{}))if(v&&(!S.units[k]||(v.at||0)>(S.units[k].at||0)))S.units[k]=v;S.unitSt=S.unitSt||{};for(const [k,v] of Object.entries(o.unitSt||{}))if(v&&(!S.unitSt[k]||(v.at||0)>(S.unitSt[k].at||0)))S.unitSt[k]=v;S.phr=phrMerge(S.phr,o.phr);if((o.updatedAt||0)>(S.updatedAt||0))S.updatedAt=o.updatedAt;if(!fromCloud)save();else{stVer++;setTimeout(prepSyncCode,50);try{localStorage.setItem("opic30",JSON.stringify(S))}catch(e){}}}
 function ensureToday(){if(S.today.date!==todayStr()){S.today={date:todayStr(),cards:0,script:0,practice:0}}}
 
 /* ============ CLAUDE → WEB SYNC (state carried in the web URL hash) ============ */
@@ -615,8 +619,8 @@ function syncPayload(){fixPracRegrade();resync309();if(!window.claude?.use&&!S.w
   /* lecture scripts and polished answers only when they changed within the last three sends; the one-time 14-day resend
      carries the ratings, levels, answers and feedback — keeps the link short (a long link opens slowly in the Claude app) */
   const big=real,slim=l=>{const x=Object.assign({},l);if(x.lec&&(x.lec.ts||0)<=big)delete x.lec;if(x.pq)x.pq=x.pq.map(q=>q&&q.pol&&(q.pol.at||0)<=big?Object.assign({},q,{pol:undefined}):q);return x};
-  return {delta:true,del:S.del||[],log:S.log.filter(l=>Math.max(l.ts||Date.parse(l.date)||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0)>real||(S.rsFrom&&(l.regAt||0)>S.rsFrom)).map(slim),scripts,samples,models,modelsAt:S.modelsAt||{},trans,custom:S.custom,delC:S.delC||[],texts:S.texts||[],cards:S.cards,cardsAt:S.cardsAt||{},profile:S.profile,profileAt:S.profileAt||0,today:S.today,analysis:S.analysis||null,usage:S.usage||{},transVer:S.transVer||1,transAllAt:S.transAllAt||0,drill:S.drill||{p:{}},units:S.units||{},unitSt:S.unitSt||{},updatedAt:S.updatedAt}}
-function fullPayload(){return {del:S.del||[],log:S.log,scripts:S.scripts,samples:S.samples||{},models:S.models||{},modelsAt:S.modelsAt||{},trans:S.trans||{},custom:S.custom,delC:S.delC||[],texts:S.texts||[],cards:S.cards,cardsAt:S.cardsAt||{},profile:S.profile,profileAt:S.profileAt||0,today:S.today,analysis:S.analysis||null,usage:S.usage||{},transVer:S.transVer||1,transAllAt:S.transAllAt||0,drill:S.drill||{p:{}},units:S.units||{},unitSt:S.unitSt||{},updatedAt:S.updatedAt}}
+  return {delta:true,del:S.del||[],log:S.log.filter(l=>Math.max(l.ts||Date.parse(l.date)||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0)>real||(S.rsFrom&&(l.regAt||0)>S.rsFrom)).map(slim),scripts,samples,models,modelsAt:S.modelsAt||{},trans,custom:S.custom,delC:S.delC||[],texts:S.texts||[],cards:S.cards,cardsAt:S.cardsAt||{},profile:S.profile,profileAt:S.profileAt||0,today:S.today,analysis:S.analysis||null,usage:S.usage||{},transVer:S.transVer||1,transAllAt:S.transAllAt||0,drill:S.drill||{p:{}},units:S.units||{},unitSt:S.unitSt||{},phr:S.phr||{},updatedAt:S.updatedAt}}
+function fullPayload(){return {del:S.del||[],log:S.log,scripts:S.scripts,samples:S.samples||{},models:S.models||{},modelsAt:S.modelsAt||{},trans:S.trans||{},custom:S.custom,delC:S.delC||[],texts:S.texts||[],cards:S.cards,cardsAt:S.cardsAt||{},profile:S.profile,profileAt:S.profileAt||0,today:S.today,analysis:S.analysis||null,usage:S.usage||{},transVer:S.transVer||1,transAllAt:S.transAllAt||0,drill:S.drill||{p:{}},units:S.units||{},unitSt:S.unitSt||{},phr:S.phr||{},updatedAt:S.updatedAt}}
 function packStateSync(){return "r"+b64u(new TextEncoder().encode(JSON.stringify(syncPayload())).buffer)}
 const SYNC_LIM=180000;
 async function packJSON(obj){const bytes=new TextEncoder().encode(JSON.stringify(obj));
@@ -1655,7 +1659,7 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
         h("div",{class:"row"},CLAUDE_ONLY()?(recBusy(l0.ts)?busyBtn(l0.ts,"primary"):h("button",{class:"btn primary sm",onclick:e=>mockDetail(l0,l,e.currentTarget)},mockOld?"자세한 피드백 + 음성 강의 받기":"자세한 피드백 + 음성 강의 다시 받기")):null,h("button",{class:"btn sm",onclick:e=>mockRegrade(l0,l,e.currentTarget)},"다시 채점"),gp.btn,
           CLAUDE_ONLY()&&(l0.pq||[]).some(x=>x&&x.fx)&&(l0.pq||[]).some(x=>x&&x.a&&x.a.trim().length>20&&!x.pol)&&!recBusy(l0.ts)?h("button",{class:"btn sm",onclick:e=>polishMake(S.log.find(y=>y.ts===l0.ts)||l0,e.currentTarget)},(l0.pq||[]).some(x=>x&&x.pol)?"✨ 남은 답변 다듬기":"✨ 내 답변 다듬은 모범답안 만들기"):null),gp.panel,CLAUDE_ONLY()?null:claudeOnlyNote(),
         h("p",{class:"muted small"},"저장된 답변으로 다시 분석해요. 설정의 '채점·분석 모델'"+(S.profile.aiTier==="complex"?" (지금: 최고 성능)":" (지금: 기본)")+"을 써요."+((l.pq||[]).some(x=>x&&x.a&&x.a.length===600)?" 이 시험은 답변이 600자까지만 저장돼 긴 답변은 뒷부분이 빠진 채로 분석돼요.":""))):null,
-      (l.pq||[]).length?h("details",{open:!!(l.pq||[]).some(x=>x&&x.fx)},h("summary",{},"문항별 피드백 ("+l.pq.length+")"),mockPatterns(l.pat),...l.pq.map((x,i)=>x&&x.sk?h("div",{class:"qsep muted small"},"Q"+(i+1)+" "+(x.q||"").slice(0,60)+"… · 건너뜀 (종합평가 제외)"):h("div",{class:"qsep",style:"display:flex;flex-direction:column;gap:4px"},h("p",{class:"small",style:"font-weight:600"},(i+1)+". "+(x.q||"")+(x.l?" · "+x.l:"")),x.a?h("p",{class:"muted small"},x.a):null,x.pr&&x.pr.pron!=null?h("p",{class:"muted small"},"🎙 Azure 발음 "+x.pr.pron+" · 정확도 "+x.pr.acc+" · 유창성 "+x.pr.flu+(x.pr.pros!=null?" · 억양 "+x.pr.pros:"")+(x.s?" · "+fmt(x.s):"")):null,x.c?h("p",{class:"small"},x.c):null,x.g?h("p",{class:"small",style:"color:var(--good)"},"👍 "+x.g):null,mockChecks(x.ck),mockFixList(x.fx),mockClosing(x.cl),x.t?h("p",{class:"small"},h("b",{},"💡 다음에는 "),x.t):null,x.b?h("p",{class:"small",style:"color:var(--accent)"},"→ "+x.b):null,polBox(x)))):null,
+      (l.pq||[]).length?h("details",{open:!!(l.pq||[]).some(x=>x&&x.fx)},h("summary",{},"문항별 피드백 ("+l.pq.length+")"),mockPatterns(l.pat),mockPhrases(l.phr||l0.phr),...l.pq.map((x,i)=>x&&x.sk?h("div",{class:"qsep muted small"},"Q"+(i+1)+" "+(x.q||"").slice(0,60)+"… · 건너뜀 (종합평가 제외)"):h("div",{class:"qsep",style:"display:flex;flex-direction:column;gap:4px"},h("p",{class:"small",style:"font-weight:600"},(i+1)+". "+(x.q||"")+(x.l?" · "+x.l:"")),x.a?h("p",{class:"muted small"},x.a):null,x.pr&&x.pr.pron!=null?h("p",{class:"muted small"},"🎙 Azure 발음 "+x.pr.pron+" · 정확도 "+x.pr.acc+" · 유창성 "+x.pr.flu+(x.pr.pros!=null?" · 억양 "+x.pr.pros:"")+(x.s?" · "+fmt(x.s):"")):null,x.c?h("p",{class:"small"},x.c):null,x.g?h("p",{class:"small",style:"color:var(--good)"},"👍 "+x.g):null,mockChecks(x.ck),mockFixList(x.fx),mockClosing(x.cl),x.t?h("p",{class:"small"},h("b",{},"💡 다음에는 "),x.t):null,x.b?h("p",{class:"small",style:"color:var(--accent)"},"→ "+x.b):null,polBox(x)))):null,
       l.recovered&&!l.a?h("p",{class:"muted small"},"예전 기록이라 내 답변·총평은 저장돼 있지 않아요."):!hasDet(l)&&!fx.length?h("p",{class:"muted small"},HIST["_"+l0.ts]&&!HIST[l0.ts]&&cloud.ref?"세부 내용을 불러오는 중이거나, 세부 내용이 저장되기 전에 만든 기록이에요.":"세부 내용이 저장되기 전에 만든 기록이라 점수만 남아 있어요."):null,
       h("div",{class:"row"},t&&q?h("button",{class:"btn sm primary",onclick:()=>go("practice",{topic:t,q,kind:QT[q.t]})},"이 질문 다시 연습"):null,(()=>{const b=h("button",{class:"btn sm ghost",style:"color:var(--bad);margin-left:auto",onclick:()=>{if(b.dataset.ok){histDelete([l0])}else{b.dataset.ok=1;b.textContent="한 번 더 누르면 삭제";setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent="🗑 이 기록 삭제"}},3000)}}},"🗑 이 기록 삭제");return b})()));
     return h("div",{},head,det)};
@@ -1727,7 +1731,7 @@ function vAnswer(m,s){
     try{const prog=fbBox.querySelector(".thinking span");const pron=mic&&mic._pron?mic._pron():null;const r=await evaluate(q.q,a,secs||Math.round(a.split(/\s+/).length/2.3),({text})=>{if(prog)prog.textContent="Claude가 평가 작성 중… "+(text||"").length+"자"},pron);
       const nf=fixNames(a,r.name_fixes);const a2=nf.text;if(nf.applied.length){ta.value=a2;audLog.push("이름 교정: "+nf.applied.join(", "))}
       renderFeedback(fbBox,r,q.q,a2);{const nn=nameNote(nf.applied);if(nn)fbBox.prepend(nn)}if(pron){const pc=pronCard(pron);const first=fbBox.firstChild;if(pc)first?first.after(pc):fbBox.append(pc)}if(r.model_target){S.models=S.models||{};S.models[q.q]=r.model_target;S.modelsAt=S.modelsAt||{};S.modelsAt[q.q]=Date.now()}
-      S.log.push({date:todayStr(),ts:Date.now(),kind:"practice",tier:r._tier,...(pron?{pron}:{}),qt:q.t,tid:topic.id,q:q.q,a:a2,...(nf.applied.length?{nfix:nf.applied}:{}),sum:r.summary||"",str:(r.strengths||[]).slice(0,3),model:r.model_target||"",title:topic.en+" · "+(s.kind||""),level:(lvNorm(r.level)||r.level),lvRaw:r.level,score:r.score,secs:secs||0,fixes:(r.fixes||[]).slice(0,5).map(f=>({o:f.original,b:f.better,w:f.why})),...((r.expressions||[]).length?{kx:(r.expressions||[]).slice(0,8).map(x=>({en:x.en||"",ko:x.ko||"",...(x.ex?{ex:x.ex}:{}),...(x.exko?{exko:x.exko}:{})})).filter(x=>x.en)}:{})});S.today.practice++;save();PDRAFT={q:"",text:""};
+      S.log.push({date:todayStr(),ts:Date.now(),kind:"practice",tier:r._tier,...(pron?{pron}:{}),qt:q.t,tid:topic.id,q:q.q,a:a2,...(nf.applied.length?{nfix:nf.applied}:{}),sum:r.summary||"",str:(r.strengths||[]).slice(0,3),model:r.model_target||"",title:topic.en+" · "+(s.kind||""),level:(lvNorm(r.level)||r.level),lvRaw:r.level,score:r.score,secs:secs||0,fixes:(r.fixes||[]).slice(0,5).map(f=>({o:f.original,b:f.better,w:f.why})),...((r.expressions||[]).length?{kx:(r.expressions||[]).slice(0,8).map(x=>({en:x.en||"",ko:x.ko||"",...(x.ex?{ex:x.ex}:{}),...(x.exko?{exko:x.exko}:{})})).filter(x=>x.en)}:{})});S.today.practice++;save();phrTrackLog(S.log[S.log.length-1]);PDRAFT={q:"",text:""};
       const nextRp=s.rp&&s.step<13?h("button",{class:"btn primary",onclick:()=>{const st=s.step+1;go("practice",{topic,q:{t:"rp",q:s.rp["q"+st]},kind:"롤플레이 "+st+"번 · "+(st===12?"문제 해결":"관련 경험"),rp:s.rp,step:st})}},"다음: "+(s.step+1)+"번 →"):null;
       put(fbBox,h("div",{class:"row"},nextRp,h("button",{class:"btn",onclick:()=>{ta.value="";ta._timed=false;startBtn.textContent="말하기 시작";fbBox.replaceChildren();secs=0;tEl.textContent="0:00";bar.firstChild.style.width="0";evalBtn.disabled=false}},"같은 질문 다시"),h("button",{class:"btn",onclick:()=>go("practice")},"다른 질문")));
     }catch(e){console.warn("evaluate failed",e);fbBox.replaceChildren(h("p",{class:"small",style:"color:var(--bad)"},errMsg(e)),e?.message?h("p",{class:"muted small mono",style:"word-break:break-all"},String(e.message).slice(0,200)):null,(e.code!=="not_granted"&&e.code!=="sampling_disabled")?h("button",{class:"btn sm",onclick:()=>{evalBtn.disabled=false;evalBtn.click()}},"다시 시도"):null);if(e.code!=="not_granted"&&e.code!=="sampling_disabled")evalBtn.disabled=false}
@@ -1758,6 +1762,92 @@ function renderFeedback(box0,r,q,a){const box={replaceChildren:(...k)=>box0.repl
 }
 function copy(t){navigator.clipboard?.writeText(t||"").then(()=>toast("복사했어요")).catch(()=>toast("복사가 막혀 있어요. 직접 선택해 복사해 주세요"))}
 function kxRow(x){return h("div",{},h("span",{class:"en"},x.en),h("span",{class:"ko"},x.ko),x.ex?h("span",{class:"ex"},"예) "+x.ex,x.exko?h("span",{class:"muted"},x.exko):null):null)}
+/* ---- phrases to learn: reusable frames the mock feedback and the AI coach suggest. The app looks for each one (rx) in
+   answers made after it was suggested; used in PHR_LEARN different answers → learned, and the next waiting one moves up ---- */
+const PHR_LEARN=3,PHR_OVER=4,PHR_MAX=60,PHR_SHOW=8;
+const phrKey=p=>"p"+txtHash(p);
+const phrUses=e=>new Set((e.used||[]).map(u=>u.k)).size;
+const phrSt=e=>phrUses(e)>=PHR_LEARN?"learned":phrUses(e)?"used":"new";
+const phrClean=(list,n)=>(Array.isArray(list)?list:[]).filter(x=>x&&typeof x.p==="string"&&/[A-Za-z]{2}/.test(x.p)).slice(0,n).map(x=>({p:String(x.p).trim().slice(0,140),ko:String(x.ko||"").slice(0,80),wh:String(x.when||x.wh||"").slice(0,120),qs:(Array.isArray(x.qs)?x.qs:[]).map(Number).filter(v=>v>0&&v<16).slice(0,6),ex:String(x.ex||"").slice(0,300),rx:typeof x.rx==="string"?x.rx.slice(0,120):""}));
+// a detector must compile, find the frame in its own example and not fire on everyday sentences; else one is built from the frame's fixed words
+const PHR_PLAIN=["I like it.","It is good.","I go to the park every day.","My name is Kim and I live in Seoul.","I think so.","That's all. Thank you."];
+function phrRx(p,rx,ex){const ok=r=>{try{const re=new RegExp(r,"i");return !re.test("")&&!PHR_PLAIN.some(g=>re.test(g))&&(!ex||re.test(ex))}catch(e){return false}};
+  if(typeof rx==="string"&&rx.length>=5&&/^[A-Za-z' .{}0-9,|()?-]+$/.test(rx)&&ok(rx))return rx;
+  const chunks=String(p||"").split(/_{2,}|…|\.{3}/).map(c=>c.match(/[A-Za-z']+/g)||[]).filter(c=>c.length);
+  const mk=cs=>"\\b"+cs.map(c=>c.map(reEsc).join("\\W+")).join("\\b[\\s\\S]{0,80}?\\b")+"\\b";const words=cs=>cs.reduce((a,c)=>a+c.length,0);
+  if(words(chunks)>=2&&ok(mk(chunks)))return mk(chunks);
+  const bare=chunks.map(c=>c.length>1&&/^(i|we|you|they|he|she|my|our)$/i.test(c[0])?c.slice(1):c).filter(c=>c.length);
+  return words(bare)>=2&&ok(mk(bare))?mk(bare):""}
+// add suggested frames to the bank (the same frame again keeps its first date, so only later answers count as using it)
+function phrAdd(list,src,ts){S.phr=S.phr||{};const now=Date.now();let k=0;
+  for(const x of list||[]){const id=phrKey(x.p);const cur=S.phr[id];const e=cur?Object.assign({},cur):{id,p:x.p,src,at:now,used:[]};
+    e.ko=x.ko||e.ko||"";e.wh=x.wh||e.wh||"";e.ex=x.ex||e.ex||"";e.rx=phrRx(e.p,x.rx,x.ex)||phrRx(e.p,e.rx,e.ex)||"";
+    e.from=[...(e.from||[]),{src,ts:ts||now,qs:x.qs||[]}].slice(-6);e.pick=now-(k++);e.u=now;S.phr[id]=e}   // pick keeps the suggested order on top
+  const all=Object.values(S.phr);if(all.length>PHR_MAX){const rank=e=>(phrSt(e)==="learned"?0:1e15)+(e.pick||e.at||0);
+    all.sort((a,b)=>rank(a)-rank(b)).slice(0,all.length-PHR_MAX).forEach(e=>delete S.phr[e.id])}}
+// after a new practice answer or mock test: which suggested frames did the learner use?
+function phrTrackLog(l){const ps=Object.values(S.phr||{}).filter(e=>e.rx&&(e.at||0)<(l&&l.ts||0));if(!ps.length)return;
+  const items=l.kind==="practice"&&l.a?[{k:"p"+l.ts,a:l.a,w:"연습 "+String(l.date||"").slice(5)}]:l.kind==="mock"?(l.pq||[]).map((x,i)=>x&&!x.sk&&x.a?{k:"m"+l.ts+"_"+(i+1),a:x.a,w:"모의시험 "+String(l.date||"").slice(5)+" Q"+(i+1)}:null).filter(Boolean):[];
+  let ch=false;
+  for(const e of ps){let re;try{re=new RegExp(e.rx,"i")}catch(x){continue}const hit=items.filter(it=>re.test(it.a));
+    if(l.kind==="mock"&&e.over&&e.over.ts<l.ts&&hit.length<PHR_OVER){delete e.over;ch=true}
+    if(!hit.length)continue;const was=phrSt(e);const have=new Set((e.used||[]).map(u=>u.k));
+    for(const it of hit)if(!have.has(it.k)){(e.used=e.used||[]).push({k:it.k,ts:l.ts,w:it.w});have.add(it.k)}
+    e.used=e.used.slice(-20);if(l.kind==="mock"&&hit.length>=PHR_OVER)e.over={ts:l.ts,n:hit.length,d:l.date};
+    if(was!=="learned"&&phrSt(e)==="learned"){e.learnedAt=Date.now();toast("'"+e.p+"' 구문을 익혔어요 ✓")}
+    e.u=Date.now();ch=true}
+  if(ch)save()}
+function phrActive(){const all=Object.values(S.phr||{});const t=e=>e.pick||e.at||0;
+  const act=all.filter(e=>phrSt(e)!=="learned").sort((a,b)=>t(b)-t(a));
+  return {act:act.slice(0,PHR_SHOW),wait:Math.max(0,act.length-PHR_SHOW),learned:all.filter(e=>phrSt(e)==="learned").sort((a,b)=>(b.learnedAt||0)-(a.learnedAt||0))}}
+function phrChip(e){if(!e)return null;const st=phrSt(e);
+  return st==="learned"?h("span",{class:"chip good"},"익힘 ✓"):st==="used"?h("span",{class:"chip warn"},"써 봄 "+phrUses(e)+"/"+PHR_LEARN):e.rx?h("span",{class:"chip neutral"},"새로"):h("span",{class:"chip neutral"},"자동 확인 안 됨")}
+function phrRow(e,short){const last=(e.used||[]).slice(-1)[0];
+  return h("div",{class:"fix",style:"border-left-color:var(--accent)"},h("span",{class:"b"},e.p+" ",phrChip(e)),e.ko?h("span",{class:"small"},e.ko):null,
+    !short&&e.wh?h("span",{class:"w"},"쓰는 자리: "+e.wh):null,
+    !short&&e.ex?h("div",{class:"row",style:"flex-wrap:nowrap;align-items:flex-start;gap:6px"},h("span",{class:"small grow",style:"color:var(--accent)"},"예) "+e.ex),spkBtn(e.ex),phrAddBtn(e)):null,
+    last?h("span",{class:"muted small"},"마지막으로 쓴 곳: "+last.w):null,
+    !short&&e.over?h("span",{class:"small",style:"color:var(--warn)"},"⚠ "+String(e.over.d||"").slice(5)+" 모의시험에서 "+e.over.n+"번 썼어요. 매번 같은 표현이면 외운 답변처럼 들릴 수 있어요. 다른 표현과 돌려 쓰세요."):null,
+    !short&&!e.ex?h("div",{class:"row"},phrAddBtn(e)):null)}
+const phrAddBtn=e=>h("button",{class:"btn sm ghost",style:"flex:none",title:"표현카드에 추가",onclick:()=>addCards([{en:e.p,ko:e.ko,ex:e.ex}],"익히면 좋은 구문")},"＋카드");
+function phrSection(){const {act,wait,learned}=phrActive();if(!act.length&&!learned.length)return [];
+  return [h("div",{style:"display:flex;flex-direction:column;gap:6px"},h("p",{class:"eyebrow"},"익히면 좋은 구문"),
+    h("p",{class:"muted small"},"모의시험 피드백과 AI 코치가 골라 준 표현이에요. 연습·모의시험 답변에서 쓰면 앱이 찾아서 표시하고, 서로 다른 답변에서 "+PHR_LEARN+"번 쓰면 '익힘'으로 넘어가요."),
+    ...act.map(e=>phrRow(e)),wait?h("p",{class:"muted small"},"기다리는 구문 "+wait+"개 · 위의 구문을 익히면 차례로 올라와요."):null,
+    learned.length?h("details",{},h("summary",{class:"small"},"익힌 구문 "+learned.length+"개"),...learned.map(e=>phrRow(e,true))):null)]}
+// the frames one mock test's feedback suggested, with the status each has in the bank
+function mockPhrases(ps){ps=(ps||[]).filter(x=>x&&x.p);if(!ps.length)return null;
+  return h("div",{class:"card"},h("h3",{},"이번 시험에서 익히면 좋을 구문"),h("p",{class:"muted small"},"이번 답변에 있었으면 좋았을 표현이에요. 다음 연습·모의시험에서 쓰면 앱이 찾아서 '써 봄'으로 표시해요."),
+    ...ps.map(x=>h("div",{class:"fix",style:"border-left-color:var(--accent)"},h("span",{class:"b"},x.p+" ",phrChip((S.phr||{})[phrKey(x.p)])),x.ko?h("span",{class:"small"},x.ko):null,x.wh?h("span",{class:"w"},"쓰는 자리: "+x.wh):null,
+      x.ex?h("div",{class:"row",style:"flex-wrap:nowrap;align-items:flex-start;gap:6px"},h("span",{class:"small grow",style:"color:var(--accent)"},((x.qs||[]).length?"Q"+x.qs.join("·Q")+"에 넣으면: ":"예) ")+x.ex),spkBtn(x.ex)):null)),
+    h("div",{class:"row"},h("button",{class:"btn sm",onclick:()=>addCards(ps.map(x=>({en:x.p,ko:x.ko,ex:x.ex})),"모의시험 구문")},"모두 표현카드에 추가")))}
+/* ---- missed patterns across recent mock tests, counted by the app from the saved feedback (checks, typed fixes, closings):
+   how many answers showed each, in how many tests, and whether the latest test had more or fewer than before ---- */
+const MISS_LB={focus:"질문에 다 답하지 않음",tense:"시제",flow:"연결·흐름",detail:"디테일 부족",closing:"마무리 없음·어색함"};
+const kindType=k=>{k=String(k||"");return /자기소개/.test(k)?"자기소개":/롤플레이/.test(k)?"롤플레이":/비교/.test(k)?"비교":/고난도|이슈/.test(k)?"고난도":/습관|루틴/.test(k)?"습관":/경험/.test(k)?"경험":/묘사/.test(k)?"묘사":"기타"};
+// a test counts once it has detailed feedback (checks saved, even none) — a clean test lowers the rates instead of being skipped
+function missStats(){const ms=S.log.filter(l=>l.kind==="mock"&&(l.pq||[]).some(x=>x&&(Array.isArray(x.ck)||(x.fx||[]).some(f=>f&&f.ty)||x.cl))).slice(-5);const T=ms.length,cat={};
+  ms.forEach((l,ti)=>(l.pq||[]).forEach((x,i)=>{if(!x||x.sk)return;const kind=((l.perq||[]).find(p=>p&&+p.n===i+1)||{}).kind||"";const seen=new Set();
+    const add=(key,label,ex)=>{const c=cat[key]=cat[key]||{key,label,n:0,tests:new Set(),per:Array(T).fill(0),exs:[],last:null};
+      if(!seen.has(key)){seen.add(key);c.n++;c.tests.add(ti);c.per[ti]++}const e=Object.assign({},ex,{d:l.date,q:i+1});c.exs.push(e);c.last=e};
+    for(const c of x.ck||[]){if(!c||!c.a)continue;const st=c.a==="structure";add(st?"structure:"+kindType(kind):c.a,st?"구성 · "+kindType(kind)+" 문제":MISS_LB[c.a]||c.a,{i:c.i,s:c.s,h:c.h})}
+    for(const f of x.fx||[]){if(!f||!f.ty)continue;add(f.ty==="시제"?"tense":"fx:"+f.ty,f.ty==="시제"?MISS_LB.tense:f.ty,{o:f.o,b:f.b,h:f.w})}
+    if(x.cl)add("closing",MISS_LB.closing,{i:x.cl.i,s:x.cl.en,h:""})}));
+  const tot=ms.map(l=>(l.pq||[]).filter(x=>x&&!x.sk&&x.a).length||1);
+  const top=Object.values(cat).map(c=>{const rate=c.per.map((v,i)=>v/tot[i]);const last=rate[T-1],prev=T>1?rate.slice(0,-1).reduce((a,b)=>a+b,0)/(T-1):null;
+      return {key:c.key,label:c.label,n:c.n,t:c.tests.size,trend:prev==null?"":last<prev-0.08?"down":last>prev+0.08?"up":"flat",exs:c.exs.slice(-3).reverse(),last:c.last}})
+    .sort((a,b)=>b.n-a.n||b.t-a.t).slice(0,5);
+  return {tests:T,answers:tot.reduce((a,b)=>a+b,0),top}}
+const missExStr=e=>e?(e.o?e.o+" → "+e.b:(e.i||"")+(e.s?" → "+e.s:"")):"";
+function missCard(){const ms=missStats();const A=(S.analysis&&Array.isArray(S.analysis.misses))?S.analysis.misses:[];
+  if(!ms.tests)return h("div",{class:"card",id:"misscard"},h("h3",{},"자주 놓치는 패턴"),h("p",{class:"muted small"},"모의시험에서 '자세한 피드백'을 받으면, 여러 시험에 걸쳐 되풀이되는 것을 세어서 여기에 보여 줘요."));
+  return h("div",{class:"card",id:"misscard"},h("h3",{},"자주 놓치는 패턴 TOP "+ms.top.length),
+    h("p",{class:"muted small"},"최근 모의시험 "+ms.tests+"회, 답변 "+ms.answers+"개에서 앱이 직접 센 횟수예요."+(A.length?"":" AI 코치 분석을 받으면 이름과 고치는 요령이 더 구체적으로 바뀌어요.")),
+    ...ms.top.map((c,i)=>{const ai=A.find(x=>x&&x.key===c.key)||{};const ex=ai.example&&(ai.example.o||ai.example.b)?ai.example:c.last;const tip=ai.tip||(c.last&&c.last.h)||"";
+      return h("div",{class:"fix",style:"border-left-color:var(--warn)"},
+        h("span",{class:"b"},(i+1)+". "+(ai.name||c.label)+" · 답변 "+c.n+"개 · 시험 "+ms.tests+"회 중 "+c.t+"회"+(c.trend==="down"?" · ↓ 줄었어요":c.trend==="up"?" · ↑ 늘었어요":c.trend==="flat"?" · → 비슷해요":"")),
+        ex&&(ex.o||ex.b)?h("span",{class:"small"},h("span",{class:"o"},ex.o||"")," → ",h("b",{},ex.b||"")):ex&&ex.i?h("span",{class:"small"},ex.i,ex.s?h("span",{},h("br"),"→ ",h("b",{},ex.s)):null):null,
+        tip?h("span",{class:"w"},tip):null)}))}
 function addCards(list,src){let n=0;for(const x of list){if(!x?.en)continue;if(S.delC&&S.delC.includes(x.en))S.delC=S.delC.filter(e=>e!==x.en);if(S.custom.some(c=>c.en===x.en))continue;S.custom.push({id:"u"+Date.now()+"_"+n,c:"custom",addedAt:Date.now(),en:x.en,ko:x.ko||"",...(x.ex?{ex:String(x.ex)}:{}),...(x.exko?{exko:String(x.exko)}:{}),...(x.why?{why:x.why}:{}),src:(src||"").slice(0,60)});n++}save();if(n){setTimeout(()=>fillCardKo().then(fillCardEx).then(()=>clipSync(false)),1500)}toast(n?n+"장 추가했어요":"이미 있는 표현이에요")}
 
 /* ---- ANALYSIS (예상 등급·추세) ---- */
@@ -1796,6 +1886,7 @@ function vAnalysis(m){const a=analyze();
       h("p",{class:"small"},"최근 10회 중 "+tgt()+" 이상 "+Math.round(a.pIM3*100)+"%"+(a.mocks?" · 모의시험 최근 "+a.mockN+"회 중 "+tgt()+" 이상 "+a.mockHit+"회":" · 모의시험 기록 없음")),
       h("p",{class:"muted small"},a.pIM3>=0.7&&a.mockHit>=2?"실전에서도 "+tgt()+"가 안정적으로 나오는 구간이에요. 시험 접수를 고려해도 좋아요.":a.pIM3>=0.4?tgt()+"가 절반쯤 나와요. 약한 유형을 집중하면 안정권에 들어갑니다.":"아직 목표("+tgt()+") 아래가 많아요. "+(tgt()==="IM3"?"답변 구조(되받기 → 디테일 2–3개 → 마무리)와 과거시제부터 잡아 보세요.":tgt()==="IH"?"돌발 질문 대응과 과거·현재 비교, 시제 전환을 집중하세요.":"의견을 이유와 반론으로 뒷받침하는 연습과 가정법·관용 표현을 늘리세요.")),
       h("p",{class:"muted small"},"AI 판정은 추정치라 실제 등급과 ±1단계 차이가 날 수 있어요. 범위로 보세요.")),
+    missCard(),
     coachCard(a),
     h("div",{class:"card"},h("h3",{},"주간 추세"),a.weekly.length>1?chart(a.weekly.map(w=>({date:w.k,level:LEVELS[Math.round(w.avg)]}))):h("p",{class:"muted small"},"2주 이상 기록되면 추세가 보여요."),
       h("div",{class:"list"},...a.weekly.slice(-4).reverse().map(w=>h("div",{class:"li"},h("span",{class:"d"},w.k.slice(5)+"주"),h("span",{class:"grow small"},w.n+"회 · "+Math.round(w.min)+"분"),lvChip(LEVELS[Math.round(w.avg)]))))),
@@ -1814,39 +1905,49 @@ function coachCard(a){const cached=S.analysis;const fresh=cached&&(Date.now()-(c
     r.headline?h("p",{style:"font-weight:700;font-size:16px;line-height:1.45"},r.headline):null,
     r.gap?sec("목표 "+tgt()+"까지 남은 것",h("p",{class:"small"},r.gap)):null,
     (r.strengths||[]).length?sec("지금 잘하고 있는 것",...r.strengths.map(x=>h("p",{class:"small"},"✓ "+x))):null,
-    (r.categories||[]).length?sec("반복되는 실수",...r.categories.map(c=>h("div",{class:"fix"},h("span",{class:"b"},c.name+(c.count?" ×"+c.count:"")),c.example&&(c.example.o||c.example.b)?h("span",{class:"small"},h("span",{class:"o"},c.example.o||"")," → ",h("b",{},c.example.b||"")):null,h("span",{class:"w"},c.tip||"")))):null,
+    (r.categories||[]).length&&!r.misses?sec("반복되는 실수",...r.categories.map(c=>h("div",{class:"fix"},h("span",{class:"b"},c.name+(c.count?" ×"+c.count:"")),c.example&&(c.example.o||c.example.b)?h("span",{class:"small"},h("span",{class:"o"},c.example.o||"")," → ",h("b",{},c.example.b||"")):null,h("span",{class:"w"},c.tip||"")))):null,
     (r.habits||[]).length?sec("말버릇·습관",...r.habits.map(x=>h("p",{class:"small"},"• "+x))):null,
     (r.type_tips||[]).length?sec("약한 유형 공략",...r.type_tips.map(t=>h("div",{class:"card",style:"padding:10px 12px;gap:4px"},h("b",{class:"small"},t.type),h("p",{class:"small"},t.tip||""),t.template?h("p",{class:"small mono",style:"white-space:pre-wrap;color:var(--accent)"},t.template):null))):null,
     (r.plan||[]).length?sec("다음 7일 처방",...r.plan.map(x=>typeof x==="string"?h("p",{class:"small"},"• "+x):h("div",{class:"li"},h("span",{class:"d"},x.day||""),h("span",{class:"grow small"},x.task||""),x.minutes?h("span",{class:"muted small"},x.minutes+"분"):null))):null,
-    (r.drills||[]).length?sec("입에 붙일 문장",...r.drills.map(d=>h("div",{class:"row",style:"flex-wrap:nowrap;align-items:flex-start"},h("div",{class:"grow"},h("p",{class:"small",style:"font-weight:600"},d.en||""),d.ko?h("p",{class:"muted small"},d.ko):null),d.en?spkBtn(d.en):null))):null,
-    (r.comment&&!r.headline)?h("p",{},r.comment):null].filter(Boolean));if(intro)intro.hidden=true};
+    (r.drills||[]).length&&!r.phrases?sec("입에 붙일 문장",...r.drills.map(d=>h("div",{class:"row",style:"flex-wrap:nowrap;align-items:flex-start"},h("div",{class:"grow"},h("p",{class:"small",style:"font-weight:600"},d.en||""),d.ko?h("p",{class:"muted small"},d.ko):null),d.en?spkBtn(d.en):null))):null,
+    (r.comment&&!r.headline)?h("p",{},r.comment):null].filter(Boolean));if(intro)intro.hidden=true;pbox.replaceChildren(...phrSection())};
+  const pbox=h("div",{style:"display:flex;flex-direction:column;gap:6px"},...phrSection());
   if(cached)show(cached);
   const prog=h("span",{class:"muted small"});
   const btn=h("button",{class:"btn primary",disabled:!sample,onclick:async()=>{btn.disabled=true;btn.textContent="분석 중…";try{
     const recent=S.log.filter(l=>l.kind==="practice"&&l.a).slice(-8).map(l=>({q:l.q||l.title,level:l.level,answer:String(l.a).slice(0,600),summary:l.sum||""}));
     const data={target:tgt(),expected:LEVELS[Math.round(a.mean)],range:[LEVELS[a.lo],LEVELS[a.hi]],trend:a.trend,targetRate:a.pIM3,byType:a.byType.map(x=>({type:QTN[x.k]||x.k,avg:LEVELS[Math.round(x.avg)],n:x.n})),weekly:a.weekly.map(w=>({week:w.k,avg:LEVELS[Math.round(w.avg)],n:w.n,minutes:Math.round(w.min)})),fixes:a.fixes.slice(-40).map(f=>f.o?f.o+" → "+f.b+" ("+f.w+")":f.w),recentAnswers:recent};
+    // mock tests too: the latest one's answers, the repeated patterns of the last three, the app-counted missed patterns, and the phrases already suggested
+    const ms=missStats(),hasMiss=ms.top.length>0;const lm=S.log.filter(l=>l.kind==="mock"&&(l.pq||[]).some(x=>x&&x.a)).slice(-1)[0];
+    if(lm)data.lastMock={date:lm.date,level:lm.level,answers:(lm.pq||[]).map((x,i)=>x&&!x.sk&&x.a?{n:i+1,kind:((lm.perq||[]).find(p=>p&&+p.n===i+1)||{}).kind||"",answer:String(x.a).slice(0,400)}:null).filter(Boolean)};
+    const mp=S.log.filter(l=>l.kind==="mock"&&(l.pat||[]).length).slice(-3).flatMap(l=>l.pat.map(p=>p.issue+(p.ex?" — "+p.ex:"")));if(mp.length)data.mockPatterns=mp;
+    if(hasMiss)data.missTop=ms.top.map(c=>({key:c.key,label:c.label,answers:c.n,tests:c.t+"/"+ms.tests,trend:c.trend,examples:c.exs.map(missExStr)}));
+    const pb=Object.values(S.phr||{});if(pb.length)data.phrasesAlready=pb.slice(-40).map(e=>e.p+" ("+({new:"새로",used:"써 봄",learned:"익힘"})[phrSt(e)]+")");
     const r=await sample.json(`You are an experienced OPIc rater and personal speaking coach for a Korean learner. Target level: ${tgt()} (${spec().desc}).
 Learner profile: ${profileText()}
 Progress data (JSON):
 ${JSON.stringify(data)}
 
-Write detailed, specific coaching in Korean, grounded ONLY in this data — quote the learner's own phrases from fixes/recentAnswers as evidence. No generic advice.
+Write detailed, specific coaching in Korean, grounded ONLY in this data — quote the learner's own phrases from fixes/recentAnswers/lastMock as evidence. No generic advice.
 Reply with ONLY one JSON object:
 {"headline":"한 줄 진단 (현재 레벨·추세·핵심 과제)",
 "gap":"현재 예상 레벨에서 목표 ${tgt()}로 가려면 무엇이 부족한지 3-4문장. OPIc 채점 기준(문장 길이·연결, 시제, 디테일, 돌발 대응 등)으로 구체적으로",
 "strengths":["데이터에 근거한 잘하는 점 2-3개"],
-"categories":[{"name":"실수 유형 (예: 과거시제 누락)","count":3,"tip":"고치는 요령 한두 문장","example":{"o":"학습자가 실제로 쓴 표현","b":"고친 표현"}}],
+${hasMiss?`"misses":[{"key":"missTop의 key 그대로","name":"구체적인 한국어 이름 (예: 비교 문제에서 '지금' 쪽만 말함)","tip":"고치는 요령 한두 문장","example":{"o":"학습자가 실제로 쓴 표현","b":"고친 표현"}}],`:`"categories":[{"name":"실수 유형 (예: 과거시제 누락)","count":3,"tip":"고치는 요령 한두 문장","example":{"o":"학습자가 실제로 쓴 표현","b":"고친 표현"}}],`}
 "habits":["답변에서 보이는 말버릇·패턴 (반복 단어, 짧은 문장 나열, 마무리 없음 등) 2-3개, 각각 대안 포함"],
 "type_tips":[{"type":"가장 약한 유형 이름","tip":"이 유형에서 점수를 올리는 방법 2-3문장","template":"그대로 써먹을 영어 답변 뼈대 3-5줄 (빈칸은 ___)"}],
 "plan":[{"day":"1일차","task":"구체적인 할 일 (앱의 연습/대화/듣기/표현카드 기능을 활용)","minutes":30}],
-"drills":[{"en":"이 학습자의 약점을 메우는 자연스러운 영어 문장","ko":"뜻"}]}
-categories at most 5 (most frequent first), type_tips for the 1-2 weakest types, plan exactly 7 days of ~30 minutes, drills 5 sentences at ${tgt()} level.`,{cache:false,onText:({text})=>{prog.textContent="작성 중… "+(text||"").length+"자"}});
-    r.ts=Date.now();S.analysis=r;save();show(r);btn.textContent="다시 분석";prog.textContent=""}catch(e){toast(errMsg(e));btn.textContent="AI 코치 분석";prog.textContent=""}finally{btn.disabled=false}}},cached?"다시 분석":"AI 코치 분석 받기");
+"phrases":[{"p":"빈칸(___)이 있는 영어 구문 틀 (10단어 이하)","ko":"뜻","when":"쓰는 자리 (어떤 유형의 답변 어디에서)","ex":"이 학습자의 답변 내용으로 만든 예문 한 문장","rx":"used to .{1,60}these days"}]}
+${hasMiss?"misses: one item for each missTop entry, with the same key, in the same order; name it more specifically than its label, from its examples; the counts are the app's, so do not write numbers":"categories at most 5 (most frequent first)"}, type_tips for the 1-2 weakest types, plan exactly 7 days of ~30 minutes.
+phrases: 6-8 reusable frames at ${tgt()} level that fill THIS learner's gaps (${hasMiss?"missTop, ":""}the weakest types, 14-15 opinions) — short and flexible, not memorised-sounding scripts; skip the ones in phrasesAlready. "rx" finds the frame's fixed words in a sentence, written with ONLY letters, spaces, apostrophes, ( | ) for alternatives and the wildcard .{1,60}; let it also match the usual contraction (e.g. "(that's|that is) why").`,{cache:false,onText:({text})=>{prog.textContent="작성 중… "+(text||"").length+"자"}});
+    if(Array.isArray(r.misses))r.misses=r.misses.filter(x=>x&&x.key).slice(0,5).map(x=>({key:String(x.key),name:String(x.name||""),tip:String(x.tip||""),example:x.example&&typeof x.example==="object"?{o:String(x.example.o||""),b:String(x.example.b||"")}:null}));
+    if(r.phrases){r.phrases=phrClean(r.phrases,8);phrAdd(r.phrases,"coach",Date.now())}
+    r.ts=Date.now();S.analysis=r;save();show(r);{const mc=$("#misscard");if(mc)mc.replaceWith(missCard())}btn.textContent="다시 분석";prog.textContent=""}catch(e){toast(errMsg(e));btn.textContent="AI 코치 분석";prog.textContent=""}finally{btn.disabled=false}}},cached?"다시 분석":"AI 코치 분석 받기");
   btn.className="btn sm primary";
   return h("div",{class:"card"},h("div",{class:"hdr",style:"align-items:center"},h("div",{class:"row",style:"gap:8px"},h("h3",{},"AI 코치"),fresh?h("span",{class:"chip good"},"최근 분석"):cached?h("span",{class:"chip warn"},"1주 이상 지남"):null),h("div",{class:"row",style:"gap:6px"},prog,btn)),
     sample?null:h("p",{class:"muted small"},"Claude에서 열면 AI 코치 분석이 가능해요"),
-    cached?null:(intro=h("p",{class:"muted small"},"내 기록·교정·최근 답변을 바탕으로 목표까지의 차이, 반복 실수, 약한 유형 공략법, 7일 처방, 연습 문장을 만들어요.")),
-    box)}
+    cached?null:(intro=h("p",{class:"muted small"},"내 기록·교정·최근 답변과 모의시험을 바탕으로 목표까지의 차이, 자주 놓치는 패턴의 이름과 고치는 요령, 약한 유형 공략법, 7일 처방, 익히면 좋은 구문을 만들어요.")),
+    box,pbox)}
 
 /* ---- CHAT (AI 회화) ---- */
 const SCEN=[
@@ -2197,30 +2298,32 @@ async function mockDetailAI(pq,lvl,kinds,step){const kd=i=>kinds&&kinds[i]?" ["+
 - "good": 한국어 한 줄, one specific thing done well. "comment": 한국어 1-2문장. "tip": 한국어 1-2문장, the one thing to build into this answer next time (do not repeat the checks word for word). "better": one improved English sentence.
 - "closing": check how the answer ENDS. If it stops abruptly, trails off ("so... yeah", "that's it"), or never wraps up, give "ok":false, "issue" = 한국어 한 줄 (무엇이 부족한지), and "en" = 1-2 natural English closing sentences that fit THIS answer's content (sum up + a short feeling/opinion or a link back to the question; no generic "That's all, thank you"), plus "ko" = its Korean meaning. If the ending is already good, "ok":true and leave the rest empty.`;
   const patRule=`- "patterns": up to 4 weak areas that repeat across several answers (grammar or answer-level, from ALL the answers above). "issue" = 한국어, "qs" = the question numbers where it showed, "ex" = one example: learner's words → corrected, "fix" = 한국어 1-2문장: how to correct it and a concrete way to practise it.`;
-  // two halves, so each reply stays short enough to come back whole; the second also finds the patterns across all answers
+  const have=Object.values(S.phr||{}).map(e=>e.p).slice(-30);
+  const phrRule=`- "phrases": 3-4 reusable English frames this learner did NOT use but needed in these answers, chosen to fix the repeated gaps (time contrast, reasons and examples, comparisons, opinions for 14-15, transitions, closings) at ${tgt()} level; short and flexible, not memorised-sounding scripts. "p" = the frame with ___ for the parts that change (max 10 words), "ko" = 한국어 뜻, "when" = 한국어 한 줄 (어떤 유형의 답변 어디에서 쓰는지), "qs" = the question numbers where it would have helped, "ex" = one sentence using it in one of those answers, built from the learner's own content, "rx" = a pattern that finds the frame's fixed words in a sentence, written with ONLY letters, spaces, apostrophes, ( | ) for alternatives and the wildcard .{1,60}; let it also match the usual contraction (e.g. "used to .{1,60}these days", "(that's|that is) why").${have.length?" Do not suggest these again: "+have.join(" / "):""}`;
+  // two halves, so each reply stays short enough to come back whole; the second also finds the patterns (and phrases) across all answers
   const idx=pq.map((x,i)=>i).filter(i=>!pq[i].sk);const mid=Math.ceil(idx.length/2);const parts=[idx.slice(0,mid),idx.slice(mid)].filter(a=>a.length);
-  const byN=new Map();let patterns=[];
+  const byN=new Map();let patterns=[],phrases=[];
   const ask=(nums,last,label)=>{const prompt=`You are an experienced OPIc rater and speaking coach for a Korean learner (target ${tgt()}). Below are the questions and the learner's answers (voice-dictated) from a mock test that was already rated ${lvl||"?"} overall. Do NOT re-rate; give detailed feedback the learner can act on: what fell short in each answer and exactly how to fix it.
 Give per_question feedback ONLY for questions ${nums.join(", ")} (one item each, in this order); the other answers are context. "n" is the question number as written (Q${nums[0]} → ${nums[0]}).
-${rules}${last?"\n"+patRule:""}
+${rules}${last?"\n"+patRule+"\n"+phrRule:""}
 ${nameHint()}
 ${body}
 
-Reply with ONLY JSON: {${last?`"patterns":[{"issue":"한국어","qs":[3,6],"ex":"learner's words → corrected","fix":"한국어"}],`:""}"per_question":[{"n":${nums[0]},"comment":"...","good":"...","checks":[{"area":"structure","issue":"한국어","say":"...","how":"한국어"}],"fixes":[{"type":"시제","original":"...","better":"...","why":"..."}],"tip":"...","closing":{"ok":false,"issue":"한국어","en":"...","ko":"..."},"better":"..."}]}
+Reply with ONLY JSON: {${last?`"patterns":[{"issue":"한국어","qs":[3,6],"ex":"learner's words → corrected","fix":"한국어"}],"phrases":[{"p":"I used to ___, but these days I ___.","ko":"예전엔 ~했는데 요즘은 ~해요","when":"한국어","qs":[7],"ex":"...","rx":"used to .{1,60}these days"}],`:""}"per_question":[{"n":${nums[0]},"comment":"...","good":"...","checks":[{"area":"structure","issue":"한국어","say":"...","how":"한국어"}],"fixes":[{"type":"시제","original":"...","better":"...","why":"..."}],"tip":"...","closing":{"ok":false,"issue":"한국어","en":"...","ko":"..."},"better":"..."}]}
 Keep every string short; no double quotes inside strings.`;return aiRetry(()=>sample.json(prompt,{cache:false}),label)};
   // keep each item under its question number; an item a reply cut off at the length limit is unfinished, so it is asked again
   const take=(r,nums)=>{const list=(r&&r.per_question)||[];const m=aiMatch(list,nums);
     if(r&&r._cut){const lastItem=list[list.length-1];for(const [k,v] of m)if(v===lastItem)m.delete(k)}
     for(const [k,v] of m){v.n=k;byN.set(k,v)}};
   for(let k=0;k<parts.length;k++){const nums=parts[k].map(i=>i+1);const last=k===parts.length-1;if(step)step(k+1,parts.length);
-    const r=await ask(nums,last,"모의시험 피드백 "+(k+1)+"/"+parts.length);take(r,nums);if(last)patterns=(r&&r.patterns)||[]}
+    const r=await ask(nums,last,"모의시험 피드백 "+(k+1)+"/"+parts.length);take(r,nums);if(last){patterns=(r&&r.patterns)||[];phrases=phrClean(r&&r.phrases,4)}}
   // questions a reply left out (or cut short) are asked once more, three at a time, instead of being saved blank
   const want=idx.map(i=>i+1),miss=want.filter(n=>!byN.has(n));
   if(miss.length){audLog.push("자세한 피드백: Q"+miss.join(",Q")+" 빠짐 → 다시 요청");if(step)step(parts.length,parts.length,true);
     for(let j=0;j<miss.length;j+=3){const nums=miss.slice(j,j+3);try{take(await ask(nums,false,"모의시험 피드백 빠진 문항"),nums)}catch(e){}}
     const still=miss.filter(n=>!byN.has(n));audLog.push("자세한 피드백 다시 요청 → "+(miss.length-still.length)+"/"+miss.length+"개 받음"+(still.length?" · 못 받은 문항 Q"+still.join(",Q"):""))}
   if(!byN.size)throw new Error("빈 응답");
-  return {patterns:patterns.filter(x=>x&&x.issue).slice(0,4).map(x=>({issue:String(x.issue),qs:(Array.isArray(x.qs)?x.qs:[]).map(Number).filter(n=>n>0).slice(0,8),ex:String(x.ex||""),fix:String(x.fix||"")})),
+  return {patterns:patterns.filter(x=>x&&x.issue).slice(0,4).map(x=>({issue:String(x.issue),qs:(Array.isArray(x.qs)?x.qs:[]).map(Number).filter(n=>n>0).slice(0,8),ex:String(x.ex||""),fix:String(x.fix||"")})),phrases,
     at:i=>byN.get(i+1)||{},has:i=>byN.has(i+1),missing:want.filter(n=>!byN.has(n))}}
 const fxOf=d=>(d.fixes||[]).filter(f=>f&&f.original&&f.better).slice(0,5);
 const ckOf=d=>(d.checks||[]).filter(c=>c&&CK_AREA[c.area]&&c.issue).slice(0,3).map(c=>({a:c.area,i:String(c.issue),s:String(c.say||""),h:String(c.how||"")}));
@@ -2228,7 +2331,8 @@ const clOf=d=>{const c=d&&d.closing;return c&&c.ok===false&&c.en?{i:String(c.iss
 // write the detail into a saved record (history keeps it; corrections feed the weak-point drill)
 // a question the reply did not cover keeps what it had (a new reply never blanks earlier feedback)
 function mockDetailSave(l0,pq,D){l0.pq=pq.map((x,i)=>{if(D.has&&!D.has(i))return x;const d=D.at(i);return Object.assign({},x,{c:d.comment||x.c,g:d.good||"",t:d.tip||"",cl:clOf(d),b:d.better||x.b,ck:ckOf(d),fx:fxOf(d).map(f=>({o:f.original,b:f.better,w:f.why||"",ty:f.type||""}))})});
-  l0.pat=D.patterns;l0.fixes=[...l0.pq.flatMap(x=>x.fx||[]),...(l0.fixes||[]).filter(f=>!f.o)];l0.detAt=Date.now();save()}
+  l0.pat=D.patterns;if((D.phrases||[]).length){l0.phr=D.phrases;phrAdd(D.phrases,"mock",l0.ts)}
+  l0.fixes=[...l0.pq.flatMap(x=>x.fx||[]),...(l0.fixes||[]).filter(f=>!f.o)];l0.detAt=Date.now();save()}
 // history: a saved mock test (answers kept up to 600 characters each)
 async function mockDetail(l0,l,btn){if(!sample){toast(ERR.not_granted);return}const pq=(l.pq||[]).filter(x=>x);if(!pq.length)return;if(recBusy(l0.ts)){toast("이미 만들고 있어요");return}btn.disabled=true;btn.textContent="자세한 피드백 만드는 중… (1–2분)";DETJOB={ts:l0.ts};
   try{const kinds=pq.map((x,i)=>((l.perq||[]).find(p=>p&&+p.n===i+1)||{}).kind||"");
@@ -2237,7 +2341,7 @@ async function mockDetail(l0,l,btn){if(!sample){toast(ERR.not_granted);return}co
 // result screen: the test just taken (full answers)
 async function mockDetailNow(r,btn){if(!sample){toast(ERR.not_granted);return}btn.disabled=true;btn.textContent="자세한 피드백 만드는 중… (1–2분)";
   try{const D=await mockDetailAI(mock.items.map(it=>({q:it.q,a:it.a,s:it.secs,pron:it.pron,...(it.skip?{sk:1}:{})})),r.level,mock.items.map(it=>it.kind||""),(k,n,re)=>{btn.textContent="자세한 피드백 만드는 중 "+(re?"· 빠진 문항 다시":k+"/"+n)+"…"});
-    (r.per_question||[]).forEach((p,k)=>{if(!D.has((p.n||k+1)-1))return;const d=D.at((p.n||k+1)-1);p.comment=d.comment||p.comment;p.good=d.good||"";p.tip=d.tip||"";p.better=d.better||p.better;p.fixes=fxOf(d);p.checks=ckOf(d);p.closing=clOf(d)});r.patterns=D.patterns;r._detail=true;
+    (r.per_question||[]).forEach((p,k)=>{if(!D.has((p.n||k+1)-1))return;const d=D.at((p.n||k+1)-1);p.comment=d.comment||p.comment;p.good=d.good||"";p.tip=d.tip||"";p.better=d.better||p.better;p.fixes=fxOf(d);p.checks=ckOf(d);p.closing=clOf(d)});r.patterns=D.patterns;r.phrases=D.phrases;r._detail=true;
     const l0=S.log.find(x=>x.kind==="mock"&&x.ts===r._ts);if(l0&&l0.pq)mockDetailSave(l0,l0.pq.map((x,i)=>Object.assign({},x,{a:((mock.items[i]||{}).a||x.a||"").slice(0,3000)})),D);
     render();await detailThenLecture(l0,null,D.missing)}
   catch(e){btn.disabled=false;btn.textContent="자세한 피드백 + 음성 강의 받기";toast("만들지 못했어요: "+errMsg(e))}}
@@ -2542,7 +2646,7 @@ async function vMockResult(m){
   if(mock.result==="pending"){const box=h("div",{class:"card"},h("div",{class:"thinking"},h("i"),h("i"),h("i"),h("span",{class:"muted small",style:"margin-left:6px"},"15문항 채점 중… (30–90초)")));
     put(m,h("h1",{},"채점 중"),box);
     if(!sample){box.replaceChildren(h("p",{},ERR.not_granted),h("button",{class:"btn",onclick:()=>{mock=null;render()}},"닫기"));return}
-    try{const r=await evalMock(mock.items,null);{const ap=new Set();for(const it of mock.items){const nf=fixNames(it.a,r.name_fixes);if(nf.applied.length){it.a=nf.text;nf.applied.forEach(x=>ap.add(x))}}r._nfix=[...ap]}mock.result=r;r._ts=Date.now();S.log.push({date:todayStr(),ts:r._ts,kind:"mock",tier:r._tier,qt:"mock",sum:r.summary||"",pq:(r.per_question||[]).map((x,i)=>({...((mock.items[i]||{}).skip?{sk:1}:{}),q:(mock.items[i]||{}).q||"",a:((mock.items[i]||{}).a||"").slice(0,3000),s:(mock.items[i]||{}).secs||0,pr:(mock.items[i]||{}).pron||null,l:x.level,c:x.comment,b:x.better,g:x.good||"",t:x.tip||"",fx:(x.fixes||[]).filter(f=>f&&f.original&&f.better).slice(0,3).map(f=>({o:f.original,b:f.better,w:f.why||""}))})),pat:(r.patterns||[]).slice(0,3),title:"모의시험 "+mock.items.length+"문항 · 난이도 "+mockDiffLabel(),diff:mockDiffLabel(),level:(lvNorm(r.level)||r.level),lvRaw:r.level,bd:r.border||"",score:r.score,secs:mock.items.reduce((a,x)=>a+(x.secs||0),0),fixes:[...(r.per_question||[]).flatMap(x=>(x.fixes||[]).filter(f=>f&&f.original&&f.better).map(f=>({o:f.original,b:f.better,w:f.why||""}))),...(r.top_fixes||[]).slice(0,5).map(t=>({o:"",b:"",w:String(t)}))],perq:(r.per_question||[]).map(p=>({n:p.n,level:p.level,kind:(mock.items[(p.n||1)-1]||{}).kind}))});save();render()}
+    try{const r=await evalMock(mock.items,null);{const ap=new Set();for(const it of mock.items){const nf=fixNames(it.a,r.name_fixes);if(nf.applied.length){it.a=nf.text;nf.applied.forEach(x=>ap.add(x))}}r._nfix=[...ap]}mock.result=r;r._ts=Date.now();S.log.push({date:todayStr(),ts:r._ts,kind:"mock",tier:r._tier,qt:"mock",sum:r.summary||"",pq:(r.per_question||[]).map((x,i)=>({...((mock.items[i]||{}).skip?{sk:1}:{}),q:(mock.items[i]||{}).q||"",a:((mock.items[i]||{}).a||"").slice(0,3000),s:(mock.items[i]||{}).secs||0,pr:(mock.items[i]||{}).pron||null,l:x.level,c:x.comment,b:x.better,g:x.good||"",t:x.tip||"",fx:(x.fixes||[]).filter(f=>f&&f.original&&f.better).slice(0,3).map(f=>({o:f.original,b:f.better,w:f.why||""}))})),pat:(r.patterns||[]).slice(0,3),title:"모의시험 "+mock.items.length+"문항 · 난이도 "+mockDiffLabel(),diff:mockDiffLabel(),level:(lvNorm(r.level)||r.level),lvRaw:r.level,bd:r.border||"",score:r.score,secs:mock.items.reduce((a,x)=>a+(x.secs||0),0),fixes:[...(r.per_question||[]).flatMap(x=>(x.fixes||[]).filter(f=>f&&f.original&&f.better).map(f=>({o:f.original,b:f.better,w:f.why||""}))),...(r.top_fixes||[]).slice(0,5).map(t=>({o:"",b:"",w:String(t)}))],perq:(r.per_question||[]).map(p=>({n:p.n,level:p.level,kind:(mock.items[(p.n||1)-1]||{}).kind}))});save();phrTrackLog(S.log[S.log.length-1]);render()}
     catch(e){box.replaceChildren(h("p",{style:"color:var(--bad)"},errMsg(e)),h("div",{class:"row"},h("button",{class:"btn",onclick:()=>{render()}},"다시 시도"),h("button",{class:"btn ghost",onclick:()=>{mock=null;render()}},"닫기")))}
     return}
   const r=mock.result;
@@ -2550,6 +2654,7 @@ async function vMockResult(m){
     h("div",{class:"card"},h("div",{class:"lvl"},h("b",{},r.level),r.border?h("span",{class:"muted"},"("+r.border+" 경계)"):null,h("span",{class:"muted mono"},(r.score??"")+" / 100"),lvIdx(r.level)>=tgtIdx()?h("span",{class:"chip good"},"목표 달성"):h("span",{class:"chip warn"},"목표 "+tgt())),lvDist(r.per_question)?h("p",{class:"muted small",style:"margin:0"},"문항별 판정: "+lvDist(r.per_question)):null,h("p",{},r.summary||""),rehWarn(r),tierLine(r._tier),nameNote(r._nfix),
       r.top_fixes?.length?h("div",{},h("p",{class:"eyebrow"},"가장 먼저 고칠 것"),h("ol",{style:"margin:4px 0 0;padding-left:18px"},...r.top_fixes.map(s=>h("li",{},s)))):null),
     r._detail?mockPatterns(r.patterns):h("div",{class:"card"},h("h3",{},"자세한 피드백 + 음성 강의"),h("p",{class:"muted small"},"문항마다 부족한 부분(질문 초점·구성·시제·흐름·디테일)과 고쳐 말할 문장, 틀린 표현 → 고친 표현과 이유, 잘한 점, 마무리, 반복된 실수와 교정법을 정리하고, 이어서 그 내용으로 일하면서 들을 음성 강의를 만들어요. (3–4분)"),CLAUDE_ONLY()?h("button",{class:"btn primary",onclick:e=>mockDetailNow(r,e.currentTarget)},"자세한 피드백 + 음성 강의 받기"):claudeOnlyNote()),
+    r._detail?mockPhrases(r.phrases):null,
     h("h3",{style:"margin:6px 2px 0"},"문항별 피드백"),
     ...(r.per_question||[]).map(p=>mockQCard(p,mock.items[(p.n||1)-1]||{})),
     r._prev?h("p",{class:"muted small"},"다시 채점됨 · 처음 판정 "+r._prev):null,
