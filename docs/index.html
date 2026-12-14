@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261214-230147-fe5762" data-rel="341">
+<html lang="ko" data-build="20261214-231919-a6331f" data-rel="342">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -584,7 +584,9 @@ function mergeState(o,fromCloud){if(!o||typeof o!=="object")return;mergeUsage(o.
   const seen=new Set([...S.log.map(key),...dead]);const byKey=new Map(S.log.map(l=>[key(l),l]));
   for(const l of (o.log||[])){if(logDead(dead,l))continue;const k=key(l);if(!seen.has(k)){S.log.push(l);seen.add(k);continue}const cur=byKey.get(k);const hasDet2=x=>!!(x&&(x.pq||[]).some(q=>q&&(q.fx||q.t)));if(cur&&((l.detAt||0)>(cur.detAt||0)||hasDet2(l)&&!hasDet2(cur)||l.lec&&!cur.lec)){const keepRate=(cur.regAt||0)>(l.regAt||0)?RATING_F.reduce((o,f)=>(o[f]=cur[f],o),{}):null;for(const f of ["pq","pat","fixes","detAt","level","lvRaw","lvPrev","score","sum","tier","perq","regAt","gh","bd","lec","str","model","kx"])if(l[f]!=null)cur[f]=l[f];if(keepRate){Object.assign(cur,keepRate);if(cur.pq&&keepRate.perq)cur.pq=cur.pq.map((q,i)=>keepRate.perq[i]?Object.assign({},q,{l:keepRate.perq[i].level||q.l}):q)}if(l.a&&(!cur.a||l.a.length>cur.a.length))cur.a=l.a}
     // a newer re-grade / re-analysis (regAt) wins for the rating fields even when the details did not change
-    else if(cur&&(l.regAt||0)>(cur.regAt||0)){for(const f of [...RATING_F,"str","model","fixes","kx"])if(l[f]!=null)cur[f]=l[f];if(cur.pq&&l.pq)cur.pq=cur.pq.map((q,i)=>l.pq[i]?Object.assign({},q,{l:l.pq[i].l||q.l,c:l.pq[i].c||q.c,b:l.pq[i].b||q.b}):q);if(l.a&&(!cur.a||l.a.length>cur.a.length))cur.a=l.a}}S.log.sort((a,b)=>a.date<b.date?-1:1);
+    else if(cur&&(l.regAt||0)>(cur.regAt||0)){for(const f of [...RATING_F,"str","model","fixes","kx"])if(l[f]!=null)cur[f]=l[f];if(cur.pq&&l.pq)cur.pq=cur.pq.map((q,i)=>l.pq[i]?Object.assign({},q,{l:l.pq[i].l||q.l,c:l.pq[i].c||q.c,b:l.pq[i].b||q.b}):q);if(l.a&&(!cur.a||l.a.length>cur.a.length))cur.a=l.a}
+    // the phrases of a re-made feedback ride along even when the record's other details are already here
+    if(cur&&Array.isArray(l.phr)&&l.phr.length&&(!cur.phr||(l.detAt||0)>=(cur.detAt||0)))cur.phr=l.phr}S.log.sort((a,b)=>a.date<b.date?-1:1);
   // newer wins (exact time when known); a record sent from Claude also wins a tie, since scripts are made there
   const stamp=x=>x?(x.ts||(x.date?Date.parse(x.date):0)||0):0;const newer=(v,cur)=>!cur||stamp(v)>stamp(cur)||(!fromCloud&&stamp(v)===stamp(cur)&&JSON.stringify(v)!==JSON.stringify(cur));
   for(const [k,v] of Object.entries(o.scripts||{}))if(newer(v,S.scripts[k]))S.scripts[k]=v;
@@ -604,10 +606,12 @@ const b64u=b=>{const u=new Uint8Array(b);let bin="";for(let i=0;i<u.length;i+=0x
 const unb64u=t=>{t=t.replace(/-/g,"+").replace(/_/g,"/");t+="=".repeat((4-t.length%4)%4);const bin=atob(t);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u};
 // one-time: practice re-analyses made with v298 were skipped by the web merge; mark them changed so the next '웹으로 통합' carries them again
 function fixPracRegrade(){if(S.pracFix299)return;S.pracFix299=true;const now=Date.now();for(const l of S.log)if(l&&l.kind==="practice"&&l.regAt&&!l.detAt)l.detAt=now}
-function markSent(){const t=Date.now();if(S.rsFrom){delete S.rsFrom;delete S.rsN}S.syncHist=[...(S.syncHist||[]),S.syncedAt||t].filter(Boolean).slice(-3);S.syncedAt=t;S.syncFull=false}
+function markSent(){const t=Date.now();if(S.rsFrom){delete S.rsFrom;delete S.rsN}if(S.rsPhr)delete S.rsPhr;S.syncHist=[...(S.syncHist||[]),S.syncedAt||t].filter(Boolean).slice(-3);S.syncedAt=t;S.syncFull=false}
 // one-time (v309): earlier sends could be lost (the link did not open, or an older web app ignored re-grades) — resend the last 14 days
 function resync309(){if(S.rs310||!window.claude?.use)return;S.rs310=true;S.rs309=true;S.rsFrom=Date.now()-14*864e5;S.rsN=0}
-function syncPayload(){fixPracRegrade();resync309();if(!window.claude?.use&&!S.webFull283){S.webFull283=true;S.syncFull=true;try{localStorage.setItem("opic30",JSON.stringify(S))}catch(e){}}
+// one-time (v342): records whose feedback was re-made with phrases went to the web without them — send those again
+function resync342(){if(S.rs342||!window.claude?.use)return;S.rs342=true;S.rsPhr=Date.now()-3*864e5}
+function syncPayload(){fixPracRegrade();resync309();resync342();if(!window.claude?.use&&!S.webFull283){S.webFull283=true;S.syncFull=true;try{localStorage.setItem("opic30",JSON.stringify(S))}catch(e){}}
   if(!S.syncedAt||S.syncFull)return fullPayload();
   /* only what changed since the last completed send (2 minute margin); a record counts as changed when feedback, a lecture or polished answers were added */
   const hist=(S.syncHist||[]).filter(Boolean);const real=Math.min(S.syncedAt,...(hist.length?[hist[0]]:[]))-120e3;const since=Math.min(real,S.rsFrom||Infinity);const st=x=>x?(x.ts||(x.date?Date.parse(x.date):0)||0):0;
@@ -619,7 +623,7 @@ function syncPayload(){fixPracRegrade();resync309();if(!window.claude?.use&&!S.w
   /* lecture scripts and polished answers only when they changed within the last three sends; the one-time 14-day resend
      carries the ratings, levels, answers and feedback — keeps the link short (a long link opens slowly in the Claude app) */
   const big=real,slim=l=>{const x=Object.assign({},l);if(x.lec&&(x.lec.ts||0)<=big)delete x.lec;if(x.pq)x.pq=x.pq.map(q=>q&&q.pol&&(q.pol.at||0)<=big?Object.assign({},q,{pol:undefined}):q);return x};
-  return {delta:true,del:S.del||[],log:S.log.filter(l=>Math.max(l.ts||Date.parse(l.date)||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0)>real||(S.rsFrom&&(l.regAt||0)>S.rsFrom)).map(slim),scripts,samples,models,modelsAt:S.modelsAt||{},trans,custom:S.custom,delC:S.delC||[],texts:S.texts||[],cards:S.cards,cardsAt:S.cardsAt||{},profile:S.profile,profileAt:S.profileAt||0,today:S.today,analysis:S.analysis||null,usage:S.usage||{},transVer:S.transVer||1,transAllAt:S.transAllAt||0,drill:S.drill||{p:{}},units:S.units||{},unitSt:S.unitSt||{},phr:S.phr||{},updatedAt:S.updatedAt}}
+  return {delta:true,del:S.del||[],log:S.log.filter(l=>Math.max(l.ts||Date.parse(l.date)||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0)>real||(S.rsFrom&&(l.regAt||0)>S.rsFrom)||(S.rsPhr&&(l.phr||[]).length&&(l.detAt||0)>S.rsPhr)).map(slim),scripts,samples,models,modelsAt:S.modelsAt||{},trans,custom:S.custom,delC:S.delC||[],texts:S.texts||[],cards:S.cards,cardsAt:S.cardsAt||{},profile:S.profile,profileAt:S.profileAt||0,today:S.today,analysis:S.analysis||null,usage:S.usage||{},transVer:S.transVer||1,transAllAt:S.transAllAt||0,drill:S.drill||{p:{}},units:S.units||{},unitSt:S.unitSt||{},phr:S.phr||{},updatedAt:S.updatedAt}}
 function fullPayload(){return {del:S.del||[],log:S.log,scripts:S.scripts,samples:S.samples||{},models:S.models||{},modelsAt:S.modelsAt||{},trans:S.trans||{},custom:S.custom,delC:S.delC||[],texts:S.texts||[],cards:S.cards,cardsAt:S.cardsAt||{},profile:S.profile,profileAt:S.profileAt||0,today:S.today,analysis:S.analysis||null,usage:S.usage||{},transVer:S.transVer||1,transAllAt:S.transAllAt||0,drill:S.drill||{p:{}},units:S.units||{},unitSt:S.unitSt||{},phr:S.phr||{},updatedAt:S.updatedAt}}
 function packStateSync(){return "r"+b64u(new TextEncoder().encode(JSON.stringify(syncPayload())).buffer)}
 const SYNC_LIM=180000;
@@ -1635,6 +1639,7 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
       const y0=e.currentTarget.getBoundingClientRect().top;sub=Object.assign({},sub,{open:open?null:id(l0)});render();if(!open)histJump(id(l0),y0)}},sel?h("input",{type:"checkbox",checked:picked,style:"margin:0;accent-color:var(--bad)",onclick:e=>e.stopPropagation(),onchange:()=>{picked?sel.delete(id(l0)):sel.add(id(l0));render()}}):null,h("span",{class:"d"},l0.date.slice(5)),h("span",{class:"grow"},h("span",{class:"muted small"},(KIND[l0.kind]||l0.kind)+" · "),l0.title,l0.secs?h("span",{class:"muted small"}," · "+fmt(l0.secs)):null),l0.level?lvChip(l0.level):null,h("span",{class:"muted"},open?"▴":"▾"));
     if(!open)return head;
     // details that were moved to the account archive are fetched when the record is opened
+    if(HIST[l0.ts]&&arVer(HIST[l0.ts])<arVer(l0)&&HIST["v"+l0.ts]!==arVer(l0)){HIST["v"+l0.ts]=arVer(l0);delete HIST[l0.ts];delete HIST["_"+l0.ts]}   // newer feedback arrived since that copy was loaded
     let l=histFill(hasDet(l0)?l0:(HIST[l0.ts]||l0));
     if(!hasDet(l)&&l0.ts&&cloud.ref&&!HIST["_"+l0.ts]){HIST["_"+l0.ts]=1;histLoad(l0.ts).then(x=>{if(x&&view==="today"&&sub&&sub.history)render()})}
     const t=TOPICS.find(x=>x.id===l.tid);const q=l.q&&t?t.qs.find(x=>x.q===l.q):null;
