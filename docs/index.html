@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261216-231036-1ccf31" data-rel="347">
+<html lang="ko" data-build="20261216-233911-77e3ae" data-rel="348">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -730,7 +730,7 @@ function applyPendingSync(){syncReady=true;if(!pendingSync)return;SYNC_RAW="";tr
 async function syncDone(n){syncUI("save",cloud.ref?"계정에 저장 중…":"이 기기(브라우저)에 저장","run");syncAct();
   try{if(cloud.ref)await cloudPush(true);syncNote(cloud.ref?"계정 저장 완료":"이 브라우저에만 저장 (로그인 안 됨)");syncUI("save",cloud.ref?"계정에 저장됨":"이 기기에만 저장됨",cloud.ref?"ok":"err");
     SYNCUI.el.querySelector("h3").textContent="통합 완료 ✓";syncMsg(cloud.ref?"기록 "+n+"건이 "+(cloud.user?.email||"계정")+"에 저장됐어요. 홈 화면의 OSS 앱을 열면 반영되어 있어요. 이 화면은 그냥 두고 Claude 앱으로 돌아가면 됩니다.":"이 기기(브라우저)에만 저장됐어요. 홈 화면 앱에 반영하려면 로그인이 필요해요.")}
-  catch(e){syncNote("계정 저장 실패: "+(e.code||e.message));syncUI("save","저장 실패: "+(e.code||e.message||e),"err");syncMsg("기록은 이 브라우저에 남아 있어요. 네트워크를 확인하고 '다시 저장'을 눌러 주세요.");syncAct(h("button",{class:"btn primary",onclick:()=>syncDone(n)},"다시 저장"));return}
+  catch(e){syncNote("계정 저장 실패: "+cloudErrText(e));syncUI("save","저장 실패: "+cloudErrText(e),"err");syncMsg("기록은 이 브라우저에 남아 있어요. 네트워크를 확인하고 '다시 저장'을 눌러 주세요.");syncAct(h("button",{class:"btn primary",onclick:()=>syncDone(n)},"다시 저장"));return}
   syncAct(h("a",{class:"btn primary",href:ART_URL,style:"text-decoration:none"},"Claude 앱으로 돌아가기"),h("button",{class:"btn ghost",onclick:syncClose_},"웹 앱 계속 보기"))}
 // web → Claude: copy a packed code (and try the URL hash), then open the artifact
 let syncCode=null,syncCodeAt=0,syncVer=-1;
@@ -793,23 +793,51 @@ function syncRender(msg){if(busyNow()){cloud.pendingRender=true;audLog.push("다
 // Korean translations (~250 KB) live in meta/trans instead of the account document
 let transSig="";async function transPush(){const j=JSON.stringify(S.trans||{});const sig=j.length+":"+txtHash(j.slice(-200));if(sig===transSig)return 0;const at=Date.now();await cloud.ref.collection("meta").doc("trans").set({t:j,at});transSig=sig;cloud.transSeen=at;return at}
 async function transPull(d){if(!d||!d.transAt||d.transAt===cloud.transSeen||!cloud.ref)return;try{const x=await cloud.ref.collection("meta").doc("trans").get();if(x.exists){Object.assign(S.trans=S.trans||{},JSON.parse(x.data().t||"{}"));cloud.transSeen=d.transAt;try{localStorage.setItem("opic30",JSON.stringify(S))}catch(e){}}}catch(e){audLog.push("번역 불러오기 실패: "+(e.code||e.message))}}
-function cloudApply(d){if(!d)return;transPull(d);if((d.updatedAt||0)===cloud.lastPush)return;try{const before=JSON.stringify(S);mergeState(JSON.parse(d.state||"{}"),true);if(JSON.stringify(S)!==before){syncRender("계정의 새 기록을 반영했어요");setTimeout(()=>clipSync(false),3000);if((S.updatedAt||0)>(d.updatedAt||0))cloudPush(false)}}catch(e){}}
+async function cloudApply(d){if(!d)return;transPull(d);if((d.updatedAt||0)===cloud.lastPush)return;try{const j=await stateRead(d);if(j==null)return;if((d.updatedAt||0)===cloud.lastPush)return;const before=JSON.stringify(S);mergeState(JSON.parse(j),true);if(JSON.stringify(S)!==before){syncRender("계정의 새 기록을 반영했어요");setTimeout(()=>clipSync(false),3000);if((S.updatedAt||0)>(d.updatedAt||0))cloudPush(false)}}catch(e){audLog.push("계정 기록 읽기 실패: "+cloudErrText(e))}}
 // foreground refresh: the realtime listener can be asleep after the app was in the background
 async function cloudRefresh(){try{if(cloud.ref){const snap=await cloud.ref.get({source:"server"});if(snap.exists)cloudApply(snap.data())}
   if(docRef){const remote=await claudeLoad(docRef);if(remote&&(remote.updatedAt||0)>(S.updatedAt||0)){mergeState(remote,true);syncRender("다른 기기의 기록을 반영했어요")}}}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")cloudRefresh()});window.addEventListener("pageshow",e=>{if(e.persisted)cloudRefresh()});
-async function cloudPull(first){if(!cloud.ref)return;const snap=await cloud.ref.get();if(snap.exists){const d=snap.data();await transPull(d);let remote={};try{remote=JSON.parse(d.state||"{}")}catch(e){}mergeState(remote,true);if(first)toast("계정 기록을 불러왔어요")}await cloudPush(true);setTimeout(()=>fillCardKo().then(()=>clipSync(false)),3000)}
+async function cloudPull(first){if(!cloud.ref)return;const snap=await cloud.ref.get();if(snap.exists){const d=snap.data();await transPull(d);let remote={};try{remote=JSON.parse(await stateReadRetry(d))}catch(e){audLog.push("계정 기록 읽기 실패: "+cloudErrText(e));throw e}mergeState(remote,true);if(first)toast("계정 기록을 불러왔어요")}await cloudPush(true);setTimeout(()=>fillCardKo().then(()=>clipSync(false)),3000)}
 const HIST={};const hasDet=l=>!!(l&&(l.a||l.model||(l.pq&&l.pq.length)));
 const arVer=l=>Math.max(l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0,1);
 async function histArchive(){if(!cloud.ref)return;for(const l of S.log){if(!l.ts||!hasDet(l)||(l.ar&&(l.arV||0)>=arVer(l)))continue;
     if(l.arFix){try{const d=await cloud.ref.collection("meta").doc("h_"+l.ts).get();const o=d.exists?JSON.parse(d.data().l||"null"):null;if(o&&o.pq)l.pq=pqKeep(l.pq,o.pq);delete l.arFix}catch(e){audLog.push("보관 기록 모범답안 복구 실패: "+(e.code||e.message));continue}}
     try{const c=Object.assign({},l);delete c.lecLog;delete c.lecDraft;await cloud.ref.collection("meta").doc("h_"+l.ts).set({l:JSON.stringify(c),t:l.ts});l.ar=true;l.arV=arVer(l);HIST[l.ts]=l}catch(e){audLog.push("기록 보관 실패: "+(e.code||e.message));break}}}
 function histLoad(ts){if(HIST[ts]||!cloud.ref)return Promise.resolve(HIST[ts]||null);return cloud.ref.collection("meta").doc("h_"+ts).get().then(d=>{if(!d.exists)return null;const l=JSON.parse(d.data().l||"null");HIST[ts]=l;return l}).catch(()=>null)}
+/* The account state in Firestore: the JSON below, compressed (deflate-raw, about 1/3) and cut in parts of up to 900 KB —
+   the first in the account document (p0), the others in meta/state_1, meta/state_2 … All are written in one batch with the
+   same version (v); a new part is added whenever the state outgrows the parts, so the 1 MB document limit is never hit.
+   Older documents keep the plain JSON in "state": still read. */
+const ST_PART=900000;
+async function zbytes(u,unzip){const s=unzip?new DecompressionStream("deflate-raw"):new CompressionStream("deflate-raw");const w=s.writable.getWriter();w.write(u);w.close();
+  return new Uint8Array(await Promise.race([new Response(s.readable).arrayBuffer(),new Promise((_,no)=>setTimeout(()=>no(new Error("압축 처리 시간 초과")),20000))]))}
+async function stateWrite(extra){const j=cloudState();let bytes=new TextEncoder().encode(j),z=0;const raw=bytes.length;
+  if("CompressionStream" in window){try{bytes=await zbytes(bytes,false);z=1}catch(e){audLog.push("계정 저장 압축 실패 → 압축 없이: "+(e.message||e))}}
+  const parts=[];for(let i=0;i<bytes.length||!parts.length;i+=ST_PART)parts.push(bytes.subarray(i,i+ST_PART));
+  const v=Date.now().toString(36)+"."+Math.random().toString(36).slice(2,7),B=x=>firebase.firestore.Blob.fromUint8Array(x),meta=cloud.ref.collection("meta"),b=firebase.firestore().batch();
+  for(let i=1;i<parts.length;i++)b.set(meta.doc("state_"+i),{v,b:B(parts[i])});
+  for(let i=parts.length;i<(cloud.stateN||1);i++)b.delete(meta.doc("state_"+i));   // parts a smaller state no longer needs
+  b.set(cloud.ref,{...extra,sf:2,z,v,n:parts.length,p0:B(parts[0]),state:firebase.firestore.FieldValue.delete()},{merge:true});
+  cloud.lastSize=Math.round(bytes.length/1024);await b.commit();cloud.stateN=parts.length;
+  if(parts.length>1||raw>950000)audLog.push("계정 저장 "+Math.round(raw/1024)+"KB → 압축 "+cloud.lastSize+"KB · 문서 "+parts.length+"개")}
+// the account state as a JSON string: parts joined and unzipped (or the older plain string); null while a newer save is
+// still landing (its parts carry another version) — the next snapshot brings it
+async function stateRead(d){if(!d)return "{}";if(!d.sf)return d.state||"{}";
+  const ps=[d.p0?d.p0.toUint8Array():new Uint8Array(0)];
+  for(let i=1;i<(d.n||1);i++){const x=await cloud.ref.collection("meta").doc("state_"+i).get();const o=x.exists?x.data():null;if(!o||o.v!==d.v)return null;ps.push(o.b.toUint8Array())}
+  let n=0;for(const p of ps)n+=p.length;let all=new Uint8Array(n),k=0;for(const p of ps){all.set(p,k);k+=p.length}
+  if(d.z){if(!("DecompressionStream" in window))throw new Error("이 브라우저는 압축된 계정 기록을 읽지 못해요 (iOS 16.4 이상이 필요해요)");all=await zbytes(all,true)}
+  cloud.stateN=d.n||1;return new TextDecoder().decode(all)}
+async function stateReadRetry(d){for(let k=0;k<3;k++){const j=await stateRead(d);if(j!=null)return j;await new Promise(r=>setTimeout(r,700));const x=await cloud.ref.get();if(!x.exists)return "{}";d=x.data()}
+  throw new Error("다른 기기가 저장하는 중이라 계정 기록을 읽지 못했어요")}
+const cloudErrText=e=>e&&e.code==="invalid-argument"?"계정 문서가 너무 커요"+(cloud.lastSize?" ("+cloud.lastSize+"KB)":""):(e&&(e.code||e.message))||String(e);
 function cloudState(){let j="";const enc=new TextEncoder();for(const n of [40,15,5,0]){const o=Object.assign({},S);o.trans={};const keep=S.log.length-n;
     o.log=S.log.map((l,i)=>{const arch=i<keep&&l.ar&&(l.arV||0)>=arVer(l)&&hasDet(l);if(!arch&&!l.lecLog&&!l.lecDraft)return l;const c=Object.assign({},l);delete c.lecLog;delete c.lecDraft;if(arch){delete c.a;delete c.model;delete c.pq;delete c.str;delete c.gh}return c});
     j=JSON.stringify(o);const b=enc.encode(j).length;if(b<950000)break;audLog.push("계정 저장 크기 "+Math.round(b/1024)+"KB → 보관된 기록 상세 줄임 (최근 "+n+"개만 전체)")}return j}
-async function cloudPush(now){if(!cloud.ref)return;clearTimeout(cloud.pushT);const doIt=async()=>{try{/* merge what another device saved first, so this push never overwrites it */try{const snap=await cloud.ref.get({source:"server"});if(snap.exists){const d=snap.data();await transPull(d);if(d.updatedAt&&d.updatedAt!==cloud.lastPush&&d.state)mergeState(JSON.parse(d.state),true)}}catch(e){}
-    cloud.lastPush=S.updatedAt||Date.now();await histArchive();const tAt=await transPush();await cloud.ref.set({state:cloudState(),updatedAt:cloud.lastPush,email:cloud.user?.email||"",...(tAt?{transAt:tAt}:{})},{merge:true});statsPush();cloud.lastErr=null;const el=$("#syncst");if(el)el.textContent="동기화됨 "+new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})}catch(e){cloud.lastErr=e;audLog.push("계정 저장 실패: "+(e.code||e.message));const el=$("#syncst");if(el)el.textContent="동기화 실패: "+(e.code||e.message)}};
+async function cloudPush(now){if(!cloud.ref)return;clearTimeout(cloud.pushT);const doIt=async()=>{try{/* merge what another device saved first, so this push never overwrites it (unreadable → no push) */let d=null;try{const snap=await cloud.ref.get({source:"server"});if(snap.exists)d=snap.data()}catch(e){}
+    if(d){await transPull(d);if(d.updatedAt&&d.updatedAt!==cloud.lastPush&&(d.state||d.sf))mergeState(JSON.parse(await stateReadRetry(d)),true)}
+    cloud.lastPush=S.updatedAt||Date.now();await histArchive();const tAt=await transPush();await stateWrite({updatedAt:cloud.lastPush,email:cloud.user?.email||"",...(tAt?{transAt:tAt}:{})});statsPush();cloud.lastErr=null;const el=$("#syncst");if(el)el.textContent="동기화됨 "+new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})}catch(e){cloud.lastErr=e;audLog.push("계정 저장 실패: "+cloudErrText(e));const el=$("#syncst");if(el)el.textContent="동기화 실패: "+cloudErrText(e)}};
   if(now){await doIt();if(cloud.lastErr)throw cloud.lastErr}else cloud.pushT=setTimeout(doIt,1500)}
 // per-account usage summary (each user writes only their own; the owner account can read all — see firestore.rules)
 const ADMIN_EMAIL="zzono717@gmail.com";
