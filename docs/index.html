@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261216-235411-a007c9" data-rel="350">
+<html lang="ko" data-build="20261217-000117-f0795f" data-rel="351">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -1740,7 +1740,7 @@ function calcStreak(){const days=[...new Set(S.log.map(l=>l.date))].sort().rever
 // (also by going back), opening the app, or returning to it after a minute away: the latest, at the default zoom.
 const TCS={live:{},hidAt:0};
 try{localStorage.removeItem("oss_tz_lv");localStorage.removeItem("oss_tz_wk")}catch(e){}   // zoom was kept between visits before
-function tcSave(m){TCS.live={};try{for(const s of m.querySelectorAll(".tc-scroll[data-id]"))TCS.live[s.dataset.id]={fr:Math.max(0,s.scrollWidth-s.clientWidth-s.scrollLeft),vis:s._vis}}catch(e){}}
+function tcSave(m){TCS.live={};try{for(const s of m.querySelectorAll(".tc-scroll[data-id]")){const fr=s._want!=null?s._want:s._placed?Math.max(0,s.scrollWidth-s.clientWidth-s.scrollLeft):(s._fr0||0);TCS.live[s.dataset.id]={fr,vis:s._vis}}}catch(e){}}
 function tcFix(m){try{for(const s of m.querySelectorAll(".tc-scroll[data-id]"))s._reset&&s._reset()}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){TCS.hidAt=Date.now();return}
   if(TCS.hidAt&&Date.now()-TCS.hidAt>60e3)for(const s of document.querySelectorAll(".tc-scroll[data-id]"))try{s._reset&&s._reset()}catch(e){}TCS.hidAt=0});
@@ -1751,8 +1751,8 @@ function trendChart(items,{id,def=12,min=5,unit="회",week=false,label="레벨 �
   const md=d=>String(d||"").slice(5);
   const endOf=d=>{if(!week)return d;const t=new Date(d+"T12:00:00");t.setDate(t.getDate()+6);return isNaN(t)?d:dateStr(t)};
   const sc=h("div",{class:"tc-scroll","data-id":id,style:`margin-left:${L/W*100}%`}),rng=h("span",{class:"tc-rng"});
-  const bt=(t,lab,f)=>h("button",{class:"btn sm ghost",type:"button","aria-label":lab,title:lab,onclick:()=>{want=null;f()}},t);
-  let want=null;   // distance from the right end to keep while the page settles (null once the learner touches the chart)
+  const bt=(t,lab,f)=>h("button",{class:"btn sm ghost",type:"button","aria-label":lab,title:lab,onclick:()=>{sc._want=null;f()}},t);
+  sc._want=null;sc._fr0=fr0;   // _want: distance from the right end to keep while the page settles (null once the learner touches the chart)
   const bPrev=bt("‹","이전 기록",()=>sc.scrollBy({left:-sc.clientWidth*.9,behavior:"smooth"})),bNext=bt("›","최근 기록",()=>sc.scrollBy({left:sc.clientWidth*.9,behavior:"smooth"}));
   const bOut=bt("−","더 많이 보기 (축소)",()=>zoom(Math.min(n,vis)*1.5)),bIn=bt("+","더 적게 보기 (확대)",()=>zoom(Math.min(n,vis)/1.5));
   let sp=0;
@@ -1797,11 +1797,11 @@ function trendChart(items,{id,def=12,min=5,unit="회",week=false,label="레벨 �
   // place it once laid out (before the first paint): the latest, or where it was before a re-render
   // Safari (every iPhone browser) builds the scroller at the first paint and can drop a position set before it, and may size
   // the drawing a moment later: so the position is set again over the first second, until the learner touches the chart
-  const seat=()=>{if(want==null||!sc.isConnected||!sc.clientWidth)return;const t=Math.max(0,sc.scrollWidth-sc.clientWidth-want);if(Math.abs(sc.scrollLeft-t)>2){sc.scrollLeft=t;upd()}};
-  const hold=fr=>{want=fr;requestAnimationFrame(()=>requestAnimationFrame(seat));for(const ms of [60,200,500,1000])setTimeout(seat,ms)};
-  for(const ev of ["touchstart","pointerdown","wheel","keydown"])sc.addEventListener(ev,()=>{want=null},{passive:true});
-  let placed=false;const place=()=>{if(placed||!sc.isConnected||!sc.clientWidth)return false;placed=true;sc._fr=fr0;sc._fix();hold(fr0);return true};
-  if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(!sc.isConnected){ro.disconnect();return}if(!place()&&placed){if(want!=null)seat();else if((sc._fr||0)<2)sc.scrollLeft=sc.scrollWidth;upd()}});ro.observe(sc);const svg=sc.firstElementChild;if(svg)ro.observe(svg)}
+  const seat=()=>{if(sc._want==null||!sc.isConnected||!sc.clientWidth)return;const t=Math.max(0,sc.scrollWidth-sc.clientWidth-sc._want);if(Math.abs(sc.scrollLeft-t)>2){sc.scrollLeft=t;upd()}};
+  const hold=fr=>{sc._want=fr;requestAnimationFrame(()=>requestAnimationFrame(seat));for(const ms of [60,200,500,1000])setTimeout(seat,ms)};
+  for(const ev of ["touchstart","pointerdown","wheel","keydown"])sc.addEventListener(ev,()=>{sc._want=null},{passive:true});
+  let placed=false;const place=()=>{if(placed||!sc.isConnected||!sc.clientWidth)return false;placed=true;sc._placed=true;sc._fr=fr0;sc._fix();hold(fr0);return true};
+  if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(!sc.isConnected){ro.disconnect();return}if(!place()&&placed){if(sc._want!=null)seat();else if((sc._fr||0)<2)sc.scrollLeft=sc.scrollWidth;upd()}});ro.observe(sc);const svg=sc.firstElementChild;if(svg)ro.observe(svg)}
   {let k=0;const f=()=>{if(!place()&&!placed&&++k<60)requestAnimationFrame(f)};requestAnimationFrame(f)}   // also when the observer is late or missing
   const axis=h("div",{class:"tc-axis",style:`width:${L/W*100}%`,html:`<svg viewBox="0 0 ${L} ${H}" aria-hidden="true">${LEVELS.map((l,i)=>`<text x="${L-8}" y="${y(i)+4}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--mute)">${l}</text>`).join("")}</svg>`});
   return h("div",{class:"tc"},h("div",{class:"tc-bar"},rng,n>min?h("span",{class:"tc-btns"},bPrev,bOut,bIn,bNext):null),h("div",{class:"tc-wrap"},axis,sc));
