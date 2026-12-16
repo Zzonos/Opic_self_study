@@ -2614,15 +2614,16 @@ function modelBtn(l0){if(!CLAUDE_ONLY()||recBusy(l0.ts))return null;const pq=l0.
   const nP=pq.some(x=>x&&x.a&&x.a.trim().length>20&&!x.pol),nS=pq.some(x=>x&&!x.sk&&x.a&&x.a.trim().length>20&&!x.stp);if(!nP&&!nS)return null;
   const any=f=>pq.some(x=>x&&x[f]);const lab=nP&&nS?(any("pol")||any("stp")?"✨ 남은 모범답안 만들기":"✨ 모범답안 만들기 (다듬은 답변 + 스텝)"):nP?(any("pol")?"✨ 남은 답변 다듬기":"✨ 내 답변 다듬은 모범답안 만들기"):(any("stp")?"🪜 남은 스텝 모범답안 만들기":"🪜 스텝 모범답안 만들기");
   return h("button",{class:"btn sm",onclick:async e=>{const b=e.currentTarget;const L=()=>S.log.find(y=>y.ts===l0.ts)||l0;if(nP)await polishMake(L(),b);if(nS)await stepMake(L(),b)}},lab)}
+// shown like the polished answer: the whole English first (one paragraph per step), one 듣기, then the Korean the same way
 function stpBox(x){const p=x&&x.stp;if(!p||!(p.steps||[]).length)return null;const pl=STEP_PLAN[p.ty]||STEP_PLAN.gen;
-  const all=p.steps.flatMap(st=>(st.s||[]).map(y=>y.en)).join(" ");
+  const en=p.steps.map(st=>(st.s||[]).map(y=>y.en).join(" ")),ko=p.steps.map(st=>(st.s||[]).map(y=>y.ko).filter(Boolean).join(" ")),all=en.join(" ");
+  const added=p.steps.map((st,k)=>st.add?"Step "+(k+1)+" · "+(k===2&&p.tw&&pl.t3?pl.t3:(pl.ko[k]||"")):"").filter(Boolean);
   return h("details",{class:"stpbox",style:"margin-top:4px;border-left:3px solid var(--accent);padding-left:8px"},h("summary",{class:"small",style:"font-weight:600;color:var(--accent)"},"🪜 스텝 모범답안"+(p.tw?" · 반전 포함":"")),
-    p.steps.some(st=>st.add)?h("p",{class:"muted small",style:"margin:6px 0 0"},"'추가'는 내 답변에 없어서 채운 단계예요."):null,
-    ...p.steps.map((st,k)=>{const lab=k===2&&p.tw&&pl.t3?pl.t3:(pl.ko[k]||"");return h("div",{class:"stp-step",style:"margin-top:8px"},
-      h("div",{class:"row",style:"align-items:center;gap:6px;flex-wrap:nowrap"},h("span",{class:"chip"},"Step "+(k+1)),h("b",{class:"small grow"},lab),st.add?h("span",{class:"chip warn"},"추가"):null,spkBtn((st.s||[]).map(y=>y.en).join(" "))),
-      ...(st.s||[]).map(y=>h("div",{style:"margin:4px 0 0"},h("p",{class:"en",style:"margin:0;line-height:1.55"},y.en),y.ko?h("p",{class:"muted small",style:"margin:0"},y.ko):null)))}),
-    h("div",{class:"row",style:"align-items:center;gap:6px;margin-top:8px"},h("button",{class:"spk","aria-label":"전체 듣기",title:"전체 듣기",html:SPK_ICON,onclick:e=>speak(all,{btn:e.currentTarget,whole:true})}),h("span",{class:"muted small"},"전체 듣기")),
-    p.ch?h("p",{class:"small",style:"margin:4px 0 0"},h("b",{},"바뀐 점 "),p.ch):null)}
+    h("div",{class:"stp-en",style:"margin:6px 0 2px"},...en.map((t,k)=>h("p",{class:"en",style:"margin:"+(k?"8px":"0")+" 0 0;line-height:1.6"},t))),
+    h("div",{class:"row",style:"align-items:center;gap:6px"},h("button",{class:"spk","aria-label":"듣기",title:"듣기",html:SPK_ICON,onclick:e=>speak(all,{btn:e.currentTarget,whole:true})}),h("span",{class:"muted small"},"듣기")),
+    ko.some(Boolean)?h("div",{class:"stp-ko",style:"margin:2px 0"},...ko.map((t,k)=>h("p",{class:"muted small",style:"margin:"+(k?"6px":"0")+" 0 0"},t))):null,
+    p.ch?h("p",{class:"small",style:"margin:4px 0 0"},h("b",{},"바뀐 점 "),p.ch):null,
+    added.length?h("p",{class:"muted small",style:"margin:2px 0 0"},"내 답변에 없어서 채운 단계: "+added.join(", ")):null)}
 // back in front after the app was frozen mid-step (screen off / other app): the pending request is dead, continue from the saved steps
 document.addEventListener("visibilitychange",()=>{if(!LECJOB)return;if(document.hidden){LECJOB.hiddenAt=Date.now();if(LECJOB.onHide)LECJOB.onHide();return}
   if(LECJOB.hiddenAt&&Date.now()-LECJOB.hiddenAt>8000){const rec=S.log.find(x=>x.ts===LECJOB.ts);LECJOB=null;if(rec&&!rec.lec)setTimeout(()=>{toast("끊겼던 음성 강의를 이어서 만들어요");lectureMake(rec).then(()=>unitsFromMock()).catch(()=>{})},800)}else LECJOB.hiddenAt=0});
