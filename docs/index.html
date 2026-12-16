@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261216-233911-77e3ae" data-rel="348">
+<html lang="ko" data-build="20261216-234648-27f6c7" data-rel="349">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -1735,15 +1735,19 @@ function calcStreak(){const days=[...new Set(S.log.map(l=>l.date))].sort().rever
   for(const day of days){const ds=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");if(day===ds){s++;d.setDate(d.getDate()-1)}else break}return s}
 // Trend chart that scrolls and zooms (레벨 추이 · 주간 추세): every record on one line, a screen at a time.
 // Opens on the latest; swipe or ‹ › for older ones; pinch, ctrl+wheel (trackpad pinch) or − + to see more or fewer per
-// screen (kept per chart). The level labels stay put on the left. items: [{date:"YYYY-MM-DD", level}], oldest first.
-// A re-render of the same screen keeps the position (render saves it); opening the screen again starts on the latest.
-const TCS={live:{}};
-function tcSave(m){TCS.live={};try{for(const s of m.querySelectorAll(".tc-scroll[data-id]"))TCS.live[s.dataset.id]=Math.max(0,s.scrollWidth-s.clientWidth-s.scrollLeft)}catch(e){}}
-function tcFix(m){try{for(const s of m.querySelectorAll(".tc-scroll[data-id]"))s._fix&&s._fix()}catch(e){}}
+// screen. The level labels stay put on the left. items: [{date:"YYYY-MM-DD", level}], oldest first.
+// While on the screen, a re-render keeps the position and the zoom (render saves them). Coming back from another screen
+// (also by going back), opening the app, or returning to it after a minute away: the latest, at the default zoom.
+const TCS={live:{},hidAt:0};
+try{localStorage.removeItem("oss_tz_lv");localStorage.removeItem("oss_tz_wk")}catch(e){}   // zoom was kept between visits before
+function tcSave(m){TCS.live={};try{for(const s of m.querySelectorAll(".tc-scroll[data-id]"))TCS.live[s.dataset.id]={fr:Math.max(0,s.scrollWidth-s.clientWidth-s.scrollLeft),vis:s._vis}}catch(e){}}
+function tcFix(m){try{for(const s of m.querySelectorAll(".tc-scroll[data-id]"))s._reset&&s._reset()}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){TCS.hidAt=Date.now();return}
+  if(TCS.hidAt&&Date.now()-TCS.hidAt>60e3)for(const s of document.querySelectorAll(".tc-scroll[data-id]"))try{s._reset&&s._reset()}catch(e){}TCS.hidAt=0});
 function trendChart(items,{id,def=12,min=5,unit="회",week=false,label="레벨 추이"}){
   const n=items.length,W=600,H=200,L=44,R=12,T=14,B=28,PL=12,VW=W-L;const y=v=>T+(8-v)*(H-T-B)/8;
-  const key="oss_tz_"+id;let vis=def;try{const v=+localStorage.getItem(key);if(v>=min)vis=v}catch(e){}
-  const fr0=id in TCS.live?TCS.live[id]:0;   // distance from the right end (px) to restore; 0 = the latest
+  const prev=TCS.live[id];let vis=prev&&prev.vis>=min?prev.vis:def;   // records per screen (same screen re-rendered: as it was)
+  const fr0=prev?prev.fr:0;   // distance from the right end (px) to restore; 0 = the latest
   const md=d=>String(d||"").slice(5);
   const endOf=d=>{if(!week)return d;const t=new Date(d+"T12:00:00");t.setDate(t.getDate()+6);return isNaN(t)?d:dateStr(t)};
   const sc=h("div",{class:"tc-scroll","data-id":id,style:`margin-left:${L/W*100}%`}),rng=h("span",{class:"tc-rng"});
@@ -1773,8 +1777,9 @@ function trendChart(items,{id,def=12,min=5,unit="회",week=false,label="레벨 �
   // zoom to v records per screen, keeping the record under ax (px from the left of the chart) in place; at the latest it stays the latest
   const zoom=(v,ax)=>{const cur=Math.min(n,vis);v=Math.max(Math.min(min,n),Math.min(n,Math.round(v)));if(v===cur)return;
     const s=scale(),atEnd=sc.scrollLeft>=sc.scrollWidth-sc.clientWidth-2;if(ax==null)ax=sc.clientWidth/2;const idx=sp?((sc.scrollLeft+ax)/s-PL)/sp:0;
-    vis=v;try{localStorage.setItem(key,String(v))}catch(e){}draw();sc.scrollLeft=atEnd?sc.scrollWidth:(PL+idx*sp)*scale()-ax;upd()};
-  sc._fix=()=>{sc.scrollLeft=Math.max(0,sc.scrollWidth-sc.clientWidth-(sc._fr||0));upd()};
+    vis=v;sc._vis=v;draw();sc.scrollLeft=atEnd?sc.scrollWidth:(PL+idx*sp)*scale()-ax;upd()};
+  sc._vis=vis;sc._fix=()=>{sc.scrollLeft=Math.max(0,sc.scrollWidth-sc.clientWidth-(sc._fr||0));upd()};
+  sc._reset=()=>{if(vis!==def){vis=def;sc._vis=def;draw()}sc.scrollLeft=sc.scrollWidth;upd()};
   let raf=0;sc.addEventListener("scroll",()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;upd()})},{passive:true});
   // two-finger pinch (phone); the page itself does not zoom (touch-action + preventDefault)
   let pz=null;const mid=(a,b)=>(a.clientX+b.clientX)/2-sc.getBoundingClientRect().left;
