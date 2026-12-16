@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261216-234648-27f6c7" data-rel="349">
+<html lang="ko" data-build="20261216-235411-a007c9" data-rel="350">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -1751,7 +1751,8 @@ function trendChart(items,{id,def=12,min=5,unit="회",week=false,label="레벨 �
   const md=d=>String(d||"").slice(5);
   const endOf=d=>{if(!week)return d;const t=new Date(d+"T12:00:00");t.setDate(t.getDate()+6);return isNaN(t)?d:dateStr(t)};
   const sc=h("div",{class:"tc-scroll","data-id":id,style:`margin-left:${L/W*100}%`}),rng=h("span",{class:"tc-rng"});
-  const bt=(t,lab,f)=>h("button",{class:"btn sm ghost",type:"button","aria-label":lab,title:lab,onclick:f},t);
+  const bt=(t,lab,f)=>h("button",{class:"btn sm ghost",type:"button","aria-label":lab,title:lab,onclick:()=>{want=null;f()}},t);
+  let want=null;   // distance from the right end to keep while the page settles (null once the learner touches the chart)
   const bPrev=bt("‹","이전 기록",()=>sc.scrollBy({left:-sc.clientWidth*.9,behavior:"smooth"})),bNext=bt("›","최근 기록",()=>sc.scrollBy({left:sc.clientWidth*.9,behavior:"smooth"}));
   const bOut=bt("−","더 많이 보기 (축소)",()=>zoom(Math.min(n,vis)*1.5)),bIn=bt("+","더 적게 보기 (확대)",()=>zoom(Math.min(n,vis)/1.5));
   let sp=0;
@@ -1779,7 +1780,7 @@ function trendChart(items,{id,def=12,min=5,unit="회",week=false,label="레벨 �
     const s=scale(),atEnd=sc.scrollLeft>=sc.scrollWidth-sc.clientWidth-2;if(ax==null)ax=sc.clientWidth/2;const idx=sp?((sc.scrollLeft+ax)/s-PL)/sp:0;
     vis=v;sc._vis=v;draw();sc.scrollLeft=atEnd?sc.scrollWidth:(PL+idx*sp)*scale()-ax;upd()};
   sc._vis=vis;sc._fix=()=>{sc.scrollLeft=Math.max(0,sc.scrollWidth-sc.clientWidth-(sc._fr||0));upd()};
-  sc._reset=()=>{if(vis!==def){vis=def;sc._vis=def;draw()}sc.scrollLeft=sc.scrollWidth;upd()};
+  sc._reset=()=>{if(vis!==def){vis=def;sc._vis=def;draw()}sc.scrollLeft=sc.scrollWidth;upd();hold(0)};
   let raf=0;sc.addEventListener("scroll",()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;upd()})},{passive:true});
   // two-finger pinch (phone); the page itself does not zoom (touch-action + preventDefault)
   let pz=null;const mid=(a,b)=>(a.clientX+b.clientX)/2-sc.getBoundingClientRect().left;
@@ -1794,9 +1795,14 @@ function trendChart(items,{id,def=12,min=5,unit="회",week=false,label="레벨 �
   sc.addEventListener("gestureend",e=>{e.preventDefault();gz=null},{passive:false});
   draw();
   // place it once laid out (before the first paint): the latest, or where it was before a re-render
-  let placed=false;const place=()=>{if(placed||!sc.isConnected||!sc.clientWidth)return false;placed=true;sc._fr=fr0;sc._fix();return true};
-  if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(!sc.isConnected){ro.disconnect();return}if(!place()&&placed){if((sc._fr||0)<2)sc.scrollLeft=sc.scrollWidth;upd()}});ro.observe(sc)}
-  else{let k=0;const f=()=>{if(!place()&&++k<60)requestAnimationFrame(f)};requestAnimationFrame(f)}
+  // Safari (every iPhone browser) builds the scroller at the first paint and can drop a position set before it, and may size
+  // the drawing a moment later: so the position is set again over the first second, until the learner touches the chart
+  const seat=()=>{if(want==null||!sc.isConnected||!sc.clientWidth)return;const t=Math.max(0,sc.scrollWidth-sc.clientWidth-want);if(Math.abs(sc.scrollLeft-t)>2){sc.scrollLeft=t;upd()}};
+  const hold=fr=>{want=fr;requestAnimationFrame(()=>requestAnimationFrame(seat));for(const ms of [60,200,500,1000])setTimeout(seat,ms)};
+  for(const ev of ["touchstart","pointerdown","wheel","keydown"])sc.addEventListener(ev,()=>{want=null},{passive:true});
+  let placed=false;const place=()=>{if(placed||!sc.isConnected||!sc.clientWidth)return false;placed=true;sc._fr=fr0;sc._fix();hold(fr0);return true};
+  if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(!sc.isConnected){ro.disconnect();return}if(!place()&&placed){if(want!=null)seat();else if((sc._fr||0)<2)sc.scrollLeft=sc.scrollWidth;upd()}});ro.observe(sc);const svg=sc.firstElementChild;if(svg)ro.observe(svg)}
+  {let k=0;const f=()=>{if(!place()&&!placed&&++k<60)requestAnimationFrame(f)};requestAnimationFrame(f)}   // also when the observer is late or missing
   const axis=h("div",{class:"tc-axis",style:`width:${L/W*100}%`,html:`<svg viewBox="0 0 ${L} ${H}" aria-hidden="true">${LEVELS.map((l,i)=>`<text x="${L-8}" y="${y(i)+4}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--mute)">${l}</text>`).join("")}</svg>`});
   return h("div",{class:"tc"},h("div",{class:"tc-bar"},rng,n>min?h("span",{class:"tc-btns"},bPrev,bOut,bIn,bNext):null),h("div",{class:"tc-wrap"},axis,sc));
 }
