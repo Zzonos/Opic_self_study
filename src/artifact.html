@@ -130,6 +130,17 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mu
 .thinking i:nth-child(2){animation-delay:.2s}.thinking i:nth-child(3){animation-delay:.4s}
 @keyframes pulse{0%,100%{opacity:.3}50%{opacity:1}}
 svg.chart{width:100%;height:auto;display:block}
+.tc-bar{display:flex;align-items:center;gap:6px;margin:-2px 0 6px;min-height:30px}
+.tc-rng{flex:1;min-width:0;font-family:var(--mono);font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-btns{display:inline-flex;gap:2px;flex:none}
+.tc-btns .btn{padding:2px 9px;min-width:30px;justify-content:center;font-size:15px;line-height:1.3}
+.tc-wrap{position:relative}
+.tc-axis{position:absolute;left:0;top:0;pointer-events:none}
+.tc-axis svg,svg.tc-plot{display:block;height:auto}
+/* the drawing is redrawn while zooming: touches must land on the scroll box (which stays), not on the lines inside */
+svg.tc-plot{pointer-events:none}
+.tc-axis svg{width:100%}
+.tc-scroll{overflow-x:auto;overflow-y:hidden;touch-action:pan-x pan-y;overscroll-behavior-x:contain;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
 .btn.rec{background:var(--bad);border-color:var(--bad);color:#fff;animation:pulse 1.2s infinite}
 .spk{appearance:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;width:34px;height:34px;display:inline-grid;place-items:center;cursor:pointer;flex:none;color:var(--accent)}
 .spk.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
@@ -1547,12 +1558,12 @@ function pracTabs(){return h("div",{class:"segs",style:"margin-bottom:-4px"},...
 function renderNav(){const n=$("#nav");n.replaceChildren(...VIEWS.map(v=>h("button",{class:(view===v.id||(v.id==="practice"&&inPrac(view)))?"on":"",onclick:()=>go(v.id==="practice"&&!inPrac(view)?LASTPRAC:v.id),"aria-label":v.ko},h("span",{html:`<svg viewBox="0 0 24 24">${v.ic}</svg>`}),v.ko)))}
 // 쉐도잉 opened from another page (script, feedback, history): keep that page as it is, so ← goes back to exactly where I was
 const FROM_KO={scripts:"스크립트",practice:"연습",today:"오늘",chat:"AI 대화",mock:"모의시험",drill:"훈련",cards:"표현카드",settings:"설정"};
-function goBack(f){for(const b of [...AZ_BTNS])try{b._kill()}catch(e){}timerStop();if(!player.on)ttsStop();view=f.view;sub=f.sub;renderNav();const m=$("#main");m.replaceChildren(...f.nodes);micSweep();
+function goBack(f){for(const b of [...AZ_BTNS])try{b._kill()}catch(e){}timerStop();if(!player.on)ttsStop();view=f.view;sub=f.sub;renderNav();const m=$("#main");m.replaceChildren(...f.nodes);tcFix(m);micSweep();
   for(const b of m.querySelectorAll("button")){if(b._kill)AZ_BTNS.add(b);else if(b._isOn&&b._abort)MIC_BTNS.add(b)}
   stickStack();window.scrollTo({top:f.y});requestAnimationFrame(()=>{window.scrollTo({top:f.y});stickStack()})}
 function go(v,s=null){if(v==="listen"&&s&&s.text&&!s.from&&!(view==="listen"&&!sub)){try{s.from={view,sub,nodes:[...$("#main").childNodes],y:window.scrollY,ko:(view==="today"&&sub&&sub.history)?"기록":FROM_KO[view]||""}}catch(e){}}
   view=v;sub=s;if(inPrac(v)){LASTPRAC=v;try{localStorage.setItem("oss_lastprac",v)}catch(e){}}if(v==="drill"&&!s)drill=null;timerStop();if(!player.on)ttsStop();render();window.scrollTo({top:0})}
-function render(){if(typeof dlog==="function"&&typeof timer!=="undefined"&&timer.on)dlog("화면 다시 그림 ← "+((new Error().stack||"").split("\n")[2]||"").trim().replace(/^at /,"").replace(/\(.*\)/,"").slice(0,40));renderNav();ensureToday();for(const b of [...AZ_BTNS])try{b._kill()}catch(e){}const m=$("#main");m.replaceChildren();
+function render(){if(typeof dlog==="function"&&typeof timer!=="undefined"&&timer.on)dlog("화면 다시 그림 ← "+((new Error().stack||"").split("\n")[2]||"").trim().replace(/^at /,"").replace(/\(.*\)/,"").slice(0,40));renderNav();ensureToday();for(const b of [...AZ_BTNS])try{b._kill()}catch(e){}const m=$("#main");tcSave(m);m.replaceChildren();
   if(gated){$("#nav").hidden=true;put(m,h("div",{class:"login"},h("div",{},h("p",{class:"eyebrow"},"Opic Self Study"),h("div",{class:"brand"},"OSS"),h("p",{class:"muted",style:"margin-top:6px"},"이 앱은 Claude 계정으로 로그인한 사람만 쓸 수 있어요.")),h("div",{class:"card"},h("h3",{},"로그인이 필요해요"),h("p",{class:"small"},"Claude에 로그인한 뒤 이 링크를 다시 열어 주세요. 초대받은 계정으로 로그인하면 AI 대화·평가와 기록 저장이 본인 계정으로 동작합니다."),h("p",{class:"muted small"},"Claude 계정이 없다면 claude.ai에서 무료로 만들 수 있어요."))));return}
   if(cloud.ok&&cloud.ready&&!cloud.user&&!cloud.skip){$("#nav").hidden=true;vLogin(m);return}$("#nav").hidden=false;({today:vToday,practice:vPractice,chat:vChat,mock:vMock,scripts:vScripts,listen:vListen,cards:vCards,settings:vSettings,drill:vDrill})[view](m);micSweep();pageLabelTop(m);stampMode(m);if(inPrac(view)&&!sub&&!(view==="chat"&&chat&&chat.summary)){const hd=[...m.children].find(c=>c.matches(".eyebrow")||c.querySelector(".eyebrow"));const tb=pracTabs();
     // page label on top, then the tabs, then the title (and its buttons)
@@ -1603,7 +1614,7 @@ function vToday(m){if(sub&&sub.analysis)return vAnalysis(m);if(sub&&sub.history)
       planItem(done[2],"질문 3개 말하기 또는 AI 대화 + 피드백",`${t.practice}/3`,"15분",()=>go("practice")),
       (()=>{try{const due=dDue().length;const P=DRILL_PATS.find(x=>dP(x.id).st<=5);const n=t.drill||0;return planItem(n>0&&!due,due?"약점 훈련: 복습 "+due+"문장":P?"약점 훈련: "+P.name+" "+dP(P.id).st+"단계":"약점 훈련: 복습 완료",`${n}회`,"10분",()=>{drill=due?{pid:"_review",stage:3,round:null}:P?{pid:P.id,stage:Math.min(5,dP(P.id).st)}:null;view="drill";sub=null;render();window.scrollTo({top:0})})}catch(e){return null}})()),
     (window.claude?.use&&unsyncedCount()>=3)?h("div",{class:"note",style:"align-items:center"},h("span",{class:"grow"},"웹 계정으로 안 보낸 기록이 "+unsyncedCount()+"건 있어요."),h("button",{class:"btn sm",onclick:syncToWeb},"웹으로 보내기")):null,
-    h("div",{class:"card"},h("div",{class:"hdr"},h("h2",{},"레벨 추이"),h("button",{class:"btn sm",onclick:()=>go("today",{analysis:true})},"상세 분석 →")),logs.length?chart(logs.slice(-12)):h("p",{class:"muted small"},"연습을 시작하면 평가 레벨이 여기에 쌓여요. 목표선은 IM3입니다.")),
+    h("div",{class:"card"},h("div",{class:"hdr"},h("h2",{},"레벨 추이"),h("button",{class:"btn sm",onclick:()=>go("today",{analysis:true})},"상세 분석 →")),(()=>{const it=logs.filter(l=>l.level).map(l=>({date:l.date,level:l.level,t:l.ts||Date.parse(l.date+"T12:00:00")})).sort((a,b)=>a.t-b.t);return it.length?trendChart(it,{id:"lv",def:12,min:5}):h("p",{class:"muted small"},"연습을 시작하면 평가 레벨이 여기에 쌓여요. 목표선은 IM3입니다.")})()),
     h("div",{class:"card"},h("div",{class:"hdr"},h("h2",{},"최근 기록"),logs.length?h("button",{class:"btn sm",onclick:()=>go("today",{history:true})},"전체 보기 →"):null),logs.length?h("div",{class:"list"},...logs.slice(-6).reverse().map(l=>h("div",{class:"li",role:"button",style:"cursor:pointer",onclick:()=>{const k=l.ts||l.date+l.title;go("today",{history:true,open:k});histJump(k)}},h("span",{class:"d"},l.date.slice(5)),h("span",{class:"grow"},l.title),lvChip(l.level)))):h("p",{class:"muted small"},"아직 기록이 없어요."),
       h("div",{class:"row"},h("button",{class:"btn",onclick:()=>go("mock")},"15문항 모의시험 보기"))),
   );
@@ -1667,16 +1678,67 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
 function planItem(done,title,progress,min,onclick){return h("div",{class:"item"+(done?" done":""),onclick,role:"button",tabindex:"0"},h("span",{class:"box",html:done?'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-11"/></svg>':""}),h("span",{class:"t grow"},title," ",h("span",{class:"muted small mono"},progress)),h("span",{class:"min"},min))}
 function calcStreak(){const days=[...new Set(S.log.map(l=>l.date))].sort().reverse();if(!days.length)return 0;let s=0;let d=new Date();if(days[0]!==todayStr()){d.setDate(d.getDate()-1);const y=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");if(days[0]!==y)return 0}
   for(const day of days){const ds=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");if(day===ds){s++;d.setDate(d.getDate()-1)}else break}return s}
-function chart(logs){
-  const W=600,H=200,L=44,R=12,T=14,B=28;const n=logs.length;const x=i=>L+(n<2?(W-L-R)/2:i*(W-L-R)/(n-1));const y=v=>T+(8-v)*(H-T-B)/8;
-  const pts=logs.map((l,i)=>[x(i),y(lvIdx(l.level))]);
-  const grid=LEVELS.map((l,i)=>`<line x1="${L}" x2="${W-R}" y1="${y(i)}" y2="${y(i)}" stroke="var(--line)" stroke-width="1"/><text x="${L-8}" y="${y(i)+4}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--mute)">${l}</text>`).join("");
-  const target=`<line x1="${L}" x2="${W-R}" y1="${y(tgtIdx())}" y2="${y(tgtIdx())}" stroke="var(--good)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
-  const area=n>1?`<path d="M${pts[0][0]},${H-B} ${pts.map(p=>`L${p[0]},${p[1]}`).join(" ")} L${pts[n-1][0]},${H-B} Z" fill="var(--accent)" opacity=".12"/>`:"";
-  const line=n>1?`<polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>`:"";
-  const dots=pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${i===n-1?5:3.5}" fill="${i===n-1?"var(--accent)":"var(--panel)"}" stroke="var(--accent)" stroke-width="2"/>`).join("");
-  const xl=logs.map((l,i)=>(n<=6||i%2===0||i===n-1)?`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="10" font-family="var(--mono)" fill="var(--mute)">${l.date.slice(5)}</text>`:"").join("");
-  return h("div",{html:`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="레벨 추이">${grid}${target}${area}${line}${dots}${xl}</svg>`});
+// Trend chart that scrolls and zooms (레벨 추이 · 주간 추세): every record on one line, a screen at a time.
+// Opens on the latest; swipe or ‹ › for older ones; pinch, ctrl+wheel (trackpad pinch) or − + to see more or fewer per
+// screen (kept per chart). The level labels stay put on the left. items: [{date:"YYYY-MM-DD", level}], oldest first.
+// A re-render of the same screen keeps the position (render saves it); opening the screen again starts on the latest.
+const TCS={live:{}};
+function tcSave(m){TCS.live={};try{for(const s of m.querySelectorAll(".tc-scroll[data-id]"))TCS.live[s.dataset.id]=Math.max(0,s.scrollWidth-s.clientWidth-s.scrollLeft)}catch(e){}}
+function tcFix(m){try{for(const s of m.querySelectorAll(".tc-scroll[data-id]"))s._fix&&s._fix()}catch(e){}}
+function trendChart(items,{id,def=12,min=5,unit="회",week=false,label="레벨 추이"}){
+  const n=items.length,W=600,H=200,L=44,R=12,T=14,B=28,PL=12,VW=W-L;const y=v=>T+(8-v)*(H-T-B)/8;
+  const key="oss_tz_"+id;let vis=def;try{const v=+localStorage.getItem(key);if(v>=min)vis=v}catch(e){}
+  const fr0=id in TCS.live?TCS.live[id]:0;   // distance from the right end (px) to restore; 0 = the latest
+  const md=d=>String(d||"").slice(5);
+  const endOf=d=>{if(!week)return d;const t=new Date(d+"T12:00:00");t.setDate(t.getDate()+6);return isNaN(t)?d:t.toISOString().slice(0,10)};
+  const sc=h("div",{class:"tc-scroll","data-id":id,style:`margin-left:${L/W*100}%`}),rng=h("span",{class:"tc-rng"});
+  const bt=(t,lab,f)=>h("button",{class:"btn sm ghost",type:"button","aria-label":lab,title:lab,onclick:f},t);
+  const bPrev=bt("‹","이전 기록",()=>sc.scrollBy({left:-sc.clientWidth*.9,behavior:"smooth"})),bNext=bt("›","최근 기록",()=>sc.scrollBy({left:sc.clientWidth*.9,behavior:"smooth"}));
+  const bOut=bt("−","더 많이 보기 (축소)",()=>zoom(Math.min(n,vis)*1.5)),bIn=bt("+","더 적게 보기 (확대)",()=>zoom(Math.min(n,vis)/1.5));
+  let sp=0;
+  const draw=()=>{const v=Math.min(n,vis);sp=n<2?0:(VW-PL-R)/((n<=v?n:v)-1);const Wt=n<=v?VW:PL+sp*(n-1)+R;
+    const x=i=>n<2?VW/2:PL+i*sp;const pts=items.map((l,i)=>[x(i),y(lvIdx(l.level))]);
+    const grid=LEVELS.map((l,i)=>`<line x1="0" x2="${Wt}" y1="${y(i)}" y2="${y(i)}" stroke="var(--line)" stroke-width="1"/>`).join("");
+    const tg=`<line x1="0" x2="${Wt}" y1="${y(tgtIdx())}" y2="${y(tgtIdx())}" stroke="var(--good)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+    let mk="";for(let i=1;i<n;i++){const a=String(items[i-1].date||""),b=String(items[i].date||"");if(b.length<7||a.slice(0,7)===b.slice(0,7))continue;
+      const xm=(x(i-1)+x(i))/2;mk+=`<line class="tc-mon" x1="${xm}" x2="${xm}" y1="${T}" y2="${H-B}" stroke="var(--mute)" stroke-width="1" stroke-dasharray="2 3" opacity=".6"/><text x="${xm+3}" y="${T-3}" font-size="10" font-family="var(--mono)" fill="var(--mute)">${b.slice(0,4)!==a.slice(0,4)?b.slice(0,4)+"년 ":""}${+b.slice(5,7)}월</text>`}
+    const area=n>1?`<path d="M${pts[0][0]},${H-B} ${pts.map(p=>`L${p[0]},${p[1]}`).join(" ")} L${pts[n-1][0]},${H-B} Z" fill="var(--accent)" opacity=".12"/>`:"";
+    const line=n>1?`<polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="${sp>=7?2.5:2}" stroke-linejoin="round"/>`:"";
+    const r=n<2||sp>=14?3.5:sp>=7?2.5:0;   // dots get smaller, then only the line, as more records fit on a screen
+    const dots=pts.map((p,i)=>i===n-1?`<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="var(--accent)" stroke="var(--accent)" stroke-width="2"/>`:r?`<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="var(--panel)" stroke="var(--accent)" stroke-width="2"/>`:"").join("");
+    // dates: as many as fit without overlapping, always the latest
+    const every=Math.max(1,Math.ceil(60/Math.max(sp,1)));
+    const xl=items.map((l,i)=>{if(!(i===n-1||(i%every===0&&(n-1-i)*sp>=60)))return "";const xi=x(i),an=xi<16?"start":xi>Wt-16?"end":"middle";
+      return `<text x="${an==="start"?0:an==="end"?Wt:xi}" y="${H-8}" text-anchor="${an}" font-size="10" font-family="var(--mono)" fill="var(--mute)">${md(l.date)}</text>`}).join("");
+    sc.innerHTML=`<svg class="chart tc-plot" viewBox="0 0 ${Wt} ${H}" style="width:${Wt/VW*100}%" role="img" aria-label="${label}">${grid}${tg}${mk}${area}${line}${dots}${xl}</svg>`};
+  const scale=()=>sc.clientWidth/VW||1;   // px per chart unit
+  const seen=()=>{if(n<2||!sp)return [0,n-1];const s=scale();return [Math.max(0,Math.ceil((sc.scrollLeft/s-PL)/sp-.02)),Math.min(n-1,Math.floor(((sc.scrollLeft+sc.clientWidth)/s-PL)/sp+.02))]};
+  const upd=()=>{if(!sc.isConnected||!sc.clientWidth)return;const [i0,i1]=seen();if(n&&i1>=i0)rng.textContent=md(items[i0].date)+(i1>i0||week?" ~ "+md(endOf(items[i1].date)):"")+" · "+(i1-i0+1)+unit;
+    const mx=sc.scrollWidth-sc.clientWidth;sc._fr=Math.max(0,mx-sc.scrollLeft);bPrev.disabled=sc.scrollLeft<=1;bNext.disabled=sc.scrollLeft>=mx-1;bOut.disabled=vis>=n;bIn.disabled=Math.min(n,vis)<=min};
+  // zoom to v records per screen, keeping the record under ax (px from the left of the chart) in place; at the latest it stays the latest
+  const zoom=(v,ax)=>{const cur=Math.min(n,vis);v=Math.max(Math.min(min,n),Math.min(n,Math.round(v)));if(v===cur)return;
+    const s=scale(),atEnd=sc.scrollLeft>=sc.scrollWidth-sc.clientWidth-2;if(ax==null)ax=sc.clientWidth/2;const idx=sp?((sc.scrollLeft+ax)/s-PL)/sp:0;
+    vis=v;try{localStorage.setItem(key,String(v))}catch(e){}draw();sc.scrollLeft=atEnd?sc.scrollWidth:(PL+idx*sp)*scale()-ax;upd()};
+  sc._fix=()=>{sc.scrollLeft=Math.max(0,sc.scrollWidth-sc.clientWidth-(sc._fr||0));upd()};
+  let raf=0;sc.addEventListener("scroll",()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;upd()})},{passive:true});
+  // two-finger pinch (phone); the page itself does not zoom (touch-action + preventDefault)
+  let pz=null;const mid=(a,b)=>(a.clientX+b.clientX)/2-sc.getBoundingClientRect().left;
+  sc.addEventListener("touchstart",e=>{if(e.touches.length===2){const [a,b]=e.touches;pz={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1,v:Math.min(n,vis)}}},{passive:true});
+  sc.addEventListener("touchmove",e=>{if(!pz||e.touches.length!==2)return;e.preventDefault();const [a,b]=e.touches;zoom(pz.v*pz.d/(Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1),mid(a,b))},{passive:false});
+  const pend=e=>{if(!e.touches||e.touches.length<2)pz=null};sc.addEventListener("touchend",pend,{passive:true});sc.addEventListener("touchcancel",pend,{passive:true});
+  // trackpad pinch: ctrl+wheel (Chrome, Edge, Firefox) or gesture events (Safari)
+  let wf=null,wt=0;sc.addEventListener("wheel",e=>{if(!e.ctrlKey)return;e.preventDefault();if(wf==null||Date.now()-wt>400)wf=Math.min(n,vis);wt=Date.now();
+    wf=Math.max(Math.min(min,n),Math.min(n,wf*Math.exp(Math.max(-40,Math.min(40,e.deltaY))*.01)));zoom(wf,e.clientX-sc.getBoundingClientRect().left)},{passive:false});
+  let gz=null;sc.addEventListener("gesturestart",e=>{e.preventDefault();gz=Math.min(n,vis)},{passive:false});
+  sc.addEventListener("gesturechange",e=>{e.preventDefault();if(!pz&&gz!=null&&e.scale)zoom(gz/e.scale)},{passive:false});
+  sc.addEventListener("gestureend",e=>{e.preventDefault();gz=null},{passive:false});
+  draw();
+  // place it once laid out (before the first paint): the latest, or where it was before a re-render
+  let placed=false;const place=()=>{if(placed||!sc.isConnected||!sc.clientWidth)return false;placed=true;sc._fr=fr0;sc._fix();return true};
+  if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(!sc.isConnected){ro.disconnect();return}if(!place()&&placed){if((sc._fr||0)<2)sc.scrollLeft=sc.scrollWidth;upd()}});ro.observe(sc)}
+  else{let k=0;const f=()=>{if(!place()&&++k<60)requestAnimationFrame(f)};requestAnimationFrame(f)}
+  const axis=h("div",{class:"tc-axis",style:`width:${L/W*100}%`,html:`<svg viewBox="0 0 ${L} ${H}" aria-hidden="true">${LEVELS.map((l,i)=>`<text x="${L-8}" y="${y(i)+4}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--mute)">${l}</text>`).join("")}</svg>`});
+  return h("div",{class:"tc"},h("div",{class:"tc-bar"},rng,n>min?h("span",{class:"tc-btns"},bPrev,bOut,bIn,bNext):null),h("div",{class:"tc-wrap"},axis,sc));
 }
 
 /* ---- PRACTICE ---- */
@@ -1864,12 +1926,12 @@ function analyze(){const es=S.log.filter(l=>l.level&&l.kind!=="card").map(l=>({.
   // weekly
   const wk=e=>{const d=new Date(e.t);const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);return d.toISOString().slice(0,10)};
   const weeks={};for(const e of es){const k=wk(e);(weeks[k]=weeks[k]||{k,sum:0,n:0,min:0}).sum+=e.i;weeks[k].n++;weeks[k].min+=(e.secs||0)/60}
-  const weekly=Object.values(weeks).sort((a,b)=>a.k<b.k?-1:1).slice(-8).map(x=>({...x,avg:x.sum/x.n}));
+  const weeklyAll=Object.values(weeks).sort((a,b)=>a.k<b.k?-1:1).map(x=>({...x,avg:x.sum/x.n}));const weekly=weeklyAll.slice(-8);
   // by type
   const by={};for(const e of es){const k=e.qt||e.kind;(by[k]=by[k]||{k,sum:0,n:0}).sum+=e.i;by[k].n++}
   const byType=Object.values(by).map(x=>({...x,avg:x.sum/x.n})).sort((a,b)=>a.avg-b.avg);
   const fixes=es.flatMap(e=>(e.fixes||[]).map(f=>({...f,date:e.date,kind:e.kind}))).slice(-40);
-  return {n,mean,sd,lo,hi,pIM3,mocks:mocks.length,mockHit,mockN:Math.min(5,mocks.length),trend,slope,weekly,byType,fixes,last:es[n-1]}}
+  return {n,mean,sd,lo,hi,pIM3,mocks:mocks.length,mockHit,mockN:Math.min(5,mocks.length),trend,slope,weekly,weeklyAll,byType,fixes,last:es[n-1]}}
 function barChart(rows,label){const W=600,rh=26,L=110,R=40,H=rows.length*rh+10;const x=v=>L+v*(W-L-R)/8;
   const g=rows.map((r,k)=>{const y=5+k*rh;return `<text x="${L-8}" y="${y+17}" text-anchor="end" font-size="12" fill="var(--ink)">${label(r)}</text><rect x="${L}" y="${y+5}" width="${Math.max(2,x(r.avg)-L)}" height="16" rx="4" fill="${r.avg>=6?"var(--good)":r.avg>=4?"var(--warn)":"var(--bad)"}"/><text x="${x(r.avg)+6}" y="${y+17}" font-size="11" font-family="var(--mono)" fill="var(--mute)">${LEVELS[Math.round(r.avg)]} · ${r.n}회</text>`}).join("");
   const tgt=`<line x1="${x(tgtIdx())}" x2="${x(tgtIdx())}" y1="0" y2="${H}" stroke="var(--good)" stroke-dasharray="4 4"/>`;
@@ -1885,7 +1947,7 @@ function vAnalysis(m){const a=analyze();
       h("p",{class:"muted small"},"AI 판정은 추정치라 실제 등급과 ±1단계 차이가 날 수 있어요. 범위로 보세요.")),
     missCard(),
     coachCard(a),
-    h("div",{class:"card"},h("h3",{},"주간 추세"),a.weekly.length>1?chart(a.weekly.map(w=>({date:w.k,level:LEVELS[Math.round(w.avg)]}))):h("p",{class:"muted small"},"2주 이상 기록되면 추세가 보여요."),
+    h("div",{class:"card"},h("h3",{},"주간 추세"),(a.weeklyAll||[]).length>1?trendChart(a.weeklyAll.map(w=>({date:w.k,level:LEVELS[Math.round(w.avg)]})),{id:"wk",def:8,min:4,unit:"주",week:true,label:"주간 추세"}):h("p",{class:"muted small"},"2주 이상 기록되면 추세가 보여요."),
       h("div",{class:"list"},...a.weekly.slice(-4).reverse().map(w=>h("div",{class:"li"},h("span",{class:"d"},w.k.slice(5)+"주"),h("span",{class:"grow small"},w.n+"회 · "+Math.round(w.min)+"분"),lvChip(LEVELS[Math.round(w.avg)]))))),
     h("div",{class:"card"},h("h3",{},"유형별 평균 레벨"),h("p",{class:"muted small"},"아래쪽일수록 약한 유형. 점선이 "+tgt()+" 목표."),barChart(a.byType,r=>QTN[r.k]||r.k),
       a.byType.length?h("p",{class:"small"},h("b",{},"가장 약한 유형: "),QTN[a.byType[0].k]||a.byType[0].k," (",LEVELS[Math.round(a.byType[0].avg)],") → 이번 주엔 이 유형을 하루 1개 더 연습해 보세요."):null),
