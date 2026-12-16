@@ -485,6 +485,8 @@ const DEF={profile:{target:"IM3",name:"",age:"",job:"회사원 (직장인)",jobD
 let S=structuredClone(DEF);
 let db=null, uid=null, sample=null, docRef=null;
 const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+// a date as YYYY-MM-DD on the learner's own calendar (toISOString would give the UTC date: before 9am in Korea, the day before)
+const dateStr=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 function loadLocal(){try{const r=localStorage.getItem("opic30");if(r)S=Object.assign(structuredClone(DEF),JSON.parse(r))}catch(e){}try{profSnap=JSON.stringify(S.profile||{})}catch(e){}}
 let stVer=0;let profSnap=null;
 function save(){stVer++;S.updatedAt=Date.now();try{const j=JSON.stringify(S.profile||{});if(profSnap!==null&&j!==profSnap)S.profileAt=Date.now();profSnap=j}catch(e){}setTimeout(prepSyncCode,50);try{localStorage.setItem("opic30",JSON.stringify(S))}catch(e){}
@@ -1690,7 +1692,7 @@ function trendChart(items,{id,def=12,min=5,unit="회",week=false,label="레벨 �
   const key="oss_tz_"+id;let vis=def;try{const v=+localStorage.getItem(key);if(v>=min)vis=v}catch(e){}
   const fr0=id in TCS.live?TCS.live[id]:0;   // distance from the right end (px) to restore; 0 = the latest
   const md=d=>String(d||"").slice(5);
-  const endOf=d=>{if(!week)return d;const t=new Date(d+"T12:00:00");t.setDate(t.getDate()+6);return isNaN(t)?d:t.toISOString().slice(0,10)};
+  const endOf=d=>{if(!week)return d;const t=new Date(d+"T12:00:00");t.setDate(t.getDate()+6);return isNaN(t)?d:dateStr(t)};
   const sc=h("div",{class:"tc-scroll","data-id":id,style:`margin-left:${L/W*100}%`}),rng=h("span",{class:"tc-rng"});
   const bt=(t,lab,f)=>h("button",{class:"btn sm ghost",type:"button","aria-label":lab,title:lab,onclick:f},t);
   const bPrev=bt("‹","이전 기록",()=>sc.scrollBy({left:-sc.clientWidth*.9,behavior:"smooth"})),bNext=bt("›","최근 기록",()=>sc.scrollBy({left:sc.clientWidth*.9,behavior:"smooth"}));
@@ -1924,7 +1926,7 @@ function analyze(){const es=S.log.filter(l=>l.level&&l.kind!=="card").map(l=>({.
   const slope=xs.reduce((a,x,k)=>a+(x-mx)*(ys[k]-my),0)/Math.max(1,xs.reduce((a,x)=>a+(x-mx)**2,0));
   const trend=recent.length<6?"데이터 부족":slope>0.04?"상승":slope<-0.04?"하락":"정체";
   // weekly
-  const wk=e=>{const d=new Date(e.t);const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);return d.toISOString().slice(0,10)};
+  const wk=e=>{const d=new Date(e.t);const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);return dateStr(d)};   // the Monday of its week, local date
   const weeks={};for(const e of es){const k=wk(e);(weeks[k]=weeks[k]||{k,sum:0,n:0,min:0}).sum+=e.i;weeks[k].n++;weeks[k].min+=(e.secs||0)/60}
   const weeklyAll=Object.values(weeks).sort((a,b)=>a.k<b.k?-1:1).map(x=>({...x,avg:x.sum/x.n}));const weekly=weeklyAll.slice(-8);
   // by type
