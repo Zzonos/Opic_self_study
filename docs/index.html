@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261216-211928-b89ff9" data-rel="345">
+<html lang="ko" data-build="20261216-222115-d3eac2" data-rel="346">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -576,11 +576,15 @@ function gradeHistParts(l0,l){const gh=l0.gh||l.gh||[];
   const btn=h("button",{class:"btn sm","aria-expanded":open?"true":"false"},"지난 채점");
   btn.onclick=e=>{if(e&&e.stopPropagation)e.stopPropagation();const o=!GH_OPEN.has(key);if(o)GH_OPEN.add(key);else GH_OPEN.delete(key);panel.style.display=o?"flex":"none";btn.setAttribute("aria-expanded",o?"true":"false")};
   return {note:null,btn,panel}}
+// model answers (polished, step) are sent to the web once: a later copy of the record leaves them out, so they are kept
+// from our own copy (same question) instead of being dropped with the replaced per-question list
+function pqKeep(nw,old){if(!Array.isArray(nw)||!Array.isArray(old))return nw;return nw.map((q,i)=>{const o=old[i];if(!q||!o||(q.q||"")!==(o.q||""))return q;let r=q;for(const f of ["pol","stp"])if(r[f]==null&&o[f]!=null){if(r===q)r=Object.assign({},q);r[f]=o[f]}return r})}
 function dedupeLog(){const by=new Map();let n=0;const keep=[];
   for(const l of S.log){if(!l||!l.ts){keep.push(l);continue}const k=l.kind+"|"+l.ts;const cur=by.get(k);if(!cur){by.set(k,l);keep.push(l);continue}n++;
     const [win,lose]=(l.detAt||0)>(cur.detAt||0)?[l,cur]:[cur,l];
     for(const f of ["lec","pat","phr","pron","model","str"])if(win[f]==null&&lose[f]!=null)win[f]=lose[f];
     if(!(win.pq||[]).some(q=>q&&(q.fx||q.t))&&(lose.pq||[]).some(q=>q&&(q.fx||q.t))){win.pq=lose.pq;win.pat=win.pat||lose.pat;win.phr=win.phr||lose.phr}
+    if(win.pq&&lose.pq&&win.pq!==lose.pq)win.pq=pqKeep(win.pq,lose.pq);
     if(!win.a&&lose.a)win.a=lose.a;
     const rg=(lose.regAt||0)>(win.regAt||0)?lose:null;if(rg){for(const f of [...RATING_F,...(win.kind==="practice"?["str","model","fixes","kx"]:[])])if(rg[f]!=null)win[f]=rg[f];
       if(win.pq&&rg.pq)win.pq=win.pq.map((q,i)=>rg.pq[i]?Object.assign({},q,{l:rg.pq[i].l,c:rg.pq[i].c||q.c}):q)}
@@ -595,7 +599,7 @@ function mergeState(o,fromCloud){if(!o||typeof o!=="object")return;mergeUsage(o.
   setTimeout(()=>{if(dedupeLog()){save();render()}},0);
   if(Array.isArray(o.del)&&o.del.length){const d=new Set(S.del||[]);o.del.forEach(k=>d.add(k));S.del=[...d].slice(-3000)}const dead=new Set(S.del||[]);if(dead.size)S.log=S.log.filter(l=>!logDead(dead,l));
   const seen=new Set([...S.log.map(key),...dead]);const byKey=new Map(S.log.map(l=>[key(l),l]));
-  for(const l of (o.log||[])){if(logDead(dead,l))continue;const k=key(l);if(!seen.has(k)){S.log.push(l);seen.add(k);continue}const cur=byKey.get(k);const hasDet2=x=>!!(x&&(x.pq||[]).some(q=>q&&(q.fx||q.t)));if(cur&&((l.detAt||0)>(cur.detAt||0)||hasDet2(l)&&!hasDet2(cur)||l.lec&&!cur.lec)){const keepRate=(cur.regAt||0)>(l.regAt||0)?RATING_F.reduce((o,f)=>(o[f]=cur[f],o),{}):null;for(const f of ["pq","pat","fixes","detAt","level","lvRaw","lvPrev","score","sum","tier","perq","regAt","gh","bd","lec","str","model","kx"])if(l[f]!=null)cur[f]=l[f];if(keepRate){Object.assign(cur,keepRate);if(cur.pq&&keepRate.perq)cur.pq=cur.pq.map((q,i)=>keepRate.perq[i]?Object.assign({},q,{l:keepRate.perq[i].level||q.l}):q)}if(l.a&&(!cur.a||l.a.length>cur.a.length))cur.a=l.a}
+  for(const l of (o.log||[])){if(logDead(dead,l))continue;const k=key(l);if(!seen.has(k)){delete l.pqCut;S.log.push(l);seen.add(k);continue}const cur=byKey.get(k);const hasDet2=x=>!!(x&&(x.pq||[]).some(q=>q&&(q.fx||q.t)));if(cur&&((l.detAt||0)>(cur.detAt||0)||hasDet2(l)&&!hasDet2(cur)||l.lec&&!cur.lec)){const keepRate=(cur.regAt||0)>(l.regAt||0)?RATING_F.reduce((o,f)=>(o[f]=cur[f],o),{}):null;const oldPq=cur.pq;for(const f of ["pq","pat","fixes","detAt","level","lvRaw","lvPrev","score","sum","tier","perq","regAt","gh","bd","lec","str","model","kx"])if(l[f]!=null)cur[f]=l[f];if(l.pq&&cur.pq!==oldPq){if(oldPq)cur.pq=pqKeep(cur.pq,oldPq);else if(cur.ar&&l.pqCut)cur.arFix=1}if(keepRate){Object.assign(cur,keepRate);if(cur.pq&&keepRate.perq)cur.pq=cur.pq.map((q,i)=>keepRate.perq[i]?Object.assign({},q,{l:keepRate.perq[i].level||q.l}):q)}if(l.a&&(!cur.a||l.a.length>cur.a.length))cur.a=l.a}
     // a newer re-grade / re-analysis (regAt) wins for the rating fields even when the details did not change
     else if(cur&&(l.regAt||0)>(cur.regAt||0)){for(const f of [...RATING_F,"str","model","fixes","kx"])if(l[f]!=null)cur[f]=l[f];if(cur.pq&&l.pq)cur.pq=cur.pq.map((q,i)=>l.pq[i]?Object.assign({},q,{l:l.pq[i].l||q.l,c:l.pq[i].c||q.c,b:l.pq[i].b||q.b}):q);if(l.a&&(!cur.a||l.a.length>cur.a.length))cur.a=l.a}
     // the phrases of a re-made feedback ride along even when the record's other details are already here
@@ -635,7 +639,7 @@ function syncPayload(){fixPracRegrade();resync309();resync342();if(!window.claud
     for(const x of sents)if(S.trans[x])trans[x]=S.trans[x]}
   /* lecture scripts and polished answers only when they changed within the last three sends; the one-time 14-day resend
      carries the ratings, levels, answers and feedback — keeps the link short (a long link opens slowly in the Claude app) */
-  const big=real,slim=l=>{const x=Object.assign({},l);if(x.lec&&(x.lec.ts||0)<=big)delete x.lec;if(x.pq)x.pq=x.pq.map(q=>q&&q.pol&&(q.pol.at||0)<=big?Object.assign({},q,{pol:undefined}):q);return x};
+  const big=real,slim=l=>{const x=Object.assign({},l);if(x.lec&&(x.lec.ts||0)<=big)delete x.lec;if(x.pq){let cut=0;x.pq=x.pq.map(q=>{if(!q)return q;let r=q;for(const f of ["pol","stp"])if(r[f]&&(r[f].at||0)<=big){if(r===q)r=Object.assign({},q);r[f]=undefined;cut=1}return r});if(cut)x.pqCut=1}return x};
   return {delta:true,del:S.del||[],log:S.log.filter(l=>Math.max(l.ts||Date.parse(l.date)||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0)>real||(S.rsFrom&&(l.regAt||0)>S.rsFrom)||(S.rsPhr&&(l.phr||[]).length&&(l.detAt||0)>S.rsPhr)).map(slim),scripts,samples,models,modelsAt:S.modelsAt||{},trans,custom:S.custom,delC:S.delC||[],texts:S.texts||[],cards:S.cards,cardsAt:S.cardsAt||{},profile:S.profile,profileAt:S.profileAt||0,today:S.today,analysis:S.analysis||null,usage:S.usage||{},transVer:S.transVer||1,transAllAt:S.transAllAt||0,drill:S.drill||{p:{}},units:S.units||{},unitSt:S.unitSt||{},phr:S.phr||{},updatedAt:S.updatedAt}}
 function fullPayload(){return {del:S.del||[],log:S.log,scripts:S.scripts,samples:S.samples||{},models:S.models||{},modelsAt:S.modelsAt||{},trans:S.trans||{},custom:S.custom,delC:S.delC||[],texts:S.texts||[],cards:S.cards,cardsAt:S.cardsAt||{},profile:S.profile,profileAt:S.profileAt||0,today:S.today,analysis:S.analysis||null,usage:S.usage||{},transVer:S.transVer||1,transAllAt:S.transAllAt||0,drill:S.drill||{p:{}},units:S.units||{},unitSt:S.unitSt||{},phr:S.phr||{},updatedAt:S.updatedAt}}
 function packStateSync(){return "r"+b64u(new TextEncoder().encode(JSON.stringify(syncPayload())).buffer)}
@@ -797,7 +801,9 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 async function cloudPull(first){if(!cloud.ref)return;const snap=await cloud.ref.get();if(snap.exists){const d=snap.data();await transPull(d);let remote={};try{remote=JSON.parse(d.state||"{}")}catch(e){}mergeState(remote,true);if(first)toast("계정 기록을 불러왔어요")}await cloudPush(true);setTimeout(()=>fillCardKo().then(()=>clipSync(false)),3000)}
 const HIST={};const hasDet=l=>!!(l&&(l.a||l.model||(l.pq&&l.pq.length)));
 const arVer=l=>Math.max(l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0,1);
-async function histArchive(){if(!cloud.ref)return;for(const l of S.log){if(!l.ts||!hasDet(l)||(l.ar&&(l.arV||0)>=arVer(l)))continue;try{const c=Object.assign({},l);delete c.lecLog;delete c.lecDraft;await cloud.ref.collection("meta").doc("h_"+l.ts).set({l:JSON.stringify(c),t:l.ts});l.ar=true;l.arV=arVer(l);HIST[l.ts]=l}catch(e){audLog.push("기록 보관 실패: "+(e.code||e.message));break}}}
+async function histArchive(){if(!cloud.ref)return;for(const l of S.log){if(!l.ts||!hasDet(l)||(l.ar&&(l.arV||0)>=arVer(l)))continue;
+    if(l.arFix){try{const d=await cloud.ref.collection("meta").doc("h_"+l.ts).get();const o=d.exists?JSON.parse(d.data().l||"null"):null;if(o&&o.pq)l.pq=pqKeep(l.pq,o.pq);delete l.arFix}catch(e){audLog.push("보관 기록 모범답안 복구 실패: "+(e.code||e.message));continue}}
+    try{const c=Object.assign({},l);delete c.lecLog;delete c.lecDraft;await cloud.ref.collection("meta").doc("h_"+l.ts).set({l:JSON.stringify(c),t:l.ts});l.ar=true;l.arV=arVer(l);HIST[l.ts]=l}catch(e){audLog.push("기록 보관 실패: "+(e.code||e.message));break}}}
 function histLoad(ts){if(HIST[ts]||!cloud.ref)return Promise.resolve(HIST[ts]||null);return cloud.ref.collection("meta").doc("h_"+ts).get().then(d=>{if(!d.exists)return null;const l=JSON.parse(d.data().l||"null");HIST[ts]=l;return l}).catch(()=>null)}
 function cloudState(){let j="";const enc=new TextEncoder();for(const n of [40,15,5,0]){const o=Object.assign({},S);o.trans={};const keep=S.log.length-n;
     o.log=S.log.map((l,i)=>{const arch=i<keep&&l.ar&&(l.arV||0)>=arVer(l)&&hasDet(l);if(!arch&&!l.lecLog&&!l.lecDraft)return l;const c=Object.assign({},l);delete c.lecLog;delete c.lecDraft;if(arch){delete c.a;delete c.model;delete c.pq;delete c.str;delete c.gh}return c});
@@ -1686,9 +1692,9 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
         mockOld&&CLAUDE_ONLY()?h("p",{class:"muted small"},"이 모의시험은 예전 방식으로 채점돼 틀린 표현·팁이 없어요. 아래 버튼으로 저장된 답변에 대한 자세한 피드백과 음성 강의를 한 번에 받을 수 있어요 (레벨·점수는 그대로)."):null,
         gp.note,
         h("div",{class:"row"},CLAUDE_ONLY()?(recBusy(l0.ts)?busyBtn(l0.ts,"primary"):h("button",{class:"btn primary sm",onclick:e=>mockDetail(l0,l,e.currentTarget)},mockOld?"자세한 피드백 + 음성 강의 받기":"자세한 피드백 + 음성 강의 다시 받기")):null,h("button",{class:"btn sm",onclick:e=>mockRegrade(l0,l,e.currentTarget)},"다시 채점"),gp.btn,
-          CLAUDE_ONLY()&&(l0.pq||[]).some(x=>x&&x.fx)&&(l0.pq||[]).some(x=>x&&x.a&&x.a.trim().length>20&&!x.pol)&&!recBusy(l0.ts)?h("button",{class:"btn sm",onclick:e=>polishMake(S.log.find(y=>y.ts===l0.ts)||l0,e.currentTarget)},(l0.pq||[]).some(x=>x&&x.pol)?"✨ 남은 답변 다듬기":"✨ 내 답변 다듬은 모범답안 만들기"):null),gp.panel,CLAUDE_ONLY()?null:claudeOnlyNote(),
+          modelBtn(l0)),gp.panel,CLAUDE_ONLY()?null:claudeOnlyNote(),
         h("p",{class:"muted small"},"저장된 답변으로 다시 분석해요. 설정의 '채점·분석 모델'"+(S.profile.aiTier==="complex"?" (지금: 최고 성능)":" (지금: 기본)")+"을 써요."+((l.pq||[]).some(x=>x&&x.a&&x.a.length===600)?" 이 시험은 답변이 600자까지만 저장돼 긴 답변은 뒷부분이 빠진 채로 분석돼요.":""))):null,
-      (l.pq||[]).length?h("details",{open:!!(l.pq||[]).some(x=>x&&x.fx)},h("summary",{},"문항별 피드백 ("+l.pq.length+")"),mockPatterns(l.pat),mockPhrases(l.phr||l0.phr),...l.pq.map((x,i)=>x&&x.sk?h("div",{class:"qsep muted small"},"Q"+(i+1)+" "+(x.q||"").slice(0,60)+"… · 건너뜀 (종합평가 제외)"):h("div",{class:"qsep",style:"display:flex;flex-direction:column;gap:4px"},h("p",{class:"small",style:"font-weight:600"},(i+1)+". "+(x.q||"")+(x.l?" · "+x.l:"")),x.a?h("p",{class:"muted small"},x.a):null,x.pr&&x.pr.pron!=null?h("p",{class:"muted small"},"🎙 Azure 발음 "+x.pr.pron+" · 정확도 "+x.pr.acc+" · 유창성 "+x.pr.flu+(x.pr.pros!=null?" · 억양 "+x.pr.pros:"")+(x.s?" · "+fmt(x.s):"")):null,x.c?h("p",{class:"small"},x.c):null,x.g?h("p",{class:"small",style:"color:var(--good)"},"👍 "+x.g):null,mockChecks(x.ck),mockFixList(x.fx),mockClosing(x.cl),x.t?h("p",{class:"small"},h("b",{},"💡 다음에는 "),x.t):null,x.b?h("p",{class:"small",style:"color:var(--accent)"},"→ "+x.b):null,polBox(x)))):null,
+      (l.pq||[]).length?h("details",{open:!!(l.pq||[]).some(x=>x&&x.fx)},h("summary",{},"문항별 피드백 ("+l.pq.length+")"),mockPatterns(l.pat),mockPhrases(l.phr||l0.phr),...l.pq.map((x,i)=>x&&x.sk?h("div",{class:"qsep muted small"},"Q"+(i+1)+" "+(x.q||"").slice(0,60)+"… · 건너뜀 (종합평가 제외)"):h("div",{class:"qsep",style:"display:flex;flex-direction:column;gap:4px"},h("p",{class:"small",style:"font-weight:600"},(i+1)+". "+(x.q||"")+(x.l?" · "+x.l:"")),x.a?h("p",{class:"muted small"},x.a):null,x.pr&&x.pr.pron!=null?h("p",{class:"muted small"},"🎙 Azure 발음 "+x.pr.pron+" · 정확도 "+x.pr.acc+" · 유창성 "+x.pr.flu+(x.pr.pros!=null?" · 억양 "+x.pr.pros:"")+(x.s?" · "+fmt(x.s):"")):null,x.c?h("p",{class:"small"},x.c):null,x.g?h("p",{class:"small",style:"color:var(--good)"},"👍 "+x.g):null,mockChecks(x.ck),mockFixList(x.fx),mockClosing(x.cl),x.t?h("p",{class:"small"},h("b",{},"💡 다음에는 "),x.t):null,x.b?h("p",{class:"small",style:"color:var(--accent)"},"→ "+x.b):null,polBox(x),stpBox(x)))):null,
       l.recovered&&!l.a?h("p",{class:"muted small"},"예전 기록이라 내 답변·총평은 저장돼 있지 않아요."):!hasDet(l)&&!fx.length?h("p",{class:"muted small"},HIST["_"+l0.ts]&&!HIST[l0.ts]&&cloud.ref?"세부 내용을 불러오는 중이거나, 세부 내용이 저장되기 전에 만든 기록이에요.":"세부 내용이 저장되기 전에 만든 기록이라 점수만 남아 있어요."):null,
       h("div",{class:"row"},t&&q?h("button",{class:"btn sm primary",onclick:()=>go("practice",{topic:t,q,kind:QT[q.t]})},"이 질문 다시 연습"):null,(()=>{const b=h("button",{class:"btn sm ghost",style:"color:var(--bad);margin-left:auto",onclick:()=>{if(b.dataset.ok){histDelete([l0])}else{b.dataset.ok=1;b.textContent="한 번 더 누르면 삭제";setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent="🗑 이 기록 삭제"}},3000)}}},"🗑 이 기록 삭제");return b})()));
     return h("div",{},head,det)};
@@ -2357,7 +2363,7 @@ function mockQCard(p,it){if(p&&p.skip)return h("div",{class:"card"},h("p",{class
 const CLAUDE_ONLY=()=>!!window.claude?.use;
 const claudeOnlyNote=()=>h("p",{class:"muted small"},"자세한 피드백과 음성 강의는 Claude 앱에서 만들 수 있어요. Claude에서 만든 뒤 '웹으로 통합'하면 여기서도 보고 들을 수 있어요.");
 // after the detail is saved, the lecture is made from it right away
-async function detailThenLecture(l0,btn,miss){if(!l0)return;const b=btn||document.createElement("button");b.disabled=true;b.textContent="음성 강의 만드는 중… (1–2분)";toast("자세한 피드백 완료"+(miss&&miss.length?" (Q"+miss.join("·Q")+"는 못 받아 이전 내용 유지)":"")+" — 이어서 음성 강의를 만들어요");await lectureMake(l0,b);try{await polishMake(l0)}catch(e){}try{await unitsFromMock()}catch(e){}}
+async function detailThenLecture(l0,btn,miss){if(!l0)return;const b=btn||document.createElement("button");b.disabled=true;b.textContent="음성 강의 만드는 중… (1–2분)";toast("자세한 피드백 완료"+(miss&&miss.length?" (Q"+miss.join("·Q")+"는 못 받아 이전 내용 유지)":"")+" — 이어서 음성 강의를 만들어요");await lectureMake(l0,b);try{await polishMake(l0)}catch(e){}try{await stepMake(l0)}catch(e){}try{await unitsFromMock()}catch(e){}}
 // answer-level weak points the detailed feedback checks in every answer (closing has its own field)
 const CK_AREA={focus:"질문 초점",structure:"구성",tense:"시제",flow:"연결·흐름",detail:"디테일"};
 // which question each item of a per-question AI reply belongs to (Map: question number → item). "n" should be the
@@ -2563,6 +2569,79 @@ Reply with ONLY JSON: {"answers":[{"n":${nums[0]},"en":"...","ko":"...","changes
 function polBox(x){const p=x&&x.pol;if(!p)return null;return h("details",{style:"margin-top:4px;border-left:3px solid var(--accent);padding-left:8px"},h("summary",{class:"small",style:"font-weight:600;color:var(--accent)"},"✨ 내 답변 다듬은 모범답안"),
   h("p",{class:"en",style:"margin:6px 0 2px;line-height:1.6"},p.en),h("div",{class:"row",style:"align-items:center;gap:6px"},h("button",{class:"spk","aria-label":"듣기",title:"듣기",html:SPK_ICON,onclick:e=>speak(p.en,{btn:e.currentTarget,whole:true})}),h("span",{class:"muted small"},"듣기")),
   p.ko?h("p",{class:"muted small",style:"margin:2px 0"},p.ko):null,p.ch?h("p",{class:"small",style:"margin:2px 0"},h("b",{},"바뀐 점 "),p.ch):null)}
+/* ---- step model answer (스텝 모범답안): beside the polished answer, the learner's own story rebuilt in the exam's 4 steps.
+   Step 3 may carry a twist where it fits: an earlier bad time or a different view, then how it was overcome or the mind
+   changed (the feeling or opinion clearly moves). Never in role-plays 11 and 12. Parts the answer lacked are marked "add". */
+const STEP_PLAN={
+  intro:{ko:["나는 누구","회사·업무","가족·생활","요즘 관심사·마무리"],en:["who I am: name, age group, what I do","my company and my job, concretely","my family and daily life","what I'm into these days, as a short closing"],t3:"예전과 달라진 생활",tw:"how my life used to be harder or different, then what changed and how I feel about it now"},
+  desc:{ko:["한 줄 답","특징·디테일","내가 즐기는 점","지금 느낌·마무리"],en:["answer directly: what or where it is","what it is like: features and details","what I do or enjoy there","close with how I feel about it now and why"],t3:"반전 → 극복·생각 변화",tw:"a time I didn't like it or a bad experience with it, then how I got over it or changed my mind"},
+  routine:{ko:["언제·얼마나 자주","순서대로","디테일·좋은 점","마무리"],en:["when and how often","what I do, step by step (first, then, after that)","a detail or what I like about it","a short closing: why it matters to me"],t3:"반전 → 극복·생각 변화",tw:"a time it went badly or I used to do it differently, then what changed and how I feel now"},
+  exp:{ko:["언제·어디서·누구와","무슨 일이 있었나","특별한 순간·내 반응","결과·느낀 점"],en:["set the scene: when, where, with whom (past tense)","what happened","the special moment and my reaction","how it ended and what I learned or feel now"],t3:"반전 → 극복·생각 변화",tw:"the problem or negative moment, then how I dealt with it, and how my feeling changed"},
+  cmp:{ko:["한 줄 답","예전 (또는 A)","지금 (또는 B)·이유","내 생각·마무리"],en:["answer directly: how it has changed, or how the two differ","the past (or A) with a concrete example","now (or B) with a concrete example and the reason","my own view, as a closing"],t3:"지금 · 생각이 바뀐 계기",tw:"now (or B), including what I disliked or doubted at first and what changed my mind"},
+  issue:{ko:["이슈와 내 입장","이유·예시 1","이유·예시 2","결론·전망"],en:["the issue in a sentence or two and my position","a first reason with an example","a second reason with an example","conclusion and what should happen next"],t3:"예전 생각 → 바뀐 계기",tw:"how I used to see it differently, then what changed my mind"},
+  rpq:{ko:["인사·상황","질문 1–2개","질문 3–4개","감사·마무리"],en:["greet and explain the situation (who I am, why I'm calling or asking)","the first one or two questions","two more questions","thank them and close"]},
+  rps:{ko:["문제 알리기","자세한 설명","대안 2–3개","확인·마무리"],en:["explain the problem politely","the details of the problem","two or three alternatives","ask them to confirm, thank and close"]},
+  gen:{ko:["한 줄 답","디테일","예시·이야기","마무리"],en:["answer the question directly","details","an example or a short story","a short closing"],t3:"반전 → 극복·생각 변화",tw:"an earlier bad time or a different view, then how it changed"}};
+const stepType=k=>{k=String(k||"");if(/자기소개/.test(k))return "intro";if(/롤플레이/.test(k))return /질문/.test(k)?"rpq":/문제|해결/.test(k)?"rps":"exp";
+  if(/이슈|의견/.test(k))return "issue";if(/비교|변화/.test(k))return "cmp";if(/고난도/.test(k))return "issue";if(/습관|루틴/.test(k))return "routine";if(/경험/.test(k))return "exp";if(/묘사/.test(k))return "desc";return "gen"};
+const STEP_TY={intro:"self-introduction",desc:"description",routine:"routine / habit",exp:"experience (a story in the past)",cmp:"comparison (past vs now, or A vs B)",issue:"social issue / opinion",rpq:"role-play: asking questions",rps:"role-play: solving a problem",gen:"general"};
+// a reply item → the stored step answer (exactly 4 steps, each with sentences), or null to ask again
+function stpClean(a,ty){const st=Array.isArray(a&&a.steps)?a.steps:[];if(st.length!==4)return null;
+  const steps=st.map(x=>({add:!!(x&&x.add),s:(Array.isArray(x&&x.s)?x.s:[]).map(y=>({en:String(y&&y.en||"").trim(),ko:String(y&&y.ko||"").trim()})).filter(y=>y.en)}));
+  if(steps.some(x=>!x.s.length))return null;return {ty,tw:!!(a.tw&&STEP_PLAN[ty].tw),steps,ch:String(a.changes||a.ch||""),at:Date.now()}}
+let STPJOB=null;
+async function stepMake(l0,btn){if(!sample)return 0;const live=()=>S.log.find(x=>x.kind===l0.kind&&x.ts===l0.ts)||l0;let L=live();const pq=(L.pq||[]);
+  const todo=pq.map((x,i)=>x&&!x.sk&&x.a&&x.a.trim().length>20&&!x.stp?i:-1).filter(i=>i>=0);if(!todo.length)return 0;
+  if(STPJOB&&STPJOB.ts===l0.ts){toast("이미 만들고 있어요");return 0}const job={ts:l0.ts};STPJOB=job;
+  const tyOf=i=>stepType(((L.perq||[]).find(p=>p&&+p.n===i+1)||{}).kind||"");
+  const groups=[];for(let i=0;i<todo.length;i+=4)groups.push(todo.slice(i,i+4));
+  const upd=(k,re)=>{job.label="스텝 모범답안 만드는 중 "+k+"/"+groups.length+(re?" · 빠진 문항 다시":"")+"…";if(btn&&btn.isConnected){btn.disabled=true;btn.textContent="⏳ "+job.label}document.querySelectorAll('[data-lecprog="'+l0.ts+'"]').forEach(el=>{el.textContent=el.tagName==="BUTTON"?"⏳ "+job.label:job.label})};
+  const ask=async(qs,label)=>{const nums=qs.map(i=>i+1);
+      const p=`You are an OPIc speaking coach. For each question below, write a model answer for this learner at ${tgt()} level, organized in exactly 4 steps (the plan is given for each question).
+- Tell the LEARNER'S OWN story: keep the situation, people, places, facts and opinions from the learner's answer, in good, exam-ready order. Where a step needs something the answer does not have, fill it in from the learner profile or with a small realistic detail that fits the learner's life, and set "add": true on that step. Never replace the learner's story with a different one.
+- Natural spoken English, first person, contractions OK. No memorized-sounding stock openers or closers; do not repeat the question word for word.
+- Length: ${spec().words} words in total (role-plays: about 90-130 words); 2-3 sentences per step.
+- Step 3 twist: only for questions marked "TWIST ok", and only when it sounds natural for that question. Something that used to be bad or different (a past negative experience, a time it went wrong, or what I used to think), then how I got over it or what changed my mind, so the feeling or opinion clearly changes (e.g. frustrated → relieved, skeptical → convinced). Past tense for the past part, present tense for now. If it would sound forced, write the normal Step 3 and set "tw": false. Questions marked "no twist" never get it.
+- Each step: its sentences as pairs {"en","ko"}; "ko" is a natural Korean translation of that one sentence.
+- "changes": one Korean line on how it differs from the learner's answer (what was reordered or added).
+
+Learner profile (only to fill gaps; never mention places or events that appear only here unless a step needs them): ${profileText()}
+
+${qs.map(i=>{const x=pq[i],ty=tyOf(i),pl=STEP_PLAN[ty];return `Q${i+1} — ${STEP_TY[ty]}; ${pl.tw?"TWIST ok":"no twist"}
+Step plan: ${pl.en.map((e,k)=>(k+1)+") "+e+(k===2&&pl.tw?" (or, with the twist: "+pl.tw+")":"")).join(" · ")}
+Question: ${x.q||""}
+Learner's answer: ${(x.a||"").slice(0,2200)}${(x.fx||[]).length?"\nKnown corrections: "+x.fx.map(f=>f.o+" → "+f.b).join(" | "):""}`}).join("\n\n")}
+
+Write one item for each question above (${nums.map(x=>"Q"+x).join(", ")}), in this order. "n" is the question number as written (Q${nums[0]} → ${nums[0]}), not the position in this list.
+Reply with ONLY JSON: {"answers":[{"n":${nums[0]},"tw":true,"steps":[{"add":false,"s":[{"en":"...","ko":"..."}]},{"add":false,"s":[{"en":"...","ko":"..."}]},{"add":true,"s":[{"en":"...","ko":"..."}]},{"add":false,"s":[{"en":"...","ko":"..."}]}],"changes":"한국어 한 줄"}]} — exactly 4 steps in each; no double quotes inside strings.`;
+      const r=await aiRetry(()=>sample.json(p,{cache:false}),label);L=live();
+      const list=Array.isArray(r)?r:(r&&(r.answers||r.items))||[];const m=aiMatch(list,nums);
+      if(r&&r._cut){const lastItem=list[list.length-1];for(const [k,v] of m)if(v===lastItem)m.delete(k)}
+      const saved=[];for(const [num,a] of m){const i=num-1;if(!qs.includes(i)||!L.pq[i])continue;const st=stpClean(a,tyOf(i));if(st){L.pq[i].stp=st;saved.push(i)}}
+      if(saved.length){L.detAt=Math.max(L.detAt||0,Date.now());save()}
+      audLog.push(label+": "+nums.map(x=>"Q"+x).join(",")+" → "+saved.length+"개 저장"+(saved.length<qs.length?" (응답 "+list.length+"개"+(r&&r._cut?", 끝 잘림":"")+")":""));
+      return saved};
+  let n=0;try{for(let g=0;g<groups.length;g++){upd(g+1);const lb="스텝 모범답안 "+(g+1)+"/"+groups.length;
+      const got=await ask(groups[g],lb);n+=got.length;
+      const left=groups[g].filter(i=>!got.includes(i));if(left.length){upd(g+1,true);n+=(await ask(left,lb+" 빠진 문항")).length}}
+    STPJOB=null;const miss=todo.length-n;
+    toast(miss<=0?"스텝 모범답안 "+n+"개를 만들었어요 · 문항별 피드백에서 볼 수 있어요":n?"스텝 모범답안을 "+todo.length+"개 중 "+n+"개 만들었어요 · 남은 "+miss+"개는 '남은 스텝 모범답안 만들기'를 눌러 주세요":"스텝 모범답안을 만들지 못했어요 · 잠시 뒤 '스텝 모범답안 만들기'를 다시 눌러 주세요");
+    render();return n}
+  catch(e){STPJOB=null;audLog.push("스텝 모범답안 중단: "+errMsg(e));toast("스텝 모범답안을 만들지 못했어요: "+errMsg(e)+" · 다시 누르면 남은 것만 만들어요");render();return n}}
+// one button for what is missing of the two model answers (the polished one and the step one), Claude only
+function modelBtn(l0){if(!CLAUDE_ONLY()||recBusy(l0.ts))return null;const pq=l0.pq||[];if(!pq.some(x=>x&&x.fx))return null;
+  const nP=pq.some(x=>x&&x.a&&x.a.trim().length>20&&!x.pol),nS=pq.some(x=>x&&!x.sk&&x.a&&x.a.trim().length>20&&!x.stp);if(!nP&&!nS)return null;
+  const any=f=>pq.some(x=>x&&x[f]);const lab=nP&&nS?(any("pol")||any("stp")?"✨ 남은 모범답안 만들기":"✨ 모범답안 만들기 (다듬은 답변 + 스텝)"):nP?(any("pol")?"✨ 남은 답변 다듬기":"✨ 내 답변 다듬은 모범답안 만들기"):(any("stp")?"🪜 남은 스텝 모범답안 만들기":"🪜 스텝 모범답안 만들기");
+  return h("button",{class:"btn sm",onclick:async e=>{const b=e.currentTarget;const L=()=>S.log.find(y=>y.ts===l0.ts)||l0;if(nP)await polishMake(L(),b);if(nS)await stepMake(L(),b)}},lab)}
+function stpBox(x){const p=x&&x.stp;if(!p||!(p.steps||[]).length)return null;const pl=STEP_PLAN[p.ty]||STEP_PLAN.gen;
+  const all=p.steps.flatMap(st=>(st.s||[]).map(y=>y.en)).join(" ");
+  return h("details",{class:"stpbox",style:"margin-top:4px;border-left:3px solid var(--accent);padding-left:8px"},h("summary",{class:"small",style:"font-weight:600;color:var(--accent)"},"🪜 스텝 모범답안"+(p.tw?" · 반전 포함":"")),
+    p.steps.some(st=>st.add)?h("p",{class:"muted small",style:"margin:6px 0 0"},"'추가'는 내 답변에 없어서 채운 단계예요."):null,
+    ...p.steps.map((st,k)=>{const lab=k===2&&p.tw&&pl.t3?pl.t3:(pl.ko[k]||"");return h("div",{class:"stp-step",style:"margin-top:8px"},
+      h("div",{class:"row",style:"align-items:center;gap:6px;flex-wrap:nowrap"},h("span",{class:"chip"},"Step "+(k+1)),h("b",{class:"small grow"},lab),st.add?h("span",{class:"chip warn"},"추가"):null,spkBtn((st.s||[]).map(y=>y.en).join(" "))),
+      ...(st.s||[]).map(y=>h("div",{style:"margin:4px 0 0"},h("p",{class:"en",style:"margin:0;line-height:1.55"},y.en),y.ko?h("p",{class:"muted small",style:"margin:0"},y.ko):null)))}),
+    h("div",{class:"row",style:"align-items:center;gap:6px;margin-top:8px"},h("button",{class:"spk","aria-label":"전체 듣기",title:"전체 듣기",html:SPK_ICON,onclick:e=>speak(all,{btn:e.currentTarget,whole:true})}),h("span",{class:"muted small"},"전체 듣기")),
+    p.ch?h("p",{class:"small",style:"margin:4px 0 0"},h("b",{},"바뀐 점 "),p.ch):null)}
 // back in front after the app was frozen mid-step (screen off / other app): the pending request is dead, continue from the saved steps
 document.addEventListener("visibilitychange",()=>{if(!LECJOB)return;if(document.hidden){LECJOB.hiddenAt=Date.now();if(LECJOB.onHide)LECJOB.onHide();return}
   if(LECJOB.hiddenAt&&Date.now()-LECJOB.hiddenAt>8000){const rec=S.log.find(x=>x.ts===LECJOB.ts);LECJOB=null;if(rec&&!rec.lec)setTimeout(()=>{toast("끊겼던 음성 강의를 이어서 만들어요");lectureMake(rec).then(()=>unitsFromMock()).catch(()=>{})},800)}else LECJOB.hiddenAt=0});
@@ -2716,7 +2795,7 @@ async function lecturePlay(l0,from){const lec=l0.lec;if(!lec)return;const fromLi
   if(player.on)playerStop();player.items=lec.secs.slice(from).map((x,i)=>({kind:"L",label:"🎧 "+(x.title||("파트 "+(from+i+1))),en:"",ko:"",parts:x.parts}));player.lecture=lec.title;player.src="lecture";player.lecN=0;if(player.opts.mode!=="lecture"){player.opts.mode="lecture";try{localStorage.setItem("opic30_player",JSON.stringify(player.opts))}catch(e){}}
   player.loop=0;player.busy=false;player.on=true;player.paused=false;player.i=0;player.segs=[];player.si=0;ttsStop();wakeLock(true);keepAlive(true);playerStep();mediaSession();renderMini();toast("강의 재생: "+lec.title);if(view==="listen")render()}
 // while feedback or a lecture is being made for a record, every button for it shows that and cannot be pressed again
-let DETJOB=null;const recBusy=ts=>POLJOB&&POLJOB.ts===ts?(POLJOB.label||"내 답변 다듬는 중…"):LECJOB&&LECJOB.ts===ts?(LECJOB.label||"강의 대본 만드는 중…"):DETJOB&&DETJOB.ts===ts?(DETJOB.label||"자세한 피드백 만드는 중…"):"";
+let DETJOB=null;const recBusy=ts=>POLJOB&&POLJOB.ts===ts?(POLJOB.label||"내 답변 다듬는 중…"):STPJOB&&STPJOB.ts===ts?(STPJOB.label||"스텝 모범답안 만드는 중…"):LECJOB&&LECJOB.ts===ts?(LECJOB.label||"강의 대본 만드는 중…"):DETJOB&&DETJOB.ts===ts?(DETJOB.label||"자세한 피드백 만드는 중…"):"";
 const busyBtn=(ts,cls)=>h("button",{class:"btn sm "+(cls||""),disabled:true,"data-lecprog":String(ts)},"⏳ "+recBusy(ts));
 // where a lecture without audio yet stands: steps done, last failure
 function lecStatusLine(l){const d=l.lecDraft;const n=d?lecGroups(d.n).length+1:0;const done=d?Object.keys(d.parts||{}).length:0;const run=LECJOB&&LECJOB.ts===l.ts;
