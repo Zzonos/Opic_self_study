@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261217-000117-f0795f" data-rel="351">
+<html lang="ko" data-build="20261218-115805-c20adb" data-rel="352">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -1333,29 +1333,41 @@ try{const t=localStorage.getItem("opic30_aud");if(t)AUD.tag=t}catch(e){}
 function audEl(){if(!AUD.el){AUD.el=new Audio();AUD.el.preload="auto";
     // a pause the app did not ask for = the system interrupted (notification, call, Siri, another app)
     AUD.el.addEventListener("pause",()=>{const a=AUD.el,src=a.src;const cb=audCb;
-      if(!player.on&&cb&&src&&!a.ended&&Date.now()-(MIC.chgAt||0)<4000){setTimeout(()=>{if(audCb!==cb||a.src!==src||!a.paused||a.ended)return;a._rs=(a._rsSrc===src?a._rs||0:0)+1;a._rsSrc=src;if(a._rs>3)return;audLog.push("재생이 끊김(통화 모드 전환 등) → 이어서 재생");a.play().catch(()=>{})},450);return}
+      if(!player.on&&cb&&src&&!a.ended&&Date.now()-(MIC.chgAt||0)<4000){setTimeout(()=>{if(audCb!==cb||a.src!==src||!a.paused||a.ended||callBusy())return;a._rs=(a._rsSrc===src?a._rs||0:0)+1;a._rsSrc=src;if(a._rs>3)return;audLog.push("재생이 끊김(통화 모드 전환 등) → 이어서 재생");a.play().catch(()=>{})},450);return}
       setTimeout(()=>{if(!player.on||player.paused||player.sys||!a.paused||a.ended||a.src!==src||!src||Date.now()-(AUD.own||0)<600)return;sysPaused()},300)});
     AUD.el.addEventListener("timeupdate",()=>{const a=AUD.el;if(player.on&&a.src&&!/silence_/.test(a.src)&&a.currentTime>0){player.lastT=a.currentTime;player.lastSi=player.si;player.lastI=player.i;const it=player.items[player.i];if(it&&it.kind==="LF"&&a.currentTime>1){it.pos=a.currentTime;lecPosSave()}}});
     AUD.el.addEventListener("ended",()=>{const it=player.items[player.i];if(it&&it.kind==="LF"){try{localStorage.removeItem("oss_lecpos")}catch(e){}}});
-    AUD.el.addEventListener("playing",()=>{if(player.sys){player.sys=false;clearInterval(player.sysT);mediaSession()}})}
+    AUD.el.addEventListener("playing",()=>{if(player.sys){player.sys=false;player.call=false;clearInterval(player.sysT);mediaSession()}})}
   return AUD.el}
-function sysPaused(){player.sys=true;audLog.push("시스템이 재생을 멈춤 (알림 등)");mediaSession();
-  // the interruption is usually short: try to continue for a while (works as long as the page is still awake)
-  let n=0;clearInterval(player.sysT);player.sysT=setInterval(()=>{if(!player.sys||!player.on||player.paused||++n>8){clearInterval(player.sysT);return}sysResume(true)},1500)}
+/* A phone call (or Siri, or another app taking the sound) shows in Safari's audio session as "interrupted". While it lasts
+   nothing restarts the player by itself — not the retries below, the 4-second watchdog, or coming back to the page — and the
+   player pauses itself if the system did not. When the session leaves "interrupted", the player continues where it stopped. */
+const callBusy=()=>{try{return navigator.audioSession?.state==="interrupted"}catch(e){return false}};
+function sysPaused(){player.sys=true;if(callBusy())player.call=true;audLog.push(player.call?"전화(다른 앱 소리)로 재생이 멈춤 → 끝나면 이어서":"시스템이 재생을 멈춤 (알림 등)");mediaSession();
+  // a short interruption: try to continue for a while (works as long as the page is still awake); a call: wait for its end
+  let n=0;clearInterval(player.sysT);player.sysT=setInterval(()=>{if(!player.sys||!player.on||player.paused){clearInterval(player.sysT);return}
+    if(callBusy()){player.call=true;return}
+    if(player.call){clearInterval(player.sysT);audLog.push("통화 끝 → 이어서 재생");sysResume(true);return}
+    if(++n>8){clearInterval(player.sysT);return}sysResume(true)},1500)}
 function playingNow(){const a=AUD.el;return !!(a&&a.src&&!a.paused&&!a.ended)||(tts.ok&&speechSynthesis.speaking&&!speechSynthesis.paused)}
 function remotePlay(){if(!player.on)return;if(player.paused){playerPause();return}
   if(playingNow()&&!player.sys){mediaSession();return}
-  player.sys=false;clearInterval(player.sysT);keepAlive(true);const a=AUD.el;audLog.push("잠금화면 ▶");
+  player.sys=false;player.call=false;clearInterval(player.sysT);keepAlive(true);const a=AUD.el;audLog.push("잠금화면 ▶");
   const restart=()=>{clearTimeout(player.t);player.t=null;player.busy=false;player.tok=(player.tok||0)+1;
     if(!player.segs.length&&player.lastI===player.i&&player.items[player.i]){player.segs=buildSegs(player.items[player.i])}
     if(player.lastI===player.i&&player.lastSi!=null&&player.lastSi<player.segs.length){player.si=player.lastSi;if(player.lastT>0.5){AUD.seek={t:Math.max(0,player.lastT-0.5),until:Date.now()+15000}}}
     audLog.push("이어서: "+(player.i+1)+"번째 항목 · "+(player.si+1)+"번째 구간"+(AUD.seek?" · "+AUD.seek.t.toFixed(1)+"초부터":""));playerStep();mediaSession()};
   if(a&&a.src&&a.paused&&!a.ended&&a.currentTime>0.1&&audCb){a.play().then(()=>mediaSession()).catch(restart)}else restart()}
-function sysResume(auto){if(!player.on)return;const a=AUD.el;player.sys=false;keepAlive(true);
+function sysResume(auto){if(!player.on)return;if(auto&&callBusy()){player.sys=true;player.call=true;return}const a=AUD.el;player.sys=false;player.call=false;keepAlive(true);
   if(a&&a.src&&a.paused&&!a.ended&&a.currentTime>0.1){a.play().then(()=>{clearInterval(player.sysT);audLog.push(auto?"끼어든 소리 끝 → 자동으로 이어서":"이어서 재생");mediaSession()}).catch(()=>{player.sys=true;mediaSession()})}
   else{clearInterval(player.sysT);audLog.push("이어서 재생 (현재 문장)");playerStep();mediaSession()}}
 // Safari: the audio session reports when an interruption ends
-try{if(navigator.audioSession){navigator.audioSession.addEventListener("statechange",()=>{if(navigator.audioSession.state==="active"&&player.sys)sysResume(true)})}}catch(e){}
+try{if(navigator.audioSession){navigator.audioSession.addEventListener("statechange",()=>{const st=navigator.audioSession.state;
+  if(st==="interrupted"){if(!player.on||player.paused)return;player.call=true;if(player.sys)return;
+    // the system may let the page keep playing through the call: pause it here
+    player.sys=true;clearInterval(player.sysT);const a=AUD.el;AUD.own=Date.now();try{if(a&&a.src&&!a.paused)a.pause()}catch(e){}try{if(tts.ok&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel()}catch(e){}
+    sysPaused();return}
+  if(player.sys){audLog.push(player.call?"통화 끝 → 이어서 재생":"끼어든 소리 끝 → 이어서 재생");player.call=false;sysResume(true)}})}}catch(e){}
 async function loadManifests(){for(const t of [...Object.keys(AUD.tags),"ko"]){try{const r=await fetch("audio/"+t+"/manifest.json");if(r.ok)AUD.man[t]=await r.json()}catch(e){}
     try{const r=await fetch("audio/"+t+"/pack.json");if(r.ok)AUD.pk[t]=await r.json()}catch(e){}}
   AUD.ready=true;if(!AUD.man[AUD.tag]){AUD.tag=Object.keys(AUD.man).find(t=>t!=="ko")||"off"}
@@ -2992,7 +3004,7 @@ function keepAlive(on){try{if(!keep){keep=new Audio(KEEP_URI);keep.loop=true;kee
 function mediaSession(){if(!("mediaSession" in navigator))return;try{const it=player.items[player.i]||{};
   navigator.mediaSession.metadata=new MediaMetadata({title:(it.en||"OSS").slice(0,80),artist:it.label||"OSS 무한 재생",album:"OSS · Opic Self Study"});
   navigator.mediaSession.playbackState=(player.paused||player.sys)?"paused":"playing";
-  const H={play:remotePlay,pause:()=>{if(player.sys){player.sys=false;clearInterval(player.sysT)}if(!player.paused)playerPause()},nexttrack:playerNext,previoustrack:playerPrev,stop:playerStop};
+  const H={play:remotePlay,pause:()=>{if(player.sys){player.sys=false;player.call=false;clearInterval(player.sysT)}if(!player.paused)playerPause()},nexttrack:playerNext,previoustrack:playerPrev,stop:playerStop};
   for(const k in H){try{navigator.mediaSession.setActionHandler(k,H[k])}catch(e){}}}catch(e){}}
 
 /* ============ INFINITE PLAYER ============ */
@@ -3025,8 +3037,8 @@ function savedPos(){try{const p=JSON.parse(localStorage.getItem("opic30_pos")||"
 function playerStart(resume){PLAYTOK++;bunReset();try{localStorage.removeItem("oss_lecpos")}catch(e){}player.lecture=null;player.lecTs=null;player.src=player.opts.mode;clearTimeout(player.t);player.t=null;player.tok=(player.tok||0)+1;if(!resume&&player.opts.mode==="sent")player.opts.uonly="";if(!tts.ok&&!Object.keys(AUD.man).length){toast("이 브라우저는 음성 재생을 지원하지 않아요");return}
   const pos=resume===true?savedPos():null;player.items=pos?pos.items:buildPlaylist();if(!player.items.length){toast("재생할 항목이 없어요. 아래에서 내용을 선택하세요");return}
   player.loop=0;player.busy=false;player.on=true;player.paused=false;player.i=pos?pos.i:0;player.segs=pos?buildSegs(player.items[pos.i]):[];player.si=pos?Math.min(pos.si,Math.max(0,player.segs.length-1)):0;ttsStop();wakeLock(true);keepAlive(true);playerStep();mediaSession();renderMini();if(view==="listen")render()}
-function playerStop(){bunReset();player.lecture=null;player.lecTs=null;player.src=null;try{localStorage.removeItem("opic30_pos")}catch(e){}player.sys=false;clearInterval(player.sysT);player.on=false;player.paused=false;clearTimeout(player.t);player.t=null;ttsStop();wakeLock(false);keepAlive(false);try{navigator.mediaSession.playbackState="none"}catch(e){}renderMini();if(view==="listen")render()}
-function playerPause(){if(!player.on)return;player.sys=false;clearInterval(player.sysT);player.paused=!player.paused;clearTimeout(player.t);player.t=null;if(player.paused){audStop();if(tts.ok)speechSynthesis.cancel();keepAlive(false)}else{keepAlive(true);playerStep()}mediaSession();renderMini();if(view==="listen")ppUpd()}
+function playerStop(){bunReset();player.lecture=null;player.lecTs=null;player.src=null;try{localStorage.removeItem("opic30_pos")}catch(e){}player.sys=false;player.call=false;clearInterval(player.sysT);player.on=false;player.paused=false;clearTimeout(player.t);player.t=null;ttsStop();wakeLock(false);keepAlive(false);try{navigator.mediaSession.playbackState="none"}catch(e){}renderMini();if(view==="listen")render()}
+function playerPause(){if(!player.on)return;player.sys=false;player.call=false;clearInterval(player.sysT);player.paused=!player.paused;clearTimeout(player.t);player.t=null;if(player.paused){audStop();if(tts.ok)speechSynthesis.cancel();keepAlive(false)}else{keepAlive(true);playerStep()}mediaSession();renderMini();if(view==="listen")ppUpd()}
 // pause/resume only changes the play buttons — no full redraw, so the page does not flash
 function ppUpd(){const ms=document.querySelectorAll("[data-pp]");if(!ms.length){render();return}ms.forEach(b=>{b.textContent=b.dataset.pp==="m"?(player.paused?"▶ 이어서":"⏸ 일시정지"):(player.paused?"▶":"⏸")});lecMark(true)}
 // previous: like a music player — restart the current item if it is already under way, otherwise go back one item
@@ -3243,11 +3255,11 @@ setTimeout(()=>{if(WEB){/* web: hold the screen on while the mic is on or a mock
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&awakeNeeded())awakeOn()});
   setInterval(()=>{if(awakeNeeded())awakeOn();else awakeOff()},10000)},0)
 async function wakeLock(on){try{if(on){player.lock=await navigator.wakeLock?.request("screen")}else{await player.lock?.release();player.lock=null}}catch(e){}}
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"||!player.on||player.paused)return;if(player.lock===null)wakeLock(true);setTimeout(()=>{if(!player.on||player.paused)return;const a=AUD.el;const filePlaying=a&&!a.paused&&!a.ended&&a.src;if(filePlaying||(tts.ok&&speechSynthesis.speaking)||player.t||player.busy)return;if(audDone())return;
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"||!player.on||player.paused)return;if(player.lock===null)wakeLock(true);setTimeout(()=>{if(!player.on||player.paused||callBusy())return;const a=AUD.el;const filePlaying=a&&!a.paused&&!a.ended&&a.src;if(filePlaying||(tts.ok&&speechSynthesis.speaking)||player.t||player.busy)return;if(audDone())return;
     if(a&&a.src&&a.paused&&!a.ended&&a.currentTime>0.2){audLog.push("복귀: 멈춘 지점부터 이어서");a.play().catch(()=>{playerStep()});return}
     audLog.push("복귀: 현재 문장 다시");playerStep()},800)});
 // watchdog: if speech silently died (common after screen lock), restart the current sentence
-setInterval(()=>{if(!player.on||player.paused||player.t||player.busy)return;if(audDone())return;const a=AUD.el;const filePlaying=a&&!a.paused&&!a.ended&&a.src;if(a&&a.src&&a.paused&&!a.ended&&a.currentTime>0.2){a.play().catch(()=>{});return}if(document.hidden&&a&&a.src&&!a.ended&&!a.paused)return;const ttsBusy=tts.ok&&(speechSynthesis.speaking||speechSynthesis.pending);if(!filePlaying&&!ttsBusy){audLog.push("감시: 현재 문장 다시");playerStep()}},4000);
+setInterval(()=>{if(!player.on||player.paused||player.sys||player.t||player.busy||callBusy())return;if(audDone())return;const a=AUD.el;const filePlaying=a&&!a.paused&&!a.ended&&a.src;if(a&&a.src&&a.paused&&!a.ended&&a.currentTime>0.2){a.play().catch(()=>{});return}if(document.hidden&&a&&a.src&&!a.ended&&!a.paused)return;const ttsBusy=tts.ok&&(speechSynthesis.speaking||speechSynthesis.pending);if(!filePlaying&&!ttsBusy){audLog.push("감시: 현재 문장 다시");playerStep()}},4000);
 const MI={prev:'<svg viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M19 5 9 12l10 7z" fill="currentColor"/></svg>',next:'<svg viewBox="0 0 24 24"><path d="M18 5v14"/><path d="M5 5l10 7-10 7z" fill="currentColor"/></svg>',play:'<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>',pause:'<svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/></svg>',stop:'<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>',
   first:'<svg viewBox="0 0 24 24"><path d="M3 5v14"/><path d="M13 5 5 12l8 7z" fill="currentColor"/><path d="M21 5l-8 7 8 7z" fill="currentColor"/></svg>',last:'<svg viewBox="0 0 24 24"><path d="M21 5v14"/><path d="M11 5l8 7-8 7z" fill="currentColor"/><path d="M3 5l8 7-8 7z" fill="currentColor"/></svg>'};
 function renderMini(){const m=$("#mini");if(!player.on){m.hidden=true;return}m.hidden=false;m.classList.toggle("lec",!!player.lecture);const it=player.items[player.i]||{};
