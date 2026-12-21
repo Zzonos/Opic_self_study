@@ -2831,7 +2831,7 @@ async function lecGoNext(){const n=lecNext(player.opts.lorder==="rand");try{loca
   if(!(WEB&&TTS_URL)){lecturePlay(n,0);return}
   const tok=player.tok=(player.tok||0)+1;player.busy=true;const f=await fillWait(lectureFile(n.lec),tok,90000);player.busy=false;if(!player.on||tok!==player.tok)return;if(!f){lecturePlay(n,0);return}
   player.lecTs=n.lec.ts;player.lecture=n.lec.title;player.lecN=0;player.items=[{kind:"LF",label:"🎧 "+n.lec.title,en:"",ko:"",src:f.url,chapters:f.chapters,lines:f.lines,dur:f.dur,start:0}];
-  player.i=0;player.segs=[];player.si=0;playerStep();mediaSession();renderMini();if(view==="listen"&&!document.hidden)render();toast("다음 강의: "+n.lec.title)}
+  player.i=0;player.segs=[];player.si=0;playerStep();mediaSession();renderMini();listenRedraw();toast("다음 강의: "+n.lec.title)}
 function lecRestart(){const c=lecCur();try{localStorage.removeItem("oss_lecpos")}catch(e){}if(c)lecturePlay(c,0)}
 let PLAYTOK=0;
 async function lecturePlay(l0,from){const lec=l0.lec;if(!lec)return;const fromList=from===undefined;from=from||0;const myTok=++PLAYTOK;
@@ -3024,6 +3024,11 @@ function advTopic(){return {id:"adv",en:"Advanced",ko:"Advanced (14–15번)",qs
 function modelTopics(){return [...TOPICS,advTopic()].filter(t=>allQs(t).some(q=>myModel(q)))}
 // the listen tab the current playback was started from: switching tabs only changes what is shown, never what is playing
 const ownTab=()=>player.on&&player.src===player.opts.mode;
+// the 듣기 screen marks what is playing. When that changes while the app is in the background (next lecture, next unit, ⏮/⏭ on the
+// lock screen), the screen is not drawn then — it is drawn as soon as the app is back on screen.
+const LSTALE={on:false};
+function listenRedraw(){if(view!=="listen")return;if(document.hidden){LSTALE.on=true;return}render()}
+document.addEventListener("visibilitychange",()=>{if(document.hidden||!LSTALE.on)return;LSTALE.on=false;if(view==="listen")render()});
 function buildPlaylist(){const o=Object.assign({},player.opts,{mode:player.src||player.opts.mode});const items=[];if(o.mode==="sent")return unitPlaylist();
   if(o.mode==="model"){const sel=o.mtopics||[];for(const t of modelTopics().filter(t=>!sel.length||sel.includes(t.id)))allQs(t).forEach(q=>{const m=myModel(q);if(!m)return;
       items.push({kind:"A",label:t.en+" · "+QT[q.t]+" · 모범답안",en:m,ko:"",ex:"",q:o.withQ?{en:q.q,ko:q.k||"",key:qKey(t,q)}:null})});
@@ -3056,8 +3061,8 @@ function playerKick(){setTimeout(()=>{if(!player.on||player.paused||callBusy())r
   if(a&&a.src&&audCb&&!a.ended&&!AUD.pend){sysPause("iphone","이동 직후 멈춤");return}
   ptrace("끊김 복구: 이동 후 소리가 시작되지 않아 다시");playerStep()},1500)}
 function playerPrev(){if(!player.on)return;player.items.forEach(x=>{if(x)x._n=0});if((player.items[player.i]||{}).kind==="LF"){lecSeek(-1);return}clearTimeout(player.t);player.t=null;audSoftStop();if(tts.ok&&speechSynthesis.speaking)speechSynthesis.cancel();ptrace("⏮ 이전");
-  if(player.si<=1&&!player.loop&&player.items.length>1)player.i=(player.i-1+player.items.length)%player.items.length;player.loop=0;player.segs=[];player.si=0;player.paused=false;player.sys=null;playerStep();playerKick();renderMini();if(view==="listen"&&!document.hidden)render()}
-function playerNext(){player.loop=0;if(!player.on)return;player.items.forEach(x=>{if(x)x._n=0});if((player.items[player.i]||{}).kind==="LF"){lecSeek(1);return}clearTimeout(player.t);player.t=null;audSoftStop();if(tts.ok&&speechSynthesis.speaking)speechSynthesis.cancel();ptrace("⏭ 다음");player.i=(player.i+1)%player.items.length;player.segs=[];player.si=0;player.paused=false;player.sys=null;playerStep();playerKick();renderMini()}
+  if(player.si<=1&&!player.loop&&player.items.length>1)player.i=(player.i-1+player.items.length)%player.items.length;player.loop=0;player.segs=[];player.si=0;player.paused=false;player.sys=null;playerStep();playerKick();renderMini();listenRedraw()}
+function playerNext(){player.loop=0;if(!player.on)return;player.items.forEach(x=>{if(x)x._n=0});if((player.items[player.i]||{}).kind==="LF"){lecSeek(1);return}clearTimeout(player.t);player.t=null;audSoftStop();if(tts.ok&&speechSynthesis.speaking)speechSynthesis.cancel();ptrace("⏭ 다음");player.i=(player.i+1)%player.items.length;player.segs=[];player.si=0;player.paused=false;player.sys=null;playerStep();playerKick();renderMini();listenRedraw()}
 function silenceSegs(sec){const out=[];let left=Math.floor(sec+0.001);for(const d of [20,10,5,3,2,1]){while(left>=d){out.push({t:"file",src:"audio/silence_"+d+".mp3",rate:1});left-=d}}const frac=Math.round((sec-Math.floor(sec+0.001))*1000);if(frac>=100)out.push({t:"wait",ms:frac});return out}
 const koR=()=>Math.min(1.5,Math.max(0.8,+player.opts.koRate||1.2));
 function buildSegs(it){const o=player.opts;const segs=[];
@@ -3153,7 +3158,7 @@ async function bunPlay(){const tok=player.tok=(player.tok||0)+1;const i=player.i
   if(B.to+1<player.items.length)setTimeout(()=>{if(player.on&&player.bun===B)bunGet(B.to+1,180)},1500)}
 function bunEnd(B,tok){if(!player.on||player.paused||tok!==player.tok)return;player.tok++;
   if(B.items===player.items){player.i=B.to+1;if(player.i>=player.items.length){player.i=0;player.items=buildPlaylist();bunReset()}}
-  player.loop=0;player.segs=[];player.si=0;if(view==="listen"&&!document.hidden)render();playerStep()}
+  player.loop=0;player.segs=[];player.si=0;listenRedraw();playerStep()}
 const natHas=sn=>!!NAT.urls[(AUD.tag==="f"?"f":"m")+"/"+txtHash(sn)];
 function playerSkipItem(){player.skipN=(player.skipN||0)+1;audLog.push("녹음 안 된 문장 → 항목 건너뜀");
   player.loop=0;player.i=(player.i+1)%player.items.length;player.si=0;
@@ -3181,7 +3186,7 @@ function playerStep(){if(!player.on||player.paused)return;const it=player.items[
       player.busy=true;fillWait(Promise.all(need.map(t=>natUrl(t).catch(()=>null))).then(a=>a.every(Boolean)||null),tok,8000).then(ok=>{player.busy=false;if(!player.on||player.paused||tok!==player.tok)return;if(!ok){fail();return}player.skipN=0;playerStep()});return}
     player.skipN=0;renderMini();mediaSession();if(view==="listen")updateNow()}
   if(player.si>=player.segs.length&&it.unit){it._n=(it._n||0)+1;const rep=unitRep();if(rep===0||it._n<rep){player.segs=[];player.si=0;if(view==="listen")updateNow();playerStep();return}
-    it._n=0;player.loop=0;player.i=(player.i+1)%player.items.length;player.segs=[];player.si=0;if(player.i===0)player.items=buildPlaylist();if(view==="listen"&&!document.hidden)render();playerStep();return}
+    it._n=0;player.loop=0;player.i=(player.i+1)%player.items.length;player.segs=[];player.si=0;if(player.i===0)player.items=buildPlaylist();listenRedraw();playerStep();return}
   if(player.si>=player.segs.length&&it.kind==="LF"&&it.partial){const go=()=>{const nv=it.nextVer;const pos=it.dur;Object.assign(it,{src:nv.url,chapters:nv.chapters,lines:nv.lines,dur:nv.dur,partial:!!nv.partial,miss:nv.miss,start:pos,pos:0});it.nextVer=null;player.segs=[];player.si=0;audLog.push("강의 이어 붙이기 "+Math.round(pos)+"초부터");playerStep()};
     if(it.nextVer){go();return}const tok=player.tok=(player.tok||0)+1;player.busy=true;toast("뒷부분 음성을 준비하고 있어요 · 잠시 후 이어서 나와요");
     fillWait(new Promise(res=>{const t=setInterval(()=>{if(it.nextVer||!player.on){clearInterval(t);res(true)}},500)}),tok,180000).then(ok=>{player.busy=false;if(!player.on||tok!==player.tok)return;if(it.nextVer)go();else{toast("뒷부분 음성을 준비하지 못했어요");playerStop()}});return}
@@ -3441,7 +3446,7 @@ function vPlayer(){const o=player.opts;o.mtopics=o.mtopics||[];const saveO=()=>{
     h("div",{class:"note"},"연습에서 AI 평가를 받을 때 내가 말한 이야기를 목표 레벨로 다듬어 준 모범답안이에요. 질문마다 가장 최근 것만 들어가고, 같은 질문을 다시 연습하면 새 모범답안으로 바뀝니다.")];
   // 음성 강의: every mock test that has a lecture, newest first; pick one to play. Tests without one can get one here.
   const mocks=S.log.filter(l=>l.kind==="mock"&&((l.pq||[]).length||l.lec)).slice().reverse();const withL=mocks.filter(l=>l.lec),noL=mocks.filter(l=>!l.lec&&(l.pq||[]).length).slice(0,5);
-  const lecRow=l=>{const playing=ownTab()&&player.lecture===l.lec.title;return h("div",{class:"li",style:"flex-direction:column;align-items:stretch;gap:4px"+(playing?";border-color:var(--accent)":"")},
+  const lecRow=l=>{const playing=ownTab()&&(player.lecTs!=null?player.lecTs===l.lec.ts:player.lecture===l.lec.title);return h("div",{class:"li",style:"flex-direction:column;align-items:stretch;gap:4px"+(playing?";border-color:var(--accent)":"")},
     h("div",{class:"row"},h("button",{...(playing?{"data-pp":"s"}:{}),class:"btn sm "+(playing?"":"primary"),onclick:()=>{if(playing)playerPause();else lecturePlay(l)}},playing?(player.paused?"▶":"⏸"):"▶"),h("span",{class:"grow small",style:"font-weight:600"},l.lec.title),h("span",{class:"muted small"},"약 "+lectureMins(l.lec)+"분")),
     h("span",{class:"muted small"},l.date+" · "+(l.title||"모의시험")+(l.lvRaw||l.level?" · "+(l.lvRaw||l.level):"")+(WEB?" · ":""),WEB?h("span",{"data-lecready":lecKey(l.lec)},LECBG.ready[lecKey(l.lec)]?"🔊 음성 준비됨":"음성 준비 전"):null),
     h("details",{},h("summary",{class:"small"},"파트 고르기"),...l.lec.secs.map((x,i)=>h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"btn sm ghost",onclick:()=>lecturePlay(l,i)},"▶"),h("span",{class:"small"},(i+1)+". "+x.title)))),
