@@ -32,9 +32,9 @@
    {"t":"exp","q":"Tell me about a time something funny or embarrassing happened while you were singing.","k":"노래하다가 재미있거나 창피한 일이 있었던 때에 대해 말해 주세요."}
   ],
   "soccer": [
-   {"t":"desc","q":"Describe the place where you usually play. What does it look like, and what facilities are there?","k":"보통 경기하는 장소를 묘사해 주세요. 어떻게 생겼고 어떤 시설이 있나요?"},
-   {"t":"exp","q":"Tell me about a time you got hurt or had a problem while playing. What happened?","k":"경기하다가 다치거나 문제가 생겼던 때에 대해 말해 주세요. 무슨 일이 있었나요?"},
-   {"t":"routine","q":"How do you and your teammates usually organize a game? Tell me how you decide the time, place, and teams.","k":"팀원들과 보통 경기를 어떻게 준비하나요? 시간, 장소, 팀을 어떻게 정하는지 말해 주세요."},
+   {"t":"desc","q":"Describe the place where you usually play soccer. What does it look like, and what facilities are there?","k":"보통 축구하는 장소를 묘사해 주세요. 어떻게 생겼고 어떤 시설이 있나요?"},
+   {"t":"exp","q":"Tell me about a time you got hurt or had a problem while playing soccer. What happened?","k":"축구하다가 다치거나 문제가 생겼던 때에 대해 말해 주세요. 무슨 일이 있었나요?"},
+   {"t":"routine","q":"How do you and your teammates usually organize a soccer game? Tell me how you decide the time, place, and teams.","k":"팀원들과 보통 축구 경기를 어떻게 준비하나요? 시간, 장소, 팀을 어떻게 정하는지 말해 주세요."},
    {"t":"compare","q":"How has the way people enjoy team sports in your country changed over the years?","k":"당신 나라에서 사람들이 팀 스포츠를 즐기는 방식은 수년 동안 어떻게 바뀌었나요?"}
   ],
   "work": [

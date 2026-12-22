@@ -604,7 +604,24 @@ const b64u=b=>{const u=new Uint8Array(b);let bin="";for(let i=0;i<u.length;i+=0x
 const unb64u=t=>{t=t.replace(/-/g,"+").replace(/_/g,"/");t+="=".repeat((4-t.length%4)%4);const bin=atob(t);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u};
 // one-time: practice re-analyses made with v298 were skipped by the web merge; mark them changed so the next '웹으로 통합' carries them again
 function fixPracRegrade(){if(S.pracFix299)return;S.pracFix299=true;const now=Date.now();for(const l of S.log)if(l&&l.kind==="practice"&&l.regAt&&!l.detAt)l.detAt=now}
-function markSent(){const t=Date.now();if(S.rsFrom){delete S.rsFrom;delete S.rsN}if(S.rsPhr)delete S.rsPhr;S.syncHist=[...(S.syncHist||[]),S.syncedAt||t].filter(Boolean).slice(-3);S.syncedAt=t;S.syncFull=false}
+function markSent(){const t=Date.now();if(S.rsFrom){delete S.rsFrom;delete S.rsN}if(S.rsPhr)delete S.rsPhr;S.syncHist=[...(S.syncHist||[]),S.syncedAt||t].filter(Boolean).slice(-3);S.syncedAt=t;S.syncFull=false;delete S.syncCleanAt;S.syncFp=syncFp(true)}
+/* has anything the web needs changed since the last completed send? One fingerprint of the learning data: records (with their feedback,
+   lectures, model answers and notes), deletions, scripts, examples, model answers, cards, own expressions, profile, units, phrases,
+   drill progress, the analysis. Routine ticks and usage time do not count. */
+let SYNCFP={v:-1,fp:""};
+function syncFp(fresh){if(!fresh&&SYNCFP.v===stVer)return SYNCFP.fp;
+  const lg=S.log.map(l=>[logKey(l),l.ts||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0,(l.pq||[]).map(x=>x?[x.pol&&x.pol.at||0,x.stp&&x.stp.at||0]:0)]);
+  const at=o=>Object.entries(o||{}).map(([k,v])=>[k,v&&typeof v==="object"?Math.max(v.ts||0,v.at||0,v.u||0,v.pick||0):v]);
+  const j=JSON.stringify([lg,S.del||[],at(S.scripts),at(S.samples),S.modelsAt||{},S.cards||{},S.cardsAt||{},(S.custom||[]).map(c=>[c.en,c.ko||"",c.ex||""]),S.delC||[],S.profile||{},S.profileAt||0,
+    at(S.units),at(S.unitSt),at(S.phr),at((S.drill||{}).p).filter(x=>x[1]),S.analysis&&S.analysis.ts||0,S.transAllAt||0,(S.texts||[]).length]); // drill: opening a pattern adds an untouched entry (time 0)
+  let h=2166136261;for(let i=0;i<j.length;i++){h^=j.charCodeAt(i);h=Math.imul(h,16777619)}
+  SYNCFP={v:stVer,fp:(h>>>0).toString(36)+":"+j.length};return SYNCFP.fp}
+function syncDirty(){if(!S.syncedAt||S.syncFull)return true;
+  // first look after this check came in: nothing changed since the last send → counted as sent
+  if(S.syncFp===undefined){if((S.webImportedAt||0)>S.syncedAt)S.syncCleanAt=S.webImportedAt;S.syncFp=changedCount()?"":syncFp(true)}
+  return S.syncFp!==syncFp()}
+// the web did not get the last send: undo it, so the next send carries all of it again (lecture scripts and model answers included)
+function resendLast(){const h=(S.syncHist||[]).filter(Boolean);if(h.length){S.syncedAt=h[h.length-1];S.syncHist=h.slice(0,-1)}else S.syncFull=true;delete S.syncCleanAt;S.syncFp="";save();render()}
 // one-time (v309): earlier sends could be lost (the link did not open, or an older web app ignored re-grades) — resend the last 14 days
 function resync309(){if(S.rs310||!window.claude?.use)return;S.rs310=true;S.rs309=true;S.rsFrom=Date.now()-14*864e5;S.rsN=0}
 // one-time (v342): records whose feedback was re-made with phrases went to the web without them — send those again
@@ -614,14 +631,17 @@ function syncPayload(){fixPracRegrade();resync309();resync342();if(!window.claud
   /* only what changed since the last completed send (2 minute margin); a record counts as changed when feedback, a lecture or polished answers were added */
   const hist=(S.syncHist||[]).filter(Boolean);const real=Math.min(S.syncedAt,...(hist.length?[hist[0]]:[]))-120e3;const since=Math.min(real,S.rsFrom||Infinity);const st=x=>x?(x.ts||(x.date?Date.parse(x.date):0)||0):0;
   const pick=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>st(v)>since));
+  const changed=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v&&Math.max(v.at||0,v.u||0,v.pick||0,v.ts||0)>since));
+  S.cardsAt=S.cardsAt||{};const cardsNew=Object.fromEntries(Object.entries(S.cards||{}).filter(([k])=>(S.cardsAt[k]||0)>since));
   const scripts=pick(S.scripts),samples=pick(S.samples);const models=Object.fromEntries(Object.entries(S.models||{}).filter(([q])=>((S.modelsAt||{})[q]||0)>since));
   let trans={};if((S.transAllAt||0)>since)trans=S.trans||{};else{const sents=new Set();const add=t=>splitSent(t).forEach(x=>sents.add(x));
     for(const sc of [...Object.values(scripts),...Object.values(samples)])for(const x of (sc.scripts||[]))add(x&&x.answer);for(const m of Object.values(models))add(m);
     for(const x of sents)if(S.trans[x])trans[x]=S.trans[x]}
-  /* lecture scripts and polished answers only when they changed within the last three sends; the one-time 14-day resend
+  /* lecture scripts and model answers (polished, step) only when they changed since the last send — the records themselves still
+     go again for the last three sends; the one-time 14-day resend
      carries the ratings, levels, answers and feedback — keeps the link short (a long link opens slowly in the Claude app) */
-  const big=real,slim=l=>{const x=Object.assign({},l);if(x.lec&&(x.lec.ts||0)<=big)delete x.lec;if(x.pq){let cut=0;x.pq=x.pq.map(q=>{if(!q)return q;let r=q;for(const f of ["pol","stp"])if(r[f]&&(r[f].at||0)<=big){if(r===q)r=Object.assign({},q);r[f]=undefined;cut=1}return r});if(cut)x.pqCut=1}return x};
-  return {delta:true,del:S.del||[],log:S.log.filter(l=>Math.max(l.ts||Date.parse(l.date)||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0)>real||(S.rsFrom&&(l.regAt||0)>S.rsFrom)||(S.rsPhr&&(l.phr||[]).length&&(l.detAt||0)>S.rsPhr)).map(slim),scripts,samples,models,modelsAt:S.modelsAt||{},trans,custom:S.custom,delC:S.delC||[],texts:S.texts||[],cards:S.cards,cardsAt:S.cardsAt||{},profile:S.profile,profileAt:S.profileAt||0,today:S.today,analysis:S.analysis||null,usage:S.usage||{},transVer:S.transVer||1,transAllAt:S.transAllAt||0,drill:S.drill||{p:{}},units:S.units||{},unitSt:S.unitSt||{},phr:S.phr||{},updatedAt:S.updatedAt}}
+  const big=(S.syncedAt||0)-120e3,slim=l=>{const x=Object.assign({},l);if(x.lec&&(x.lec.ts||0)<=big)delete x.lec;if(x.pq){let cut=0;x.pq=x.pq.map(q=>{if(!q)return q;let r=q;for(const f of ["pol","stp"])if(r[f]&&(r[f].at||0)<=big){if(r===q)r=Object.assign({},q);r[f]=undefined;cut=1}return r});if(cut)x.pqCut=1}return x};
+  return {delta:true,del:S.del||[],log:S.log.filter(l=>Math.max(l.ts||Date.parse(l.date)||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0)>real||(S.rsFrom&&(l.regAt||0)>S.rsFrom)||(S.rsPhr&&(l.phr||[]).length&&(l.detAt||0)>S.rsPhr)).map(slim),scripts,samples,models,modelsAt:Object.fromEntries(Object.entries(S.modelsAt||{}).filter(([q])=>q in models)),trans,custom:S.custom,delC:S.delC||[],texts:S.texts||[],cards:cardsNew,cardsAt:Object.fromEntries(Object.keys(cardsNew).map(k=>[k,S.cardsAt[k]])),profile:S.profile,profileAt:S.profileAt||0,today:S.today,analysis:S.analysis&&(S.analysis.ts||0)>since?S.analysis:null,usage:S.usage||{},transVer:S.transVer||1,transAllAt:S.transAllAt||0,drill:{p:changed((S.drill||{}).p)},units:changed(S.units),unitSt:changed(S.unitSt),phr:changed(S.phr),updatedAt:S.updatedAt}}
 function fullPayload(){return {del:S.del||[],log:S.log,scripts:S.scripts,samples:S.samples||{},models:S.models||{},modelsAt:S.modelsAt||{},trans:S.trans||{},custom:S.custom,delC:S.delC||[],texts:S.texts||[],cards:S.cards,cardsAt:S.cardsAt||{},profile:S.profile,profileAt:S.profileAt||0,today:S.today,analysis:S.analysis||null,usage:S.usage||{},transVer:S.transVer||1,transAllAt:S.transAllAt||0,drill:S.drill||{p:{}},units:S.units||{},unitSt:S.unitSt||{},phr:S.phr||{},updatedAt:S.updatedAt}}
 function packStateSync(){return "r"+b64u(new TextEncoder().encode(JSON.stringify(syncPayload())).buffer)}
 const SYNC_LIM=180000;
@@ -665,11 +685,11 @@ function webLink(label,cls,mode="s"){if(syncParts&&syncVer===stVer&&syncParts.le
   return h("a",{class:cls,href:url,"data-weblink":mode,target:"_blank",rel:"noopener",style:"text-decoration:none;white-space:nowrap",onclick:()=>{markSent();save();setTimeout(()=>toast(mode==="x"?"통합이 끝나면 '완료' 화면이 떠요. 그다음 홈 화면 앱을 열면 반영돼 있어요":"웹 앱이 열리면 로그인 후 자동으로 통합돼요"),200)}},label)}
 function syncToWeb(){try{const url=webUrl();if(!url){toast("기록이 너무 커서 링크로 못 보내요. 설정의 기록 코드를 사용해 주세요");return}
   const w=window.open(url,"_blank","noopener");markSent();save();toast(w?"웹 앱이 열리면 로그인 후 자동으로 통합돼요":"팝업이 차단됐어요. 브라우저에서 팝업을 허용해 주세요")}catch(e){toast("보내기에 실패했어요: "+(e.message||e))}}
-function unsyncedCount(){const t=S.syncedAt||0;return S.log.filter(l=>(l.ts||0)>t||(!l.ts&&t===0)).length}
+function changedCount(){const t=Math.max(S.syncedAt||0,S.syncCleanAt||0);return S.log.filter(l=>Math.max(l.ts||Date.parse(l.date)||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0)>t).length}
 function lastSyncLine(){let v="";try{v=localStorage.getItem("oss_lastsync")||""}catch(e){}if(!v)return null;const [t,...m]=v.split("|");return h("p",{class:"muted small"},"마지막 Claude 통합: "+new Date(+t).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+" · "+m.join("|"))}
-function syncCard(){if(window.claude?.use===undefined)return null;const n=unsyncedCount();
+function syncCard(){if(window.claude?.use===undefined)return null;const n=changedCount();
   return h("div",{class:"card"},h("h3",{},"웹으로 통합"),h("p",{class:"muted small"},"여기(Claude)가 기본 저장소예요. '웹으로 통합'은 웹 계정에 저장만 하고 완료 화면을 띄우고(처음 한 번은 로그인 필요), '통합하고 웹 열기'는 저장 후 웹 앱에 머물러요. 웹 → Claude 방향은 Claude가 링크 데이터를 전달하지 않아 아래 '기록 코드'로만 가능해요."),
-    h("div",{class:"row"},webLink("웹으로 통합"+(n?" (새 기록 "+n+"건)":""),"btn primary","x"),webLink("통합하고 웹 열기 →","btn","s"),syncPartsHint(),h("button",{class:"btn sm ghost",onclick:()=>{S.syncFull=true;save();toast("다음 '웹으로 통합'은 전체 기록을 보내요 (링크가 길어져요)");render()}},S.syncFull?"전체 보내기 예약됨":"전체 기록 보내기"),S.syncedAt?h("span",{class:"muted small"},"마지막 전송 "+new Date(S.syncedAt).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})):null))}
+    h("div",{class:"row"},webLink("웹으로 통합"+(n?" (바뀐 기록 "+n+"건)":""),"btn primary","x"),webLink("통합하고 웹 열기 →","btn","s"),syncPartsHint(),h("button",{class:"btn sm ghost",onclick:()=>{S.syncFull=true;save();toast("다음 '웹으로 통합'은 전체 기록을 보내요 (링크가 길어져요)");render()}},S.syncFull?"전체 보내기 예약됨":"전체 기록 보내기"),S.syncedAt?h("span",{class:"muted small"},"마지막 전송 "+new Date(S.syncedAt).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})):null))}
 // web side: pick up a payload from the URL hash and merge it once signed in (or right away without an account)
 let pendingSync=null;
 let syncClose=false;
@@ -735,7 +755,7 @@ async function importWebCode(t){t=String(t||"").trim();if(!t){toast("칸이 비�
   try{const o=await parseCode(t);const n0=S.log.length;const sc0=JSON.stringify(S.scripts).length;
     /* records deleted here are kept out on purpose (a deletion syncs everywhere); remember them so they can be brought back on request */
     const dead=new Set(S.del||[]);const have=new Set(S.log.map(logKey));DEL_BLOCKED=dead.size?(o.log||[]).filter(l=>l&&logDead(dead,l)&&!have.has(logKey(l))):[];
-    mergeState(o,false);S.webImportedAt=Date.now();save();const nn=S.log.length-n0;
+    const clean=window.claude?.use&&!syncDirty();mergeState(o,false);S.webImportedAt=Date.now();if(clean){S.syncFp=syncFp(true);S.syncCleanAt=Date.now()}save();const nn=S.log.length-n0;
     toast((nn?"웹 기록 "+nn+"건을 새로 합쳤어요"+(JSON.stringify(S.scripts).length!==sc0?" · 스크립트도 갱신":""):"합쳤어요 — 새 기록은 없었어요 (이미 최신)")+(DEL_BLOCKED.length?" · 여기서 지운 기록 "+DEL_BLOCKED.length+"건은 제외했어요":""));render();return true}catch(e){toast("가져오기 실패: "+(e&&e.message||e));return false}}
 // a box that merges by itself the moment a code is pasted
 function webPasteBox(ph){const ta=h("textarea",{autocapitalize:"off",autocorrect:"off",spellcheck:"false",rows:1,style:"min-height:44px;font-family:var(--mono);font-size:11px",placeholder:ph});let busy=false;
@@ -1664,7 +1684,11 @@ const ART_URL=(IS_ANDROID&&!window.claude?.use)?"intent://claude.ai/artifact/HuA
 function aiNote(){if(sample||window.claude?.use)return null;prepSyncCode();return h("div",{class:"note ai",style:"align-items:center"},h("span",{class:"grow"},"프로필 입력·스크립트 생성·AI 평가·대화는 Claude 앱에서 해요. Claude 앱의 '웹으로 통합' 버튼으로 여기로 오면 최신 기록이 자동으로 합쳐집니다. 여기서는 무한 재생·마이크 연습·표현카드를 쓰세요."),h("a",{class:"btn sm",href:ART_URL,target:IS_ANDROID?"_self":"_blank",rel:"noopener",style:"text-decoration:none;white-space:nowrap",onclick:sendToClaude},"Claude에서 열기"))}
 // small "open in Claude" link for the web build when the AI already runs here (API mode)
 function claudeMini(){if(window.claude?.use||!sample)return null;prepSyncCode();return h("a",{class:"btn sm",href:ART_URL,target:IS_ANDROID?"_self":"_blank",rel:"noopener",title:"Claude 앱에서 열기 (최신 기록 함께 보냄)",style:"text-decoration:none;white-space:nowrap;padding:4px 10px;font-size:12px;min-height:0",onclick:sendToClaude},"Claude 모드")}
-function webNote(){if(!window.claude?.use)return null;const n=unsyncedCount();return h("div",{class:"note ai",style:"align-items:center;flex-wrap:wrap"},h("span",{class:"grow",style:"min-width:220px"},"여기(Claude)의 프로필·스크립트·예시·기록을 웹 계정에 보내요. '웹으로 통합'은 저장만 하고 완료 화면을 띄우니, 그 뒤 홈 화면의 OSS 앱을 열면 반영돼 있어요."+(n?" (새 기록 "+n+"건)":"")),h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},webLink("웹으로 통합","btn sm primary","x"),webLink("열기 →","btn sm","s")),syncPartsHint())}
+function webNote(){if(!window.claude?.use)return null;
+  if(!syncDirty()){const t=new Date(S.syncedAt).toLocaleString("ko-KR",{month:"long",day:"numeric",hour:"numeric",minute:"2-digit"});
+    return h("div",{class:"note",style:"align-items:center;flex-wrap:wrap;gap:6px"},h("span",{class:"grow small",style:"min-width:200px"},"✓ 웹에 모두 보냈어요 · ",h("span",{style:"white-space:nowrap"},"마지막 통합 "+t)),
+      h("button",{class:"btn sm ghost",onclick:()=>{resendLast();toast("마지막 통합을 다시 보낼 수 있게 했어요 · '웹으로 통합'을 눌러 주세요")}},"다시 보내기"))}
+  const n=changedCount();return h("div",{class:"note ai",style:"align-items:center;flex-wrap:wrap"},h("span",{class:"grow",style:"min-width:220px"},"여기(Claude)의 프로필·스크립트·예시·기록을 웹 계정에 보내요. '웹으로 통합'은 저장만 하고 완료 화면을 띄우니, 그 뒤 홈 화면의 OSS 앱을 열면 반영돼 있어요."+(n?" (바뀐 기록 "+n+"건)":"")),h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},webLink("웹으로 통합","btn sm primary","x"),webLink("열기 →","btn sm","s")),syncPartsHint())}
 
 /* ---- TODAY ---- */
 function vToday(m){if(sub&&sub.analysis)return vAnalysis(m);if(sub&&sub.history)return vHistory(m);
@@ -1686,7 +1710,7 @@ function vToday(m){if(sub&&sub.analysis)return vAnalysis(m);if(sub&&sub.history)
       planItem(done[1],"스크립트 1개 소리 내어 읽고 외우기",`${t.script}/1`,"10분",()=>go("scripts")),
       planItem(done[2],"질문 3개 말하기 또는 AI 대화 + 피드백",`${t.practice}/3`,"15분",()=>go("practice")),
       (()=>{try{const due=dDue().length;const P=DRILL_PATS.find(x=>dP(x.id).st<=5);const n=t.drill||0;return planItem(n>0&&!due,due?"약점 훈련: 복습 "+due+"문장":P?"약점 훈련: "+P.name+" "+dP(P.id).st+"단계":"약점 훈련: 복습 완료",`${n}회`,"10분",()=>{drill=due?{pid:"_review",stage:3,round:null}:P?{pid:P.id,stage:Math.min(5,dP(P.id).st)}:null;view="drill";sub=null;render();window.scrollTo({top:0})})}catch(e){return null}})()),
-    (window.claude?.use&&unsyncedCount()>=3)?h("div",{class:"note",style:"align-items:center"},h("span",{class:"grow"},"웹 계정으로 안 보낸 기록이 "+unsyncedCount()+"건 있어요."),h("button",{class:"btn sm",onclick:syncToWeb},"웹으로 보내기")):null,
+    (window.claude?.use&&syncDirty()&&changedCount()>=3)?h("div",{class:"note",style:"align-items:center"},h("span",{class:"grow"},"웹 계정으로 안 보낸 기록이 "+changedCount()+"건 있어요."),h("button",{class:"btn sm",onclick:syncToWeb},"웹으로 보내기")):null,
     h("div",{class:"card"},h("div",{class:"hdr"},h("h2",{},"레벨 추이"),h("button",{class:"btn sm",onclick:()=>go("today",{analysis:true})},"상세 분석 →")),(()=>{const it=logs.filter(l=>l.level).map(l=>({date:l.date,level:l.level,t:l.ts||Date.parse(l.date+"T12:00:00")})).sort((a,b)=>a.t-b.t);return it.length?trendChart(it,{id:"lv",def:12,min:5}):h("p",{class:"muted small"},"연습을 시작하면 평가 레벨이 여기에 쌓여요. 목표선은 IM3입니다.")})()),
     h("div",{class:"card"},h("div",{class:"hdr"},h("h2",{},"최근 기록"),logs.length?h("button",{class:"btn sm",onclick:()=>go("today",{history:true})},"전체 보기 →"):null),logs.length?h("div",{class:"list"},...logs.slice(-6).reverse().map(l=>h("div",{class:"li",role:"button",style:"cursor:pointer",onclick:()=>{const k=l.ts||l.date+l.title;go("today",{history:true,open:k});histJump(k)}},h("span",{class:"d"},l.date.slice(5)),h("span",{class:"grow"},l.title),lvChip(l.level)))):h("p",{class:"muted small"},"아직 기록이 없어요."),
       h("div",{class:"row"},h("button",{class:"btn",onclick:()=>go("mock")},"15문항 모의시험 보기"))),

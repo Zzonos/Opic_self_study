@@ -29,9 +29,9 @@
  {"t":"exp","q":"Tell me about your most memorable camping trip. What made it so memorable?","k":"가장 기억에 남는 캠핑 여행을 말해 주세요. 무엇이 그렇게 기억에 남았나요?"}]},
 {"id":"sportswatch","en":"Watching sports","ko":"스포츠 관람","sv":"여가","qs":[
  {"t":"desc","q":"You indicated that you like watching sports. What sports do you like to watch, and who is your favorite team or player?","k":"스포츠 관람을 좋아한다고 했죠. 어떤 스포츠를 즐겨 보고, 좋아하는 팀이나 선수는 누구인가요?"},
- {"t":"routine","q":"Where and how do you usually watch games? Describe what you do before and during a game.","k":"경기는 보통 어디서 어떻게 보나요? 경기 전과 경기 중에 무엇을 하는지 설명해 주세요."},
+ {"t":"routine","q":"Where and how do you usually watch sports games? Describe what you do before and during a game.","k":"스포츠 경기는 보통 어디서 어떻게 보나요? 경기 전과 경기 중에 무엇을 하는지 설명해 주세요."},
  {"t":"exp","q":"Tell me about the first time you watched a game at a stadium. What was it like?","k":"경기장에서 처음 경기를 본 때를 말해 주세요. 어땠나요?"},
- {"t":"exp","q":"Tell me about the most exciting game you have ever watched. What happened?","k":"지금까지 본 가장 흥미진진한 경기를 말해 주세요. 무슨 일이 있었나요?"},
+ {"t":"exp","q":"Tell me about the most exciting sports game you have ever watched. What happened?","k":"지금까지 본 가장 흥미진진한 스포츠 경기를 말해 주세요. 무슨 일이 있었나요?"},
  {"t":"compare","q":"How has the way people watch sports changed compared to the past? Talk about TV, smartphones, and streaming.","k":"사람들이 스포츠를 보는 방식은 예전과 비교해 어떻게 바뀌었나요? TV, 스마트폰, 스트리밍에 대해 말해 주세요."},
  {"t":"desc","q":"What is the most popular sport in your country? Why do you think people like it so much?","k":"당신 나라에서 가장 인기 있는 스포츠는 무엇인가요? 사람들이 왜 그렇게 좋아한다고 생각하나요?"}]},
 {"id":"tv","en":"TV / Reality shows","ko":"TV·예능 시청","sv":"여가","qs":[
@@ -57,10 +57,10 @@
  {"t":"desc","q":"What are some problems that social media can cause? Talk about issues such as privacy or fake news.","k":"SNS가 일으킬 수 있는 문제에는 무엇이 있나요? 사생활이나 가짜 뉴스 같은 문제에 대해 말해 주세요."}]},
 {"id":"instrument","en":"Playing an instrument","ko":"악기 연주하기","sv":"취미","qs":[
  {"t":"desc","q":"You indicated that you play a musical instrument. What instrument do you play, and why did you choose it?","k":"악기를 연주한다고 했죠. 어떤 악기를 연주하고 왜 그 악기를 골랐나요?"},
- {"t":"routine","q":"When and where do you usually practice? Describe how you practice.","k":"연습은 보통 언제, 어디서 하나요? 어떻게 연습하는지 설명해 주세요."},
+ {"t":"routine","q":"When and where do you usually practice your instrument? Describe how you practice.","k":"악기 연습은 보통 언제, 어디서 하나요? 어떻게 연습하는지 설명해 주세요."},
  {"t":"exp","q":"Tell me about how you first learned to play your instrument. Who taught you, and was it difficult?","k":"악기를 처음 배운 때를 말해 주세요. 누가 가르쳐 줬고 어려웠나요?"},
  {"t":"exp","q":"Tell me about a memorable experience related to playing your instrument, such as a performance or a mistake on stage.","k":"공연이나 무대에서 한 실수처럼 악기 연주와 관련해 기억에 남는 경험을 말해 주세요."},
- {"t":"compare","q":"How has your playing changed since you started? Compare your skills and feelings then and now.","k":"처음 시작했을 때와 비교해 연주는 어떻게 달라졌나요? 그때와 지금의 실력과 느낌을 비교해 주세요."},
+ {"t":"compare","q":"How has your playing changed since you first started learning your instrument? Compare your skills and feelings then and now.","k":"악기를 처음 배우기 시작했을 때와 비교해 연주는 어떻게 달라졌나요? 그때와 지금의 실력과 느낌을 비교해 주세요."},
  {"t":"exp","q":"Have you ever had a problem with your instrument, such as it breaking or going out of tune? What did you do?","k":"악기가 고장 나거나 음이 맞지 않는 등 문제가 생긴 적이 있나요? 어떻게 했나요?"}]},
 {"id":"singing","en":"Singing","ko":"노래 부르기","sv":"취미","qs":[
  {"t":"desc","q":"You said you like singing. What kinds of songs do you like to sing, and where do you usually sing?","k":"노래 부르는 걸 좋아한다고 했죠. 어떤 노래를 즐겨 부르고 보통 어디서 부르나요?"},
@@ -127,18 +127,18 @@
  {"t":"compare","q":"How are screen golf and real golf different? Which do you prefer and why?","k":"스크린 골프와 실제 골프는 어떻게 다른가요? 어느 쪽을 더 좋아하고 왜 그런가요?"}]},
 {"id":"badminton","en":"Badminton / Tennis","ko":"배드민턴·테니스","sv":"운동","qs":[
  {"t":"desc","q":"You indicated that you play badminton or tennis. Where do you usually play, and who do you play with?","k":"배드민턴이나 테니스를 친다고 했죠. 보통 어디서, 누구와 치나요?"},
- {"t":"routine","q":"How often do you play, and what do you usually do before and after a game?","k":"얼마나 자주 치고, 경기 전후에 보통 무엇을 하나요?"},
- {"t":"exp","q":"Tell me about how you first started playing. Who taught you?","k":"처음 치기 시작한 때를 말해 주세요. 누가 가르쳐 줬나요?"},
- {"t":"exp","q":"Tell me about a memorable match you played. Did you win or lose, and what happened?","k":"기억에 남는 경기를 말해 주세요. 이겼나요 졌나요, 무슨 일이 있었나요?"},
- {"t":"compare","q":"How has your skill or the way you play changed since you started?","k":"처음 시작했을 때와 비교해 실력이나 치는 방식은 어떻게 바뀌었나요?"},
- {"t":"exp","q":"Tell me about a time you got injured or had a problem while playing. What did you do?","k":"경기 중에 다치거나 문제가 생겼던 때를 말해 주세요. 어떻게 했나요?"}]},
+ {"t":"routine","q":"How often do you play badminton or tennis, and what do you usually do before and after a game?","k":"배드민턴이나 테니스는 얼마나 자주 치고, 경기 전후에 보통 무엇을 하나요?"},
+ {"t":"exp","q":"Tell me about how you first started playing badminton or tennis. Who taught you?","k":"배드민턴이나 테니스를 처음 치기 시작한 때를 말해 주세요. 누가 가르쳐 줬나요?"},
+ {"t":"exp","q":"Tell me about a memorable badminton or tennis match you played. Did you win or lose, and what happened?","k":"기억에 남는 배드민턴이나 테니스 경기를 말해 주세요. 이겼나요 졌나요, 무슨 일이 있었나요?"},
+ {"t":"compare","q":"How has your skill or the way you play badminton or tennis changed since you started?","k":"처음 시작했을 때와 비교해 배드민턴이나 테니스 실력이나 치는 방식은 어떻게 바뀌었나요?"},
+ {"t":"exp","q":"Tell me about a time you got injured or had a problem while playing badminton or tennis. What did you do?","k":"배드민턴이나 테니스를 치다가 다치거나 문제가 생겼던 때를 말해 주세요. 어떻게 했나요?"}]},
 {"id":"soccer","en":"Soccer / Team sports","ko":"축구·팀 스포츠","sv":"운동","qs":[
  {"t":"desc","q":"You said you play soccer or another team sport. Where do you play, and who do you play with?","k":"축구나 다른 팀 스포츠를 한다고 했죠. 어디서, 누구와 하나요?"},
- {"t":"routine","q":"Describe a typical game day. What do you do before, during, and after the game?","k":"평소 경기하는 날을 설명해 주세요. 경기 전, 중, 후에 무엇을 하나요?"},
- {"t":"exp","q":"Tell me about how you first started playing this sport.","k":"이 운동을 처음 시작하게 된 계기를 말해 주세요."},
- {"t":"exp","q":"Tell me about the most memorable game you played with your team.","k":"팀과 함께한 가장 기억에 남는 경기를 말해 주세요."},
+ {"t":"routine","q":"Describe a typical day when you play soccer. What do you do before, during, and after the game?","k":"평소 축구하는 날을 설명해 주세요. 경기 전, 중, 후에 무엇을 하나요?"},
+ {"t":"exp","q":"Tell me about how you first started playing soccer.","k":"축구를 처음 시작하게 된 계기를 말해 주세요."},
+ {"t":"exp","q":"Tell me about the most memorable soccer game you played with your team.","k":"팀과 함께한 가장 기억에 남는 축구 경기를 말해 주세요."},
  {"t":"compare","q":"How is playing a team sport different from exercising alone? Which do you prefer?","k":"팀 스포츠를 하는 것과 혼자 운동하는 것은 어떻게 다른가요? 어느 쪽을 더 좋아하나요?"},
- {"t":"exp","q":"Tell me about a time when there was a conflict or problem on your team. How was it solved?","k":"팀 안에서 갈등이나 문제가 있었던 때를 말해 주세요. 어떻게 해결됐나요?"}]},
+ {"t":"exp","q":"Tell me about a time when there was a conflict or problem on your soccer team. How was it solved?","k":"축구 팀 안에서 갈등이나 문제가 있었던 때를 말해 주세요. 어떻게 해결됐나요?"}]},
 {"id":"dtrip","en":"Domestic business trips","ko":"국내 출장","sv":"휴가·출장","qs":[
  {"t":"desc","q":"You indicated that you go on business trips in your country. Where do you usually go, and what do you do there?","k":"국내 출장을 간다고 했죠. 보통 어디로 가고 거기서 무엇을 하나요?"},
  {"t":"routine","q":"How do you usually prepare for a business trip? Describe what you do from the day before until you arrive.","k":"출장 준비는 보통 어떻게 하나요? 전날부터 도착할 때까지 무엇을 하는지 설명해 주세요."},
