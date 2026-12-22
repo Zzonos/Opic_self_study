@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261222-231651-e4a577" data-rel="361">
+<html lang="ko" data-build="20261223-000901-bbc606" data-rel="362">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -2734,12 +2734,23 @@ function chkClean(a,steps){const c=Array.isArray(a&&a.chk)?a.chk:[];if(c.length!
   return c.map((x,k)=>{const st=M[String(x&&x.st||"").trim().toLowerCase()]||"part";const n=(steps[k]&&steps[k].s||[]).length;
     let f=(Array.isArray(x&&x.f)?x.f:[]).map(v=>parseInt(v,10)-1).filter(v=>v>=0&&v<n);if(st!=="ok"&&!f.length&&steps[k]&&steps[k].add)f=[...Array(n).keys()];
     return {st,d:String(x&&x.d||"").trim(),f:st==="ok"?[]:[...new Set(f)]}})}
-// a reply item → the stored step answer (exactly 4 steps, each with sentences), or null to ask again
-function stpClean(a,ty){const st=Array.isArray(a&&a.steps)?a.steps:[];if(st.length!==4)return null;
-  const steps=st.map(x=>({add:!!(x&&x.add),s:(Array.isArray(x&&x.s)?x.s:[]).map(y=>({en:String(y&&y.en||"").trim(),ko:String(y&&y.ko||"").trim()})).filter(y=>y.en)}));
+// the polished answer (or, without one, the answer itself) in sentences: what a step answer is built from
+const polSents=x=>String(x&&(x.pol&&x.pol.en||x.a)||"").trim().split(/(?<=[.!?])\s+/).filter(t=>t.trim());
+const sNorm=t=>String(t||"").toLowerCase().replace(/[^a-z0-9']+/g," ").trim();
+// step answers made before v3 were written anew; v3 ones are built on the polished answer
+const stpOld=x=>!!(x&&x.stp&&(x.stp.v||0)<3);
+// a reply item → the stored step answer (exactly 4 steps, each with sentences), or null to ask again. With the polished sentences
+// given (v3), each sentence keeps where it came from: "k" kept as polished (checked against them), "e" edited, "a" added
+function stpClean(a,ty,base){const st=Array.isArray(a&&a.steps)?a.steps:[];if(st.length!==4)return null;const B=base?new Set(base.map(sNorm)):null;
+  const steps=st.map(x=>({add:!!(x&&x.add),s:(Array.isArray(x&&x.s)?x.s:[]).map(y=>{const en=String(y&&y.en||"").trim(),r={en,ko:String(y&&y.ko||"").trim()};
+    if(B){let o=String(y&&y.o||"").trim().toLowerCase().charAt(0);if(!"kea".includes(o)||!o)o="a";if(B.has(sNorm(en)))o="k";else if(o==="k")o="e";r.o=o}return r}).filter(y=>y.en)}));
   if(steps.some(x=>!x.s.length))return null;const fit=String(a.fit||"").trim();
-  const tw=!!(a.tw&&STEP_PLAN[ty].tw),chk=chkClean(a,steps);
-  return Object.assign({ty,tw,steps,ch:String(a.changes||a.ch||""),fit:/^(없음|해당 ?없음|맞음|핀트 ?맞음|none|n\/a|-)?$/i.test(fit)?"":fit,xp:xpClean(a.xp),v:2,at:Date.now()},chk?{chk,twd:tw?String(a.twd||"").trim():""}:{})}
+  const tw=!base&&!!(a.tw&&STEP_PLAN[ty].tw),chk=chkClean(a,steps);
+  // v3: what fills a step is what was edited or added there, never the learner's own kept sentence
+  if(base&&chk)chk.forEach((c,k)=>{if(c.st==="ok")return;const s2=steps[k].s;c.f=c.f.filter(j=>s2[j]&&s2[j].o!=="k");if(!c.f.length)c.f=s2.map((y,j)=>y.o!=="k"?j:-1).filter(j=>j>=0)});
+  const tws=base&&STEP_PLAN[ty].tw&&Array.isArray(a.tws)?a.tws.map(y=>({en:String(y&&y.en||"").trim(),ko:String(y&&y.ko||"").trim()})).filter(y=>y.en).slice(0,2):[];
+  return Object.assign({ty,tw,steps,ch:String(a.changes||a.ch||""),fit:/^(없음|해당 ?없음|맞음|핀트 ?맞음|none|n\/a|-)?$/i.test(fit)?"":fit,xp:xpClean(a.xp),v:base?3:2,at:Date.now()},
+    chk?{chk,twd:tw?String(a.twd||"").trim():""}:{},tws.length?{tws}:{})}
 const CHK_EX='[{"st":"part","d":"한국어 한 줄","f":[1]},{"st":"ok","d":"한국어 한 줄","f":[]},{"st":"ok","d":"한국어 한 줄","f":[]},{"st":"none","d":"한국어 한 줄","f":[1,2]}]';
 // the rater's other findings on an answer (weak points other than the focus one), for the step answer and its check to agree with
 function raterNotes(x){const n=(x&&x.ck||[]).filter(c=>c&&c.i&&c.a!=="focus");return n.length?"\nRater's other notes: "+n.map(c=>"["+(c.a||"")+"] "+c.i).join(" | "):""}
@@ -2776,41 +2787,42 @@ function xpUsed(x){const T=ownText();const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/
 const stpText=p=>(p&&p.steps||[]).map(st=>(st.s||[]).map(y=>y.en).join(" ")).join(" ");
 let STPJOB=null;
 async function stepMake(l0,btn){if(!sample)return 0;const live=()=>S.log.find(x=>x.kind===l0.kind&&x.ts===l0.ts)||l0;let L=live();const pq=(L.pq||[]);
-  const todo=pq.map((x,i)=>x&&!x.sk&&x.a&&x.a.trim().length>20&&(!x.stp||stpRedo(x))?i:-1).filter(i=>i>=0);if(!todo.length)return 0;
+  const todo=pq.map((x,i)=>x&&!x.sk&&x.a&&x.a.trim().length>20&&(!x.stp||stpOld(x))?i:-1).filter(i=>i>=0);if(!todo.length)return 0;
   const redo=todo.filter(i=>pq[i].stp).length;
   if(STPJOB&&STPJOB.ts===l0.ts){toast("이미 만들고 있어요");return 0}const job={ts:l0.ts};STPJOB=job;
   const tyOf=i=>stepType(((L.perq||[]).find(p=>p&&+p.n===i+1)||{}).kind||"");
   const groups=[];for(let i=0;i<todo.length;i+=4)groups.push(todo.slice(i,i+4));
   const upd=(k,re)=>{job.label="스텝 모범답안 만드는 중 "+k+"/"+groups.length+(re?" · 빠진 문항 다시":"")+"…";if(btn&&btn.isConnected){btn.disabled=true;btn.textContent="⏳ "+job.label}document.querySelectorAll('[data-lecprog="'+l0.ts+'"]').forEach(el=>{el.textContent=el.tagName==="BUTTON"?"⏳ "+job.label:job.label})};
   const ask=async(qs,label)=>{const nums=qs.map(i=>i+1);
-      const p=`You are an OPIc speaking coach. For each question below, write a model answer for this learner at ${tgt()} level, organized in exactly 4 steps (the plan is given for each question).
-- First check the fit: does the learner's answer answer exactly what the question asks — its subject, the specific thing asked, the time frame (one past experience vs. a usual habit vs. now; past vs. now in a comparison), and every part of a question that asks several things (role-plays: the task asked)? A "Rater's note on focus" under a question, when given, is a rater's finding about this.
-- Tell the LEARNER'S OWN story: keep the situation, people, places, facts and opinions from the learner's answer, in good, exam-ready order. Where a step needs something the answer does not have, fill it in from the learner profile or with a small realistic detail that fits the learner's life, and set "add": true on that step. Never replace the learner's story with a different one.
-- When the answer misses the point, do not keep it off the point: steer it back to the question. Reuse the learner's own people, places and details to answer what was actually asked, cut or shorten what drifts away from the question, and add the part the question asks for that is missing (set "add": true on that step). The learner's story stays; only what does not answer the question changes.
-- "fit": "" when the answer was on the point. Otherwise one Korean line: what the question asked, what the answer did instead, and how this model answer fixes it (e.g. "최근 경험을 물었는데 평소 이야기만 함 → 지난 주말에 간 이야기로 바꿈").
-- Natural spoken English, first person, contractions OK. No memorized-sounding stock openers or closers; do not repeat the question word for word.
-- Length: ${spec().words} words in total (role-plays: about 90-130 words); 2-3 sentences per step.
-- Step 3 twist: only for questions marked "TWIST ok", and only when it sounds natural for that question. Something that used to be bad or different (a past negative experience, a time it went wrong, or what I used to think), then how I got over it or what changed my mind, so the feeling or opinion clearly changes (e.g. frustrated → relieved, skeptical → convinced). Past tense for the past part, present tense for now. If it would sound forced, write the normal Step 3 and set "tw": false. Questions marked "no twist" never get it.
-- Each step: its sentences as pairs {"en","ko"}; "ko" is a natural Korean translation of that one sentence.
-- "changes": one Korean line on how it differs from the learner's answer (what was reordered or added).
+      const p=`You are an OPIc speaking coach. For each question below you get the learner's answer and its POLISHED version (the learner's own answer with the errors fixed), split into numbered sentences. Turn the POLISHED answer into a step answer at ${tgt()} level, organized in exactly 4 steps (the plan is given for each question), changing as little as possible. The learner wants to say it in their own words, so most sentences stay theirs.
+- Keep: put each polished sentence that answers the question into the step it belongs to, word for word ("o": "k"). Reorder only where the steps need it. Leave out sentences that say nothing new (e.g. "So those are the pros and cons of each").
+- Edit a polished sentence only to fit it into its step or to bring it back to the question ("o": "e"), keeping the learner's words.
+- Add a sentence only for what the plan or the target level needs and the polished answer lacks: a missing step, one concrete example for a point, a reason with "because", a short closing ("o": "a"). Set "add": true on a step that had nothing from the answer.
+- Every edited or added sentence is short and plain: one idea per sentence, at most one because/when/but/so clause, no stacked clauses or -ing phrases, no idioms or phrasal verbs the learner did not use; use words and patterns from the learner's answers. Facts come from the answer or the learner profile only; never invent an event.
+- First check the fit: does the learner's answer answer exactly what the question asks — its subject, the specific thing asked, the time frame (one past experience vs. a usual habit vs. now; past vs. now in a comparison), and every part of a question that asks several things (role-plays: the task asked)? A "Rater's note on focus" under a question, when given, is a rater's finding about this. When it misses the point, leave out or edit the sentences that drift away and add the part the question asks for; the learner's story stays.
+- "fit": "" when the answer was on the point. Otherwise one Korean line: what the question asked, what the answer did instead, and how this step answer fixes it (e.g. "최근 경험을 물었는데 평소 이야기만 함 → 지난 주말에 간 이야기로 바꿈").
+- Length: about ${spec().words} words in total (role-plays: about 90-130 words) when the content allows — reach it with the missing step content and concrete details, never with filler.
+- No twist inside the answer. "tws": only for questions marked "TWIST ok" and only when it would be natural for this learner's story: 1-2 short, plain sentences the learner could add in Step 3 — something that used to be bad or different, then what changed — each {"en","ko"}; otherwise [].
+- Each step: its sentences as {"en","ko","o"}; "ko" is a natural Korean translation of that one sentence; "o" is "k" (kept as polished), "e" (edited) or "a" (added).
+- "changes": one Korean line on what was added or changed from the polished answer.
 - "xp": the expressions in your answer ${XP_RULE}. [] when there are none.
-- "chk": the learner's ORIGINAL answer checked against the 4-step plan, exactly 4 items in step order. "st": "ok" when the answer already does that step well, "part" when only partly (vague, no concrete example, no reason), "none" when it is missing. "d": one Korean line — for "ok", what the answer did, quoting a few of the learner's own words; for "part"/"none", what is there and what is missing. "f": for "part"/"none", the numbers (1, 2, …) of the sentences in THAT step of your model answer that supply what was missing; [] for "ok". Judge content and structure only, not grammar or word choice. A step marked "add": true is "part" or "none"; every "part"/"none" step is filled in that same step of your model answer.
-- "twd": when "tw" is true, one Korean line on the twist in Step 3 (before → after); otherwise "".
-- "Rater's other notes" under a question, when given, are a rater's findings on that answer: the check and the model answer agree with them.
+- "chk": the learner's ORIGINAL answer checked against the 4-step plan, exactly 4 items in step order. "st": "ok" when the answer already does that step well, "part" when only partly (vague, no concrete example, no reason), "none" when it is missing. "d": one Korean line — for "ok", what the answer did, quoting a few of the learner's own words; for "part"/"none", what is there and what is missing. "f": for "part"/"none", the numbers (1, 2, …) of the sentences in THAT step of your step answer, edited or added, that supply what was missing; [] for "ok". Judge content and structure only, not grammar or word choice. A step marked "add": true is "part" or "none"; every "part"/"none" step is filled in that same step.
+- "Rater's other notes" under a question, when given, are a rater's findings on that answer: the check and the step answer agree with them.
 
 Learner profile (only to fill gaps; never mention places or events that appear only here unless a step needs them): ${profileText()}
 
 ${qs.map(i=>{const x=pq[i],ty=tyOf(i),pl=STEP_PLAN[ty];return `Q${i+1} — ${STEP_TY[ty]}; ${pl.tw?"TWIST ok":"no twist"}
-Step plan: ${pl.en.map((e,k)=>(k+1)+") "+e+(k===2&&pl.tw?" (or, with the twist: "+pl.tw+")":"")).join(" · ")}
+Step plan: ${pl.en.map((e,k)=>(k+1)+") "+e).join(" · ")}
 Question: ${x.q||""}
-Learner's answer: ${(x.a||"").slice(0,2200)}${(x.fx||[]).length?"\nKnown corrections: "+x.fx.map(f=>f.o+" → "+f.b).join(" | "):""}${(f=>f?"\nRater's note on focus: "+f.i+(f.s?" (could say: "+f.s+")":""):"")(stpFocus(x))}${raterNotes(x)}`}).join("\n\n")}
+Learner's answer: ${(x.a||"").slice(0,2200)}
+Polished answer: ${polSents(x).map((t,j)=>"("+(j+1)+") "+t).join(" ")}${(f=>f?"\nRater's note on focus: "+f.i+(f.s?" (could say: "+f.s+")":""):"")(stpFocus(x))}${raterNotes(x)}`}).join("\n\n")}
 
 Write one item for each question above (${nums.map(x=>"Q"+x).join(", ")}), in this order. "n" is the question number as written (Q${nums[0]} → ${nums[0]}), not the position in this list.
-Reply with ONLY JSON: {"answers":[{"n":${nums[0]},"tw":true,"fit":"","steps":[{"add":false,"s":[{"en":"...","ko":"..."}]},{"add":false,"s":[{"en":"...","ko":"..."}]},{"add":true,"s":[{"en":"...","ko":"..."}]},{"add":false,"s":[{"en":"...","ko":"..."}]}],"changes":"한국어 한 줄","xp":[${XP_EX}],"chk":${CHK_EX},"twd":""}]} — exactly 4 steps and 4 checks in each; no double quotes inside strings.`;
+Reply with ONLY JSON: {"answers":[{"n":${nums[0]},"fit":"","steps":[{"add":false,"s":[{"en":"...","ko":"...","o":"e"}]},{"add":false,"s":[{"en":"...","ko":"...","o":"k"},{"en":"...","ko":"...","o":"a"}]},{"add":false,"s":[{"en":"...","ko":"...","o":"k"}]},{"add":false,"s":[{"en":"...","ko":"...","o":"k"}]}],"changes":"한국어 한 줄","xp":[${XP_EX}],"chk":${CHK_EX},"tws":[]}]} — exactly 4 steps and 4 checks in each; no double quotes inside strings.`;
       const r=await aiRetry(()=>sample.json(p,{cache:false}),label);L=live();
       const list=Array.isArray(r)?r:(r&&(r.answers||r.items))||[];const m=aiMatch(list,nums);
       if(r&&r._cut){const lastItem=list[list.length-1];for(const [k,v] of m)if(v===lastItem)m.delete(k)}
-      const saved=[];for(const [num,a] of m){const i=num-1;if(!qs.includes(i)||!L.pq[i])continue;const st=stpClean(a,tyOf(i));if(st){L.pq[i].stp=st;saved.push(i)}}
+      const saved=[];for(const [num,a] of m){const i=num-1;if(!qs.includes(i)||!L.pq[i])continue;const st=stpClean(a,tyOf(i),polSents(L.pq[i]));if(st){L.pq[i].stp=st;saved.push(i)}}
       if(saved.length){L.detAt=Math.max(L.detAt||0,Date.now());save()}
       audLog.push(label+": "+nums.map(x=>"Q"+x).join(",")+" → "+saved.length+"개 저장"+(saved.length<qs.length?" (응답 "+list.length+"개"+(r&&r._cut?", 끝 잘림":"")+")":""));
       return saved};
@@ -2818,12 +2830,12 @@ Reply with ONLY JSON: {"answers":[{"n":${nums[0]},"tw":true,"fit":"","steps":[{"
       const got=await ask(groups[g],lb);n+=got.length;
       const left=groups[g].filter(i=>!got.includes(i));if(left.length){upd(g+1,true);n+=(await ask(left,lb+" 빠진 문항")).length}}
     STPJOB=null;const miss=todo.length-n;
-    toast(miss<=0?"스텝 모범답안 "+n+"개를 만들었어요"+(redo?" (핀트를 바로잡아 다시 만든 "+redo+"개 포함)":"")+" · 문항별 피드백에서 볼 수 있어요":n?"스텝 모범답안을 "+todo.length+"개 중 "+n+"개 만들었어요 · 남은 "+miss+"개는 '남은 스텝 모범답안 만들기'를 눌러 주세요":"스텝 모범답안을 만들지 못했어요 · 잠시 뒤 '스텝 모범답안 만들기'를 다시 눌러 주세요");
+    toast(miss<=0?"스텝 모범답안 "+n+"개를 만들었어요"+(redo?" (다듬은 답변 기준으로 다시 만든 "+redo+"개 포함)":"")+" · 문항별 피드백에서 볼 수 있어요":n?"스텝 모범답안을 "+todo.length+"개 중 "+n+"개 만들었어요 · 남은 "+miss+"개는 '남은 스텝 모범답안 만들기'를 눌러 주세요":"스텝 모범답안을 만들지 못했어요 · 잠시 뒤 '스텝 모범답안 만들기'를 다시 눌러 주세요");
     render();return n}
   catch(e){STPJOB=null;audLog.push("스텝 모범답안 중단: "+errMsg(e));toast("스텝 모범답안을 만들지 못했어요: "+errMsg(e)+" · 다시 누르면 남은 것만 만들어요");render();return n}}
 // expression notes for step answers made before they existed: the step answers stay as they are, only the notes are added
 async function stepXpMake(l0,btn){if(!sample)return 0;const live=()=>S.log.find(x=>x.kind===l0.kind&&x.ts===l0.ts)||l0;let L=live();const pq=L.pq||[];
-  const todo=pq.map((x,i)=>x&&x.stp&&!Array.isArray(x.stp.xp)?i:-1).filter(i=>i>=0);if(!todo.length)return 0;
+  const todo=pq.map((x,i)=>x&&x.stp&&!stpOld(x)&&!Array.isArray(x.stp.xp)?i:-1).filter(i=>i>=0);if(!todo.length)return 0;
   if(STPJOB&&STPJOB.ts===l0.ts){toast("이미 만들고 있어요");return 0}const job={ts:l0.ts};STPJOB=job;
   const groups=[];for(let i=0;i<todo.length;i+=7)groups.push(todo.slice(i,i+7));
   const upd=(k,re)=>{job.label="표현 설명 만드는 중 "+k+"/"+groups.length+(re?" · 빠진 문항 다시":"")+"…";if(btn&&btn.isConnected){btn.disabled=true;btn.textContent="⏳ "+job.label}document.querySelectorAll('[data-lecprog="'+l0.ts+'"]').forEach(el=>{el.textContent=el.tagName==="BUTTON"?"⏳ "+job.label:job.label})};
@@ -2852,7 +2864,7 @@ Reply with ONLY JSON: {"answers":[{"n":${nums[0]},"xp":[${XP_EX}]}]} — no doub
     render();return n}
   catch(e){STPJOB=null;audLog.push("표현 설명 중단: "+errMsg(e));toast("표현 설명을 만들지 못했어요: "+errMsg(e)+" · 다시 누르면 남은 것만 만들어요");render();return n}}
 async function stepChkMake(l0,btn){if(!sample)return 0;const live=()=>S.log.find(x=>x.kind===l0.kind&&x.ts===l0.ts)||l0;let L=live();const pq=L.pq||[];
-  const todo=pq.map((x,i)=>x&&x.stp&&!stpRedo(x)&&!Array.isArray(x.stp.chk)&&(x.stp.steps||[]).length===4?i:-1).filter(i=>i>=0);if(!todo.length)return 0;
+  const todo=pq.map((x,i)=>x&&x.stp&&!stpOld(x)&&!Array.isArray(x.stp.chk)&&(x.stp.steps||[]).length===4?i:-1).filter(i=>i>=0);if(!todo.length)return 0;
   if(STPJOB&&STPJOB.ts===l0.ts){toast("이미 만들고 있어요");return 0}const job={ts:l0.ts};STPJOB=job;
   const groups=[];for(let i=0;i<todo.length;i+=6)groups.push(todo.slice(i,i+6));
   const upd=(k,re)=>{job.label="4스텝 점검 만드는 중 "+k+"/"+groups.length+(re?" · 빠진 문항 다시":"")+"…";if(btn&&btn.isConnected){btn.disabled=true;btn.textContent="⏳ "+job.label}document.querySelectorAll('[data-lecprog="'+l0.ts+'"]').forEach(el=>{el.textContent=el.tagName==="BUTTON"?"⏳ "+job.label:job.label})};
@@ -2889,14 +2901,14 @@ Reply with ONLY JSON: {"answers":[{"n":${nums[0]},"chk":${CHK_EX},"twd":""}]} �
 // one button for what is missing of the two model answers (the polished one and the step one), Claude only
 function modelBtn(l0){if(!CLAUDE_ONLY()||recBusy(l0.ts))return null;const pq=l0.pq||[];if(!pq.some(x=>x&&x.fx))return null;
   const ok=x=>x&&!x.sk&&x.a&&x.a.trim().length>20;
-  const nP=pq.some(x=>x&&x.a&&x.a.trim().length>20&&!x.pol),sMiss=pq.some(x=>ok(x)&&!x.stp),sRedo=pq.filter(x=>ok(x)&&stpRedo(x)).length,nS=sMiss||sRedo>0;
-  const nX=pq.filter(x=>x&&x.stp&&!stpRedo(x)&&!Array.isArray(x.stp.xp)).length,nC=pq.filter(x=>x&&x.stp&&!stpRedo(x)&&!Array.isArray(x.stp.chk)).length;if(!nP&&!nS&&!nX&&!nC)return null;
+  const nP=pq.some(x=>x&&x.a&&x.a.trim().length>20&&!x.pol),sMiss=pq.some(x=>ok(x)&&!x.stp),sRedo=pq.filter(x=>ok(x)&&stpOld(x)).length,nS=sMiss||sRedo>0;
+  const nX=pq.filter(x=>x&&x.stp&&!stpOld(x)&&!Array.isArray(x.stp.xp)).length,nC=pq.filter(x=>x&&x.stp&&!stpOld(x)&&!Array.isArray(x.stp.chk)).length;if(!nP&&!nS&&!nX&&!nC)return null;
   const any=f=>pq.some(x=>x&&x[f]);const base=nP&&nS?(any("pol")||any("stp")?"✨ 남은 모범답안 만들기":"✨ 모범답안 만들기 (다듬은 답변 + 스텝)"):nP?(any("pol")?"✨ 남은 답변 다듬기":"✨ 내 답변 다듬은 모범답안 만들기"):sMiss?(any("stp")?"🪜 남은 스텝 모범답안 만들기":"🪜 스텝 모범답안 만들기"):null;
   const cT=nC?" + 4스텝 점검 "+nC+"문항":"",xT=(nX?" + 표현 설명 "+nX+"문항":"")+cT;
-  const lab=base?base+(sRedo?" + 핀트 교정 "+sRedo+"문항":"")+xT:sRedo?"🪜 핀트 바로잡아 스텝 모범답안 다시 만들기 ("+sRedo+"문항)"+xT:nX?"📘 표현 설명 넣기 ("+nX+"문항)"+cT:"🧭 4스텝 점검 넣기 ("+nC+"문항)";
+  const lab=base?base+(sRedo?" + 다듬은 답변 기준으로 다시 "+sRedo+"문항":"")+xT:sRedo?"🪜 다듬은 답변 기준으로 스텝 모범답안 다시 만들기 ("+sRedo+"문항)"+xT:nX?"📘 표현 설명 넣기 ("+nX+"문항)"+cT:"🧭 4스텝 점검 넣기 ("+nC+"문항)";
   return h("button",{class:"btn sm",onclick:async e=>{const b=e.currentTarget;const L=()=>S.log.find(y=>y.ts===l0.ts)||l0;if(nP)await polishMake(L(),b);if(nS)await stepMake(L(),b);
-    if((L().pq||[]).some(x=>x&&x.stp&&!Array.isArray(x.stp.xp)))await stepXpMake(L(),b);
-    if((L().pq||[]).some(x=>x&&x.stp&&!stpRedo(x)&&!Array.isArray(x.stp.chk)))await stepChkMake(L(),b)}},lab)}
+    if((L().pq||[]).some(x=>x&&x.stp&&!stpOld(x)&&!Array.isArray(x.stp.xp)))await stepXpMake(L(),b);
+    if((L().pq||[]).some(x=>x&&x.stp&&!stpOld(x)&&!Array.isArray(x.stp.chk)))await stepChkMake(L(),b)}},lab)}
 const CHK_IC={ok:"✅",part:"⚠️",none:"❌"};
 const stpLab=(p,k)=>{const pl=STEP_PLAN[p.ty]||STEP_PLAN.gen;return k===2&&p.tw&&pl.t3?pl.t3:(pl.ko[k]||"")};
 // the 4-step check: my answer step by step; what a ⚠️/❌ step lacked is the marked sentence of the same step in the step answer below
@@ -2910,6 +2922,8 @@ function chkBox(x){const p=x&&x.stp;if(!p||!Array.isArray(p.chk)||p.chk.length!=
         ss.length?h("p",{class:"small chk-fill",style:"margin:2px 0 0 12px;color:var(--accent)"},"→ "+ss.map(y=>y.en).join(" ")):null,
         ss.some(y=>y.ko)?h("p",{class:"muted small",style:"margin:0 0 0 24px"},ss.map(y=>y.ko).filter(Boolean).join(" ")):null)}),
     p.tw&&p.twd?h("p",{class:"small",style:"margin:6px 0 0"},h("b",{},"🔄 스텝 3 반전 "),p.twd):null,
+    (p.tws||[]).length?h("div",{class:"chk-tws",style:"margin:6px 0 0"},h("p",{class:"small",style:"margin:0"},h("b",{},"🔄 스텝 3 반전 제안 "),h("span",{class:"muted"},"Step 3에 이렇게 넣어 말해 볼 수 있어요")),
+      h("p",{class:"small",style:"margin:2px 0 0 12px;color:var(--accent)"},p.tws.map(y=>y.en).join(" ")),h("p",{class:"muted small",style:"margin:0 0 0 24px"},p.tws.map(y=>y.ko).filter(Boolean).join(" "))):null,
     p.chk.some(c=>(c.f||[]).length)?h("p",{class:"muted small",style:"margin:6px 0 0"},"→ 문장은 아래 스텝 모범답안의 같은 스텝에 밑줄로 표시돼 있어요"):null)}
 // shown like the polished answer: the whole English first (one paragraph per step, with its step name), one 듣기, then the Korean
 // the same way. With a 4-step check, the sentences that fill a ⚠️/❌ step are underlined and the check carries the focus line
@@ -2918,7 +2932,9 @@ function stpBox(x){const p=x&&x.stp;if(!p||!(p.steps||[]).length)return null;con
   const added=p.steps.map((st,k)=>st.add?"Step "+(k+1)+" · "+(k===2&&p.tw&&pl.t3?pl.t3:(pl.ko[k]||"")):"").filter(Boolean);
   return h("details",{class:"stpbox",style:"margin-top:4px;border-left:3px solid var(--accent);padding-left:8px"},h("summary",{class:"small",style:"font-weight:600;color:var(--accent)"},"🪜 스텝 모범답안"+(p.tw?" · 반전 포함":"")),
     h("div",{class:"stp-en",style:"margin:6px 0 2px"},...p.steps.map((st,k)=>[h("p",{class:"muted small stp-lab",style:"margin:"+(k?"8px":"0")+" 0 0;font-size:11px"},"Step "+(k+1)+" · "+stpLab(p,k)+(C?" "+(CHK_IC[C[k].st]||""):"")),
-      h("p",{class:"en",style:"margin:0;line-height:1.6"},...(st.s||[]).map((y,j)=>{const f=C&&(C[k].f||[]).includes(j);return [j?" ":"",f?h("span",{class:"stp-fill",style:"box-shadow:inset 0 -2px 0 var(--warn)"},y.en):y.en]}).flat())]).flat()),
+      h("p",{class:"en",style:"margin:0;line-height:1.6"},...(st.s||[]).map((y,j)=>{const f=y.o?y.o==="a":C&&(C[k].f||[]).includes(j),e=y.o==="e";
+        return [j?" ":"",f?h("span",{class:"stp-fill",style:"box-shadow:inset 0 -2px 0 var(--warn)"},y.en):e?h("span",{class:"stp-edit",style:"border-bottom:1px dashed var(--warn)"},y.en):y.en]}).flat())]).flat()),
+    p.v>=3?h("p",{class:"muted small stp-leg",style:"margin:4px 0 0;font-size:11px"},"밑줄: 새로 넣은 문장 · 점선: 고친 문장 · 나머지는 다듬은 모범답안 그대로"):null,
     h("div",{class:"row",style:"align-items:center;gap:6px"},h("button",{class:"spk","aria-label":"듣기",title:"듣기",html:SPK_ICON,onclick:e=>speak(all,{btn:e.currentTarget,whole:true})}),h("span",{class:"muted small"},"듣기")),
     ko.some(Boolean)?h("div",{class:"stp-ko",style:"margin:2px 0"},...ko.map((t,k)=>h("p",{class:"muted small",style:"margin:"+(k?"6px":"0")+" 0 0"},t))):null,
     (xs=>xs.length?h("div",{class:"kx stp-xp",style:"margin:6px 0 2px"},h("span",{class:"small",style:"font-weight:600"},"📘 표현"),...xs.map(kxRow)):null)((p.xp||[]).filter(x=>x.s||xpUsed(x)<2)),
