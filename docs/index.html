@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261222-173001-73ee06" data-rel="357">
+<html lang="ko" data-build="20261222-190233-098047" data-rel="358">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -1409,7 +1409,12 @@ try{if(navigator.audioSession){ASES.prev=navigator.audioSession.state;navigator.
     // the iPhone may let the page keep sounding through the call: stop it here
     const a=AUD.el;if(a&&a.src&&!a.paused){AUD.own=Date.now();try{a.pause()}catch(e){}}sysPause("call","오디오 세션 중단 (전화 등)");return}
   if(was==="interrupted"&&player.paused&&player.sys)sysResume("통화 등 끝남 · 오디오 세션 "+st)})}}catch(e){}
-async function loadManifests(){for(const t of [...Object.keys(AUD.tags),"ko"]){try{const r=await fetch("audio/"+t+"/manifest.json");if(r.ok)AUD.man[t]=await r.json()}catch(e){}
+async function loadManifests(){
+  // once: the old offline worker kept the voice lists it first saw and never refreshed them (new voices never showed up on the web,
+  // and the voice-pack maker kept remaking clips that were already in); drop those copies so this start reads the current lists
+  if(WEB&&window.caches&&navigator.onLine)try{if(!localStorage.getItem("oss_vlist1")){const c=await caches.open("opic30-audio");
+    for(const q of await c.keys())if(/\/audio\/.*\.json$/.test(new URL(q.url).pathname))await c.delete(q);localStorage.setItem("oss_vlist1","1")}}catch(e){}
+  for(const t of [...Object.keys(AUD.tags),"ko"]){try{const r=await fetch("audio/"+t+"/manifest.json");if(r.ok)AUD.man[t]=await r.json()}catch(e){}
     try{const r=await fetch("audio/"+t+"/pack.json");if(r.ok)AUD.pk[t]=await r.json()}catch(e){}}
   AUD.ready=true;if(!AUD.man[AUD.tag]){AUD.tag=Object.keys(AUD.man).find(t=>t!=="ko")||"off"}
   if(!WEB)setTimeout(loadPacks,0)}
