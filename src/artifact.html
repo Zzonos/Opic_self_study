@@ -213,8 +213,8 @@ const TARGETS=["IM3","IH","AL"];
 const tgt=()=>TARGETS.includes(S?.profile?.target)?S.profile.target:"IM3";
 const tgtIdx=()=>LEVELS.indexOf(tgt());
 const TARGET_SPEC={IM3:{words:"80-100",desc:"paragraph-length answers with a clear structure (opener restating the question → 2-3 details or a short past-tense story → one-line closer), natural connectors (and then, so, because, after that), past tense mostly controlled, concrete personal details. Vocabulary: everyday, not fancy. Do not pad with fillers.",chat:"simple enough for an intermediate learner; ask friendly, concrete questions about everyday life",strategy:"IM3 전략: 겹치는 스크립트를 재활용할 수 있는 주제로 5–6개를 고르세요. (예: 공원·조깅·걷기는 같은 장소 이야기로 묶기)"},
- IH:{words:"100-115",desc:"paragraph-length narration and description in past, present and future most of the time, a story with a complication and how it was resolved, past vs present comparison, varied (but natural) vocabulary and connectors (that said, what really struck me…).",chat:"natural pace for an upper-intermediate learner; sometimes add a complication, a follow-up 'why', or ask for a comparison or an opinion",strategy:"IH 전략: 주제를 7–8개로 넓히고, 각 주제에서 '예전 vs 요즘' 비교와 돌발 상황(문제 해결) 이야기를 준비하세요."},
- AL:{words:"130-160",desc:"sustained paragraph-length narration and description across past, present and future, handling a complication or unexpected turn smoothly, cohesive connected discourse and precise everyday vocabulary — clear to a listener not used to non-native speakers. Stay concrete and personal; abstract argument and hypotheticals are not needed.",chat:"speak like a native friend at normal speed; challenge the learner with abstract questions, hypotheticals, and requests to justify opinions",strategy:"AL 전략: 모든 주제에서 과거·현재·미래를 오가는 이야기와 '문제 발생 → 해결' 에피소드를 준비하고, 끝까지 문단으로 말하는 힘을 기르세요. (의견·가정법은 AL의 필수 조건이 아니에요)"}};
+ IH:{words:"100-115",desc:"paragraph-length narration and description in past, present and future most of the time, a story with a complication and how it was resolved, past vs present comparison, varied (but natural) vocabulary and connectors (that said, what really struck me…).",plain:"paragraph-length narration and description in past, present and future most of the time, a story with a complication and how it was resolved, past vs present comparison.",chat:"natural pace for an upper-intermediate learner; sometimes add a complication, a follow-up 'why', or ask for a comparison or an opinion",strategy:"IH 전략: 주제를 7–8개로 넓히고, 각 주제에서 '예전 vs 요즘' 비교와 돌발 상황(문제 해결) 이야기를 준비하세요."},
+ AL:{words:"130-160",desc:"sustained paragraph-length narration and description across past, present and future, handling a complication or unexpected turn smoothly, cohesive connected discourse and precise everyday vocabulary — clear to a listener not used to non-native speakers. Stay concrete and personal; abstract argument and hypotheticals are not needed.",plain:"sustained paragraph-length narration and description across past, present and future, handling a complication or unexpected turn smoothly, cohesive connected discourse — clear to a listener not used to non-native speakers. Stay concrete and personal; abstract argument and hypotheticals are not needed.",chat:"speak like a native friend at normal speed; challenge the learner with abstract questions, hypotheticals, and requests to justify opinions",strategy:"AL 전략: 모든 주제에서 과거·현재·미래를 오가는 이야기와 '문제 발생 → 해결' 에피소드를 준비하고, 끝까지 문단으로 말하는 힘을 기르세요. (의견·가정법은 AL의 필수 조건이 아니에요)"}};
 const spec=()=>TARGET_SPEC[tgt()];
 /* answer length (v371): the learner's table, made from many exam reviews — general questions (2-10) by level, and by question type
    at IH. Answers that run long cost the learner in the real test, so every model answer, step answer and script keeps to it
@@ -1362,9 +1362,25 @@ Give 3-5 fixes and 4-6 expressions. Model answers must sound spontaneous: no sto
 // retry twice by itself, waiting what the API asks (rate limit) or a few seconds; every failure is written to the log
 async function aiRetry(fn,what){const waits=[3,8];for(let k=0;;k++){try{return await fn()}catch(e){const c=(e&&e.code)||"";audLog.push(what+" 실패 ("+(k+1)+"회): "+(c||"")+" "+String(e&&e.message||e).slice(0,100));if(audLog.length>30)audLog.shift();
   if(k>=waits.length||!/^(rate_limited|upstream_error|invalid_json|empty_completion|timeout)$/.test(c))throw e;const w=e.retryAfter||waits[k];toast("AI 응답 "+(c==="rate_limited"?"한도 대기":c==="invalid_json"?"형식 오류":c==="timeout"?"시간 초과":"오류")+" — "+w+"초 뒤 자동으로 다시 시도해요");await new Promise(r=>setTimeout(r,w*1000))}}}
+// v372: scripts made to the length table and in the learner's own way of speaking carry lv: SC_V (the temporary remake-all button
+// on the scripts list makes the others again)
+const SC_V=2;
+/* how the learner actually talks, for AI scripts (v372): up to about 1300 characters of their own answers — this topic's first, then
+   the most recent — polished (the mock's "내 답변 다듬은 모범답안": their own answer with the mistakes fixed) where there is one,
+   else the dictated answer without fillers, restarts and repeated words. For words and sentence patterns only, never for content. */
+function myVoice(t){const qs=new Set(t?allQs(t).map(q=>q.q):[]);const c=[];
+  const clean=x=>String(x||"").replace(/\b(?:um+|uh+|er+|erm|hmm+)\b[,.]?\s*/gi,"").replace(/\b[A-Za-z]{1,3}-\s+/g,"").replace(/\b(\w+)(?: \1\b)+/gi,"$1").replace(/\s+/g," ").trim();
+  const ok=tx=>tx.split(/\s+/).length>=25;
+  for(const l of S.log){
+    if(l.kind==="mock")for(const x of l.pq||[]){if(!x||x.sk)continue;const pol=!!(x.pol&&x.pol.en),tx=pol?String(x.pol.en).trim():clean(x.a);if(ok(tx))c.push({tx,ts:l.ts||0,mine:qs.has(x.q),pol})}
+    else if(l.kind==="practice"&&l.a){const tx=clean(l.a);if(ok(tx))c.push({tx,ts:l.ts||0,mine:!!(t&&l.tid===t.id)||qs.has(l.q),pol:false})}}
+  c.sort((a,b)=>(b.mine-a.mine)||(b.pol-a.pol)||(b.ts-a.ts));
+  // other topics' answers: one per test or practice record, so the sample shows the learner across several topics
+  const out=[],used=new Set();let n=0;for(const x of c){if(n>=1300)break;if(!x.mine){if(used.has(x.ts))continue;used.add(x.ts)}let tx=x.tx;if(tx.length>420)tx=tx.slice(0,420).replace(/[^.!?]*$/,"").trim()||tx.slice(0,420);if(out.some(o=>o.tx===tx))continue;out.push({tx,pol:x.pol});n+=tx.length}
+  return out.map((o,i)=>(i+1)+". ("+(o.pol?"polished":"dictated")+") "+o.tx).join("\n")}
 // only: indexes of the questions to write (new questions added to a topic that already has scripts)
 async function genScript(topic,onText,only=null,depth=0){const want=only||topic.qs.map((q,i)=>i);
-  const r=await genScript1(topic,onText,only);let sc=(Array.isArray(r&&r.scripts)?r.scripts:[]).filter(x=>x&&scOk(x.answer)).map(x=>({n:x.n,answer:x.answer.trim()})); // keep only real answers, nothing else from the reply
+  const r=await genScript1(topic,onText,only);let sc=(Array.isArray(r&&r.scripts)?r.scripts:[]).filter(x=>x&&scOk(x.answer)).map(x=>({n:x.n,answer:x.answer.trim(),lv:SC_V})); // keep only real answers, nothing else from the reply
   if(r&&r._cut&&!(Array.isArray(r.expressions)&&r.expressions.length))sc=sc.slice(0,-1); // cut inside the answers: the last one is unfinished
   const arr=[];sc.forEach((x,k)=>{let i=(+x.n||0)-1;if(!want.includes(i)||arr[i])i=want.find(w=>!arr[w]&&!sc.some(y=>(+y.n||0)-1===w));if(i!=null&&i>=0)arr[i]={...x,n:i+1}});
   const miss=want.filter(i=>!arr[i]);
@@ -1373,10 +1389,17 @@ async function genScript(topic,onText,only=null,depth=0){const want=only||topic.
   return {...r,scripts:arr,expressions:(r.expressions||[]).filter(e=>e&&e.en&&e.ko)}}
 async function genScript1(topic,onText,only){
   const qs=allQs(topic).map((q,i)=>(only?only.includes(i):i<topic.qs.length)?`${i+1}. [${QT[q.t]}] ${q.q} (length: ${lenTxt(lenFor(QT[q.t]))})`:null).filter(Boolean).join("\n");
+  const voice=myVoice(topic);
   const prompt=`You write OPIc answer scripts for a Korean learner whose target level is ${tgt()} (aim for a solid ${tgt()}).
 Learner profile: ${profileText()}
 Topic: ${topic.en} (${topic.ko})
-Write one spoken-style answer for each question below. Each answer keeps to the length given after its question (sentences and words) — never longer, because answers that run long hurt in the real test — in short, plain sentences of about 10-12 words; first person, natural conversational English. Level requirements for ${tgt()}: ${spec().desc} Use fillers and connectors that sound natural. Past-tense questions must be told as a story in past tense. Use the learner's profile details and invent plausible, specific details (names of places, numbers, feelings) the learner can retell in their own words. Do not start every answer by repeating the question or end with the same stock closer — each answer should open and close naturally, because recited templates are discounted in real ACTFL rating.
+${voice?`How this learner actually talks — some of their own answers ("polished": their own answer with the mistakes fixed; "dictated": as they said it, mistakes and speech-recognition slips included). Use them only for the words and sentence patterns the learner uses — never for their content, and never copy a mistake or a slip:
+"""
+${voice}
+"""
+`:""}Write one spoken-style answer for each question below. Each answer keeps to the length given after its question (sentences and words) — never longer, because answers that run long hurt in the real test — in short sentences of about 10-12 words; first person, natural conversational English.
+Language — this comes before the level requirements: write the way this learner talks${voice?", with the words and sentence patterns of their answers above first":", in everyday words"}. Every sentence is short and plain: one idea per sentence, at most one because/when/but/so clause, no stacked clauses or -ing phrases, no idioms, phrasal verbs or fancy words the learner does not use; simple connectors (so, but, because, and then, after that) are fine. Reach the level through what is said — tenses, a story, details, a comparison — never through harder grammar or vocabulary.
+Level requirements for ${tgt()}: ${spec().plain||spec().desc} Past-tense questions must be told as a story in past tense. Use the learner's profile details and invent plausible, specific details (names of places, numbers, feelings) the learner can retell in their own words. Do not start every answer by repeating the question or end with the same stock closer — each answer should open and close naturally, because recited templates are discounted in real ACTFL rating.
 Questions:
 ${qs}
 
@@ -3172,7 +3195,7 @@ function vScripts(m){
   if(sub&&sub.topic)return vScriptTopic(m,sub.topic);
   const mine=TOPICS.filter(t=>t.id!=="intro"&&(mySurvey().includes(t.id)||t.group==="돌발"));
   put(m,h("div",{},h("p",{class:"eyebrow"},"My scripts"),h("h1",{},"주제별 스크립트")),aiNote(),
-    h("div",{class:"note"},"내 프로필(직업·거주지)을 바탕으로 주제당 질문별 110–150단어 스크립트를 만들어요. 하루 1개씩 소리 내어 3번 읽고, 키워드만 보고 말해 보는 게 목표입니다."),
+    h("div",{class:"note"},"내 프로필(직업·거주지)과 내 말투(내가 쓰는 단어·문장 구조)를 바탕으로 질문별 스크립트를 만들어요. 분량은 목표 등급 기준이에요 ("+tgt()+": 묘사·루틴 "+lenKo(lenFor("묘사"))+", 경험 "+lenKo(lenFor("경험"))+"). 하루 1개씩 소리 내어 3번 읽고, 키워드만 보고 말해 보는 게 목표입니다."),scRedoBox(),
     (()=>{const n=TOPICS.reduce((a,t)=>a+modelCount(t),0);return n?h("div",{class:"note"},"연습에서 AI 평가를 받으면 내 말하기를 바탕으로 한 모범답안이 질문별로 저장돼요. 지금 "+n+"개 — '모범답안' 표시가 있는 주제를 열면 질문별로 내 스크립트와 비교하고 쉐도잉할 수 있어요."):null})(),m4Box(),h("p",{class:"eyebrow"},"자기소개"),h("div",{class:"grid2"},scriptTile(TOPICS[0])),
     scKoBox(TOPICS.filter(t=>S.scripts[t.id]),"스크립트에"),
     h("p",{class:"eyebrow"},"내 서베이 주제"),scFillAllBox(mine.filter(t=>t.group==="서베이"),"서베이"),
@@ -3282,6 +3305,29 @@ function scFillAllBox(ts,label){const todo=ts.filter(t=>S.scripts[t.id]).map(t=>
     catch(e){toast(errMsg(e))}finally{render()}};
   return h("div",{class:"note col"},h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},h("button",{class:"btn sm primary",onclick:e=>run(e.target)},"빠진 스크립트 "+N+"개 만들기")),
     h("span",{},label+" 주제에 스크립트가 없는 질문이 "+N+"개 있어요 ("+todo.length+"개 주제, 모의시험에 나오는 추가 문제 포함). 기존 스크립트는 그대로 두고 빠진 것만 만들어요."))}
+/* (temporary, v372) every AI script made again — to the length table and in the learner's own way of speaking. Topic by topic
+   (자기소개, my survey topics, 돌발, the rest), 5 questions a call; each new script carries lv, so a stop or a failure picks up
+   where it left off, and the box goes away once none is left */
+const scNew=x=>!!(x&&x.lv>=SC_V);
+function scRedoList(){const sv=mySurvey(),pri=t=>t.id==="intro"?0:sv.includes(t.id)?1:t.group==="돌발"?2:3;
+  return TOPICS.filter(t=>S.scripts[t.id]).map(t=>({t,js:allQs(t).map((q,j)=>{const x=scFor(t,q);return x&&scOk(x.answer)&&!scNew(x)?j:null}).filter(j=>j!=null)})).filter(x=>x.js.length).sort((a,b)=>pri(a.t)-pri(b.t))}
+async function scRedo(t,js,onStep,stop){let done=0;const xs=[];
+  for(let k=0;k<js.length;k+=5){if(stop&&stop())break;const part=js.slice(k,k+5);if(onStep)onStep(done,js.length);
+    const r=await genScript(t,null,part);scPut(t,r,part);xs.push(...(r.expressions||[]));save();done+=part.filter(j=>r.scripts&&r.scripts[j]&&r.scripts[j].answer).length}
+  // a topic made again in full: its expressions become the new scripts' ones, and its date today
+  const sc=S.scripts[t.id];if(sc&&!scAll(sc).some(x=>x&&scOk(x.answer)&&!scNew(x))){const seen=new Set(),ex=xs.filter(e=>e&&e.en&&!seen.has(e.en)&&seen.add(e.en));if(ex.length)sc.expressions=ex;sc.date=todayStr();sc.ts=Date.now();save()}
+  return done}
+function scRedoBox(){if(!CLAUDE_ONLY())return null;const todo=scRedoList();if(!todo.length)return null;const N=todo.reduce((a,x)=>a+x.js.length,0);
+  const lab="AI 스크립트 전체 다시 만들기 (임시 · "+N+"개)";
+  const run=async b=>{if(!sample){toast(ERR.not_granted);return}if(!b.dataset.ok){b.dataset.ok="1";b.textContent="한 번 더 누르면 시작해요 (기존 "+N+"개가 새 스크립트로 바뀌어요)";setTimeout(()=>{if(b.isConnected&&b.dataset.ok&&!b.disabled){delete b.dataset.ok;b.textContent=lab}},4000);return}
+    let stop=false;b.disabled=true;const sb=h("button",{class:"btn sm",onclick:()=>{stop=true;sb.disabled=true;sb.textContent="이번 묶음까지 하고 멈춰요"}},"중지");b.after(sb);let made=0,k=0;
+    const left=()=>scRedoList().reduce((a,x)=>a+x.js.length,0);
+    try{for(const x of todo){if(stop)break;k++;made+=await scRedo(x.t,x.js,(d,n)=>{b.textContent=`다시 만드는 중 ${k}/${todo.length} · ${x.t.ko} ${d}/${n}`},()=>stop)}
+      if(made&&!stop){b.textContent="해석 붙이는 중…";await fillTrans(n=>{b.textContent="해석 붙이는 중… 남은 문장 "+n})}
+      const l=left();toast(made?"스크립트 "+made+"개를 다시 만들었어요"+(l?" · 남은 "+l+"개는 다시 누르면 이어서 해요":""):"만들지 못했어요 — 잠시 후 다시 해 주세요")}
+    catch(e){toast(errMsg(e)+(made?" · 만든 "+made+"개는 저장됐어요":"")+" · 다시 누르면 남은 것부터 이어서 해요")}finally{render()}};
+  return h("div",{class:"note col"},h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},h("button",{class:"btn sm primary",onclick:e=>run(e.currentTarget)},lab)),
+    h("span",{},"AI 스크립트 "+N+"개("+todo.length+"개 주제, 추가 문제 포함)를 새 분량("+tgt()+" 기준 묘사·루틴 "+lenKo(lenFor("묘사"))+", 경험 "+lenKo(lenFor("경험"))+")과 내 말투(내가 쓰는 단어·문장 구조 우선, 쉬운 문법)로 새로 만들어요. 내용과 디테일도 새로 바뀌고, 기존 스크립트는 새 것으로 바뀌어요. 자기소개·내 서베이 주제부터 하고, 중간에 멈추면 다음에 남은 것부터 이어서 해요. 다 만들면 이 버튼은 사라져요."))}
 // Korean for the scripts, shown where the scripts are: how many sentences have none, and a button that makes them (Claude)
 function scKoMiss(ts){const out=new Set();for(const t of ts)for(const x of scAll(S.scripts[t.id]))if(x&&scOk(x.answer))for(const sn of splitSent(x.answer))if(!S.trans[sn])out.add(sn);return [...out]}
 function scKoBox(ts,label){const miss=scKoMiss(ts);if(!miss.length)return null;
