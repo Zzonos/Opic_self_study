@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261229-110108-8c7786" data-rel="363">
+<html lang="ko" data-build="20261229-112039-0f433b" data-rel="364">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -665,7 +665,7 @@ function syncPayload0(){fixPracRegrade();resync309();resync342();if(!window.clau
   S.cardsAt=S.cardsAt||{};const cardsNew=Object.fromEntries(Object.entries(S.cards||{}).filter(([k])=>(S.cardsAt[k]||0)>since));
   const scripts=pick(S.scripts),samples=pick(S.samples);const models=Object.fromEntries(Object.entries(S.models||{}).filter(([q])=>((S.modelsAt||{})[q]||0)>since));
   let trans={};if((S.transAllAt||0)>since)trans=S.trans||{};else{const sents=new Set();const add=t=>splitSent(t).forEach(x=>sents.add(x));
-    for(const sc of [...Object.values(scripts),...Object.values(samples)])for(const x of (sc.scripts||[]))add(x&&x.answer);for(const m of Object.values(models))add(m);
+    for(const sc of [...Object.values(scripts),...Object.values(samples)])for(const x of scAll(sc))add(x&&x.answer);for(const m of Object.values(models))add(m);
     for(const x of sents)if(S.trans[x])trans[x]=S.trans[x]}
   /* lecture scripts and model answers (polished, step) only when they changed since the last send — the records themselves still
      go again for the last three sends; the one-time 14-day resend
@@ -1127,7 +1127,7 @@ function asrPhrases(){const cnt=new Map();const add=(p,w=1)=>{p=String(p||"").tr
   const scan=t=>{for(const sn of splitSent(t)){const toks=sn.replace(/[^A-Za-z' -]/g," ").split(/\s+/).filter(Boolean);let run=[];
     const flush=()=>{if(run.length){const ph=run.join(" ");if(!(run.length===1&&ASR_STOP.has(run[0])))add(ph)}run=[]};
     toks.forEach((w,i)=>{if(i>0&&/^[A-Z][a-zA-Z']+$/.test(w)&&!ASR_STOP.has(w))run.push(w);else flush()});flush()}};
-  for(const st of [S.scripts||{},S.samples||{}])for(const v of Object.values(st))for(const x of (v&&v.scripts)||[])if(x&&typeof x.answer==="string")scan(x.answer);
+  for(const st of [S.scripts||{},S.samples||{}])for(const v of Object.values(st))for(const x of scAll(v))if(x&&typeof x.answer==="string")scan(x.answer);
   for(const [k,v] of Object.entries(S.profile||{}))if(typeof v==="string"&&!/^(target|asrWords|mockDiff|mockDiffT)$/.test(k))for(const m of v.match(/\b[A-Z][a-zA-Z']+(?:\s[A-Z][a-zA-Z']+)*/g)||[])if(!/^[A-Z]{1,3}\d?$/.test(m))add(m,3);
   for(const w of String(S.profile.asrWords||"").split(/[,\n]/))add(w,99);
   return [...cnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,200).map(x=>x[0])}
@@ -1338,7 +1338,7 @@ async function genScript(topic,onText,only=null,depth=0){const want=only||topic.
   if(!arr.some(Boolean)){const e=new Error("invalid_json");e.code="invalid_json";throw e}
   return {...r,scripts:arr,expressions:(r.expressions||[]).filter(e=>e&&e.en&&e.ko)}}
 async function genScript1(topic,onText,only){
-  const qs=topic.qs.map((q,i)=>(!only||only.includes(i))?`${i+1}. [${QT[q.t]}] ${q.q}`:null).filter(Boolean).join("\n");
+  const qs=allQs(topic).map((q,i)=>(only?only.includes(i):i<topic.qs.length)?`${i+1}. [${QT[q.t]}] ${q.q}`:null).filter(Boolean).join("\n");
   const prompt=`You write OPIc answer scripts for a Korean learner whose target level is ${tgt()} (aim for a solid ${tgt()}).
 Learner profile: ${profileText()}
 Topic: ${topic.en} (${topic.ko})
@@ -1497,7 +1497,7 @@ setInterval(()=>{if(!clipJob.retryAt||Date.now()>clipJob.retryAt)clipSync(false)
 // polished answers are recorded only in the voice in use (saves half the voice-service quota)
 const POL_H=new Set();
 function clipSentences(){const out={};const add=t=>{for(const sn of splitSent(t)){out[txtHash(sn)]=sn}};
-  for(const st of [S.samples||{},S.scripts||{}])for(const sc of Object.values(st))for(const x of (sc&&sc.scripts||[]))add(x&&x.answer||"");
+  for(const st of [S.samples||{},S.scripts||{}])for(const sc of Object.values(st))for(const x of scAll(sc))add(x&&x.answer||"");
   for(const m of Object.values(S.models||{}))add(m);
   // polished model answers of the 10 latest mock tests (about 120 sentences a test)
   POL_H.clear();for(const l of S.log.filter(l=>l.kind==="mock"&&(l.pq||[]).some(q=>q&&q.pol)).slice(-10))for(const q of l.pq||[])if(q&&q.pol)for(const sn of splitSent(q.pol.en)){const h=txtHash(sn);if(!out[h])POL_H.add(h);out[h]=sn}
@@ -1968,7 +1968,7 @@ function vAnswer(m,s){
   const mic=(azOn()?azMicBtn:SR_OK?micBtn:cdictBtn)(ta,{resume:true,assess:()=>PRON_ON,onFinal:()=>{if(timer.on){secs=timerStop();startBtn.textContent="다시 시작"}},onStart:()=>{if(!timer.on){ta._timed=true;timerStart(tEl,bar.firstChild)}else timerBind(tEl,bar.firstChild);startBtn.textContent="답변 끝"}});ta.addEventListener("input",()=>{ta._lastInput=Date.now()});
   if(mic)mic._onStopTap=()=>{if(timer.on){secs=timerStop();startBtn.textContent="다시 시작"}};
   if(timerBind(tEl,bar.firstChild)){ta._timed=true;startBtn.textContent="답변 끝"}
-  const scr=S.scripts[topic.id];const sIdx=topic.qs?topic.qs.indexOf(q):-1;const myScript=scr&&sIdx>=0?scr.scripts?.[sIdx]?.answer:null;
+  const myScript=topic.qs?(scFor(topic,q)||{}).answer||null:null;
   put(m,
     h("div",{},h("button",{class:"btn sm ghost",onclick:()=>go("practice",topic.qs?{topic,q:null}:null)},"← 뒤로"),h("p",{class:"eyebrow",style:"margin-top:10px"},topic.en+" · "+(s.kind||"")),h("div",{class:"row",style:"flex-wrap:nowrap;align-items:flex-start"},h("p",{class:"q grow"},q.q),spkBtn(q.q,null,qKey(topic,q,s)))),
     h("div",{class:"card"},h("div",{class:"row"},tEl,h("div",{class:"grow"},bar,h("p",{class:"muted small",style:"margin-top:4px"},"권장 1:00–2:00. 질문을 되받고 → 2–3가지 디테일 → 한 줄 마무리.")),startBtn),
@@ -3136,8 +3136,8 @@ function vScripts(m){
   put(m,h("div",{},h("p",{class:"eyebrow"},"My scripts"),h("h1",{},"주제별 스크립트")),aiNote(),
     h("div",{class:"note"},"내 프로필(직업·거주지)을 바탕으로 주제당 질문별 110–150단어 스크립트를 만들어요. 하루 1개씩 소리 내어 3번 읽고, 키워드만 보고 말해 보는 게 목표입니다."),
     (()=>{const n=TOPICS.reduce((a,t)=>a+modelCount(t),0);return n?h("div",{class:"note"},"연습에서 AI 평가를 받으면 내 말하기를 바탕으로 한 모범답안이 질문별로 저장돼요. 지금 "+n+"개 — '모범답안' 표시가 있는 주제를 열면 질문별로 내 스크립트와 비교하고 쉐도잉할 수 있어요."):null})(),h("p",{class:"eyebrow"},"자기소개"),h("div",{class:"grid2"},scriptTile(TOPICS[0])),
-    h("p",{class:"eyebrow"},"내 서베이 주제"),h("div",{class:"grid2"},...mine.filter(t=>t.group==="서베이").map(scriptTile)),
-    h("p",{class:"eyebrow"},"돌발 주제"),h("div",{class:"grid2"},...mine.filter(t=>t.group==="돌발").map(scriptTile)),
+    h("p",{class:"eyebrow"},"내 서베이 주제"),scFillAllBox(mine.filter(t=>t.group==="서베이"),"서베이"),h("div",{class:"grid2"},...mine.filter(t=>t.group==="서베이").map(scriptTile)),
+    h("p",{class:"eyebrow"},"돌발 주제"),scFillAllBox(mine.filter(t=>t.group==="돌발"),"돌발"),h("div",{class:"grid2"},...mine.filter(t=>t.group==="돌발").map(scriptTile)),
     h("p",{class:"eyebrow"},"고난도 (14–15번)"),h("div",{class:"grid2"},(()=>{const st=advStudied();return h("button",{class:"topic",onclick:()=>go("scripts",{topic:{id:"adv",en:"Advanced",ko:"고난도"}})},h("span",{class:"en"},"Advanced"),h("span",{class:"ko"},"고난도 질문 "+ADVANCED.length+"개"),
       st.n?h("span",{class:"row",style:"gap:4px;flex-wrap:wrap;margin-top:6px"},h("span",{class:"chip good"},"공부함 "+st.n),st.m?h("span",{class:"chip neutral"},"모범답안 "+st.m):null):null)})()));
 }
@@ -3164,27 +3164,52 @@ function vScriptAdv(m){
 // model answers made from my own speaking (practice → AI evaluation), per question
 const myModel=q=>((S.models||{})[q.q]||"").trim();
 const modelCount=t=>allQs(t).filter(q=>myModel(q)).length;
+// scripts for the extra questions (추가 문제, t.more) live in sc.more[mi], so core indexes stay put when core questions are appended
+const scAll=sc=>[...((sc&&sc.scripts)||[]),...((sc&&sc.more)||[])];
+function scFor(t,q){const sc=S.scripts[t.id];if(!sc||!t.qs||!q)return null;if(q.mi!=null)return (sc.more||[])[q.mi]||null;const i=t.qs.indexOf(q);return i>=0?(sc.scripts||[])[i]||null:null}
+const scMissIdx=t=>allQs(t).map((q,j)=>scFor(t,q)?.answer?null:j).filter(x=>x!=null); // indexes into allQs(t)
+// store generated scripts by allQs index: core → sc.scripts[i], extra → sc.more[mi]; other scripts and expressions are kept
+function scPut(t,r,js){const sc=S.scripts[t.id]||{scripts:[],expressions:[],date:todayStr()};const a=[...(sc.scripts||[])],mo=[...(sc.more||[])];const n=t.qs.length;
+  (r.scripts||[]).forEach((x,j)=>{if(!x||!x.answer||(js&&!js.includes(j)))return;if(j<n)a[j]={...x,n:j+1};else mo[j-n]={...x,n:j-n+1,mi:j-n}});
+  const seen=new Set((sc.expressions||[]).map(e=>e.en));S.scripts[t.id]={...sc,scripts:a,more:mo,expressions:[...(sc.expressions||[]),...(r.expressions||[]).filter(e=>e&&e.en&&!seen.has(e.en))],ts:Date.now()}}
+// make only the missing scripts of a topic, 5 questions per call (long lists get cut otherwise)
+async function scFill(t,onStep,stop){const js=scMissIdx(t);let done=0;
+  for(let k=0;k<js.length;k+=5){if(stop&&stop())break;const part=js.slice(k,k+5);if(onStep)onStep(done,js.length);
+    const r=await genScript(t,null,part);scPut(t,r,part);save();done+=part.filter(j=>r.scripts&&r.scripts[j]&&r.scripts[j].answer).length}
+  return done}
+async function fillTransAll(onStep){for(let k=0;k<8;k++){const left=[...new Set(transSources().flatMap(g=>g.sents).filter(x=>!S.trans[x]))].length;if(!left)return;if(onStep)onStep(left);const before=left;await fillTrans();
+  const after=[...new Set(transSources().flatMap(g=>g.sents).filter(x=>!S.trans[x]))].length;if(after>=before)return}}
 function modelBlock(t,q,i){const m=myModel(q);if(!m)return null;const at=(S.modelsAt||{})[q.q];
   return h("div",{style:"border-left:3px solid var(--accent);padding:8px 10px;background:var(--bg);border-radius:8px;display:flex;flex-direction:column;gap:6px"},
     h("span",{class:"small",style:"font-weight:600;color:var(--accent)"},"내 말하기 기반 모범답안"+(at?" · "+new Date(at).toLocaleDateString("ko-KR",{month:"numeric",day:"numeric"}):"")),
     h("div",{class:"model",style:"margin:0"},m),
     h("div",{class:"row"},spkBtn(m),h("button",{class:"btn sm",onclick:()=>go("listen",{text:m,title:t.en+" · "+QT[q.t]+" · 모범답안"})},"쉐도잉"),h("button",{class:"btn sm",onclick:()=>copy(m)},"복사")))}
-function scriptTile(t){const has=!!S.scripts[t.id];const mc=modelCount(t);return h("button",{class:"topic",onclick:()=>go("scripts",{topic:t})},h("span",{class:"en"},t.en),h("span",{class:"ko"},t.ko),
-    (has||mc)?h("span",{class:"row",style:"gap:4px;flex-wrap:wrap;margin-top:6px"},has?h("span",{class:"chip good"},"저장됨"):null,mc?h("span",{class:"chip neutral"},"모범답안 "+mc):null):null)}
+// list page: make every missing script of a section, topic by topic (topics with no script yet are left for their own page)
+function scFillAllBox(ts,label){const todo=ts.filter(t=>S.scripts[t.id]).map(t=>({t,n:scMissIdx(t).length})).filter(x=>x.n);if(!todo.length)return null;const N=todo.reduce((a,x)=>a+x.n,0);
+  const run=async b=>{if(!sample){toast(ERR.not_granted);return}let stop=false;b.disabled=true;const sb=h("button",{class:"btn sm",onclick:()=>{stop=true;sb.disabled=true;sb.textContent="이번 묶음까지 하고 멈춰요"}},"중지");b.after(sb);let made=0,k=0;
+    try{for(const x of todo){if(stop)break;k++;made+=await scFill(x.t,(d,n)=>{b.textContent=`만드는 중 ${k}/${todo.length} · ${x.t.ko} ${d}/${n}`},()=>stop)}
+      if(made){b.textContent="해석 붙이는 중…";await fillTransAll(left=>{b.textContent="해석 붙이는 중… 남은 문장 "+left})}
+      toast(made?"스크립트 "+made+"개를 만들었어요"+(stop?" (중간에 멈춤)":""):"만들지 못했어요 — 잠시 후 다시 해 주세요")}
+    catch(e){toast(errMsg(e))}finally{render()}};
+  return h("div",{class:"note"},h("span",{class:"grow"},label+" 주제에 스크립트가 없는 질문이 "+N+"개 있어요 ("+todo.length+"개 주제, 모의시험에 나오는 추가 문제 포함). 기존 스크립트는 그대로 두고 빠진 것만 만들어요."),
+    h("button",{class:"btn sm primary",onclick:e=>run(e.target)},"빠진 스크립트 "+N+"개 만들기"))}
+function scriptTile(t){const has=!!S.scripts[t.id];const mc=modelCount(t);const miss=has?scMissIdx(t).length:0;return h("button",{class:"topic",onclick:()=>go("scripts",{topic:t})},h("span",{class:"en"},t.en),h("span",{class:"ko"},t.ko),
+    (has||mc)?h("span",{class:"row",style:"gap:4px;flex-wrap:wrap;margin-top:6px"},has?h("span",{class:"chip good"},"저장됨"):null,miss?h("span",{class:"chip warn"},"빠진 질문 "+miss):null,mc?h("span",{class:"chip neutral"},"모범답안 "+mc):null):null)}
 function vScriptTopic(m,t){
   const box=h("div",{style:"display:flex;flex-direction:column;gap:14px"});let ctl=null;
-  const gen=async(btn,miss=null)=>{if(!sample){toast(ERR.not_granted);return}btn.disabled=true;ctl=new AbortController();const stop=h("button",{class:"btn sm",onclick:()=>ctl.abort()},"중지");
-    box.replaceChildren(h("div",{class:"card"},h("div",{class:"thinking"},h("i"),h("i"),h("i"),h("span",{class:"muted small",style:"margin-left:6px"},"스크립트 작성 중… (20–60초)")),stop));
-    try{const r=await genScript(t,null,miss);
-      if(miss&&S.scripts[t.id]){const sc=S.scripts[t.id];const arr=[...(sc.scripts||[])];(r.scripts||[]).forEach((x,i)=>{if(x&&x.answer&&miss.includes(i))arr[i]=x});
-        const seen=new Set((sc.expressions||[]).map(e=>e.en));S.scripts[t.id]={...sc,scripts:arr,expressions:[...(sc.expressions||[]),...(r.expressions||[]).filter(e=>e&&!seen.has(e.en))],ts:Date.now()}}
-      else S.scripts[t.id]={...r,date:todayStr(),ts:Date.now()};save();show();setTimeout(()=>fillTrans(),500)}catch(e){box.replaceChildren(h("p",{style:"color:var(--bad)"},errMsg(e)))}finally{btn.disabled=false}};
+  const gen=async(btn,miss=null)=>{if(!sample){toast(ERR.not_granted);return}btn.disabled=true;ctl={stop:false};const stop=h("button",{class:"btn sm",onclick:()=>{ctl.stop=true;stop.disabled=true;stop.textContent="이번 묶음까지 하고 멈춰요"}},"중지");
+    const msg=h("span",{class:"muted small",style:"margin-left:6px"},"스크립트 작성 중… (20–60초)");
+    box.replaceChildren(h("div",{class:"card"},h("div",{class:"thinking"},h("i"),h("i"),h("i"),msg),stop));
+    try{if(miss){const c=ctl;await scFill(t,(d,n)=>{msg.textContent="빠진 질문 스크립트 작성 중… "+d+"/"+n+" (묶음당 20–60초)"},()=>c.stop)}
+      else{const r=await genScript(t,null,null);const old=S.scripts[t.id];S.scripts[t.id]={...r,more:(old&&old.more)||[],date:todayStr(),ts:Date.now()}}
+      save();show();setTimeout(()=>fillTrans(),500)}catch(e){box.replaceChildren(h("p",{style:"color:var(--bad)"},errMsg(e)),h("div",{class:"row"},h("button",{class:"btn sm",onclick:()=>show()},"돌아가기")))}finally{btn.disabled=false}};
+  const card=(q,s,extra)=>h("div",{class:"card"},h("span",{class:"chip neutral",style:"align-self:flex-start"},QT[q.t]+(extra?" · 추가 문제":"")+(q.hot?" · 🔥 최근":"")),h("p",{class:"q",style:"font-size:16px"},q.q),s?.fromModel?h("span",{class:"chip good",style:"align-self:flex-start"},"내 말하기 기반"):null,h("div",{class:"model"},s?.answer||"—"),h("div",{class:"row"},spkBtn(s?.answer||""),h("button",{class:"btn sm",onclick:()=>go("listen",{text:s?.answer,title:t.en+" · "+QT[q.t]})},"쉐도잉"),h("button",{class:"btn sm",onclick:()=>copy(s?.answer)},"복사"),h("button",{class:"btn sm",onclick:()=>go("practice",{topic:t,q,kind:QT[q.t]})},"말하기 연습")),modelBlock(t,q,-1));
   const show=()=>{const sc=S.scripts[t.id];if(!sc){box.replaceChildren(h("div",{class:"card"},h("p",{class:"muted"},"아직 스크립트가 없어요. 프로필을 설정에서 채운 뒤 생성하면 더 나다운 답변이 나옵니다."),h("div",{class:"row"},h("button",{class:"btn primary",onclick:e=>gen(e.target)},"AI로 스크립트 만들기"))),
       ...allQs(t).map((q,i)=>myModel(q)?h("div",{class:"card"},h("span",{class:"chip neutral",style:"align-self:flex-start"},QT[q.t]+(q.hot?" · 🔥 최근":"")),h("p",{class:"q",style:"font-size:16px"},q.q),modelBlock(t,q,i)):null).filter(Boolean));return}
     box.replaceChildren(h("div",{class:"row"},h("span",{class:"chip neutral"},sc.date+" 생성"),h("button",{class:"btn sm",onclick:()=>{S.today.script++;save();toast("오늘 스크립트 학습 체크!")}},"오늘 학습 완료 체크"),h("button",{class:"btn sm ghost",onclick:e=>gen(e.target)},"다시 생성")),
-      (()=>{const miss=t.qs.map((q,i)=>sc.scripts?.[i]?.answer?null:i).filter(x=>x!=null);return miss.length?h("div",{class:"note"},h("span",{class:"grow"},"새로 추가된 질문 "+miss.length+"개는 아직 스크립트가 없어요. 기존 스크립트는 그대로 두고 이것만 만들 수 있어요."),h("button",{class:"btn sm primary",onclick:e=>gen(e.target,miss)},"새 질문 스크립트 만들기")):null})(),
-      ...t.qs.map((q,i)=>{const s=sc.scripts?.[i];return h("div",{class:"card"},h("span",{class:"chip neutral",style:"align-self:flex-start"},QT[q.t]+(q.hot?" · 🔥 최근":"")),h("p",{class:"q",style:"font-size:16px"},q.q),s?.fromModel?h("span",{class:"chip good",style:"align-self:flex-start"},"내 말하기 기반"):null,h("div",{class:"model"},s?.answer||"—"),h("div",{class:"row"},spkBtn(s?.answer||""),h("button",{class:"btn sm",onclick:()=>go("listen",{text:s?.answer,title:t.en+" · "+QT[q.t]})},"쉐도잉"),h("button",{class:"btn sm",onclick:()=>copy(s?.answer)},"복사"),h("button",{class:"btn sm",onclick:()=>go("practice",{topic:t,q,kind:QT[q.t]})},"말하기 연습")),modelBlock(t,q,i))}),
-      ...(t.more||[]).filter(q=>myModel(q)).map(q=>h("div",{class:"card"},h("span",{class:"chip neutral",style:"align-self:flex-start"},QT[q.t]+" · 추가 문제"),h("p",{class:"q",style:"font-size:16px"},q.q),modelBlock(t,q,-1))),
+      (()=>{const miss=scMissIdx(t);const nx=miss.filter(j=>j>=t.qs.length).length;return miss.length?h("div",{class:"note"},h("span",{class:"grow"},"스크립트가 없는 질문 "+miss.length+"개"+(nx?" (모의시험에 나오는 추가 문제 "+nx+"개 포함)":"")+"가 있어요. 기존 스크립트는 그대로 두고 이것만 만들 수 있어요."),h("button",{class:"btn sm primary",onclick:e=>gen(e.target,miss)},"빠진 질문 스크립트 만들기")):null})(),
+      ...t.qs.map((q,i)=>card(q,sc.scripts?.[i],false)),
+      ...(t.more||[]).map(q=>card(q,(sc.more||[])[q.mi],true)),
       sc.expressions?.length?h("div",{class:"card"},h("h3",{},"핵심 표현"),h("div",{class:"kx"},...sc.expressions.map(kxRow)),h("button",{class:"btn sm",onclick:()=>addCards(sc.expressions,t.en)},"표현카드에 추가")):null)};
   show();
   put(m,h("div",{},h("button",{class:"btn sm ghost",onclick:()=>go("scripts")},"← 스크립트 목록"),h("p",{class:"eyebrow",style:"margin-top:10px"},t.ko),h("h1",{},t.en)),box);
@@ -3194,7 +3219,7 @@ function vScriptTopic(m,t){
 function needTrans(text){return splitSent(text).filter(x=>!S.trans[x])}
 const TRANS_VER=2;
 function transSources(){const out=[];const add=(t,q)=>{if(typeof t==="string"&&t.trim())out.push({q:q||"",sents:splitSent(t)})};
-  for(const [store,isS] of [[S.scripts,0],[S.samples||{},1]])for(const [tid,sc] of Object.entries(store)){const t=TOPICS.find(x=>x.id===tid);(sc&&sc.scripts||[]).forEach((x,i)=>add(x&&x.answer,t&&t.qs[i]?t.qs[i].q:""))}
+  for(const [store,isS] of [[S.scripts,0],[S.samples||{},1]])for(const [tid,sc] of Object.entries(store)){const t=TOPICS.find(x=>x.id===tid);(sc&&sc.scripts||[]).forEach((x,i)=>add(x&&x.answer,t&&t.qs[i]?t.qs[i].q:""));(sc&&sc.more||[]).forEach((x,mi)=>add(x&&x.answer,t&&t.more&&t.more[mi]?t.more[mi].q:""))}
   for(const [q,m] of Object.entries(S.models||{}))add(m,q);if(SHADOW_SRC)add(SHADOW_SRC.text,SHADOW_SRC.q);return out}
 let SHADOW_SRC=null;const TRANS_MT={}; // machine translations (web without AI): kept for this visit only, so an AI translation can replace them later
 async function translateSents(sents,onProgress,force){if(!sample)throw{code:"not_granted"};translateSents.err="";if(!Object.keys(S.trans||{}).length)S.transVer=TRANS_VER;const want=new Set(sents.filter(x=>force||!S.trans[x]));if(!want.size)return;
@@ -3258,7 +3283,7 @@ function mediaSession(){if(!("mediaSession" in navigator))return;try{const it=pl
 const player={on:false,paused:false,items:[],i:0,s:0,sents:[],t:null,lock:null,opts:{mode:"sent",q:true,scripts:true,cards:true,texts:true,shuffle:true,pause:3,gap:1,ko:"sent",koRate:1.2,repeat:2,withQ:true,topics:[],stopics:[],unit:"whole"}};
 try{Object.assign(player.opts,JSON.parse(localStorage.getItem("opic30_player")||"{}"))}catch(e){}
 if(player.opts.pause==null){player.opts.pause=player.opts.think!=null?Math.min(10,+player.opts.think||3):3}
-function scriptTopics(){return TOPICS.filter(t=>S.scripts[t.id]&&(S.scripts[t.id].scripts||[]).length)}
+function scriptTopics(){return TOPICS.filter(t=>S.scripts[t.id]&&scAll(S.scripts[t.id]).length)}
 function sampleTopics(){return TOPICS.filter(t=>t.id!=="intro"&&(mySurvey().includes(t.id)||t.group==="돌발"))}
 // Advanced (Q14-15) questions practised in 질문연습 have model answers too: listed as their own topic
 function advTopic(){return {id:"adv",en:"Advanced",ko:"Advanced (14–15번)",qs:ADVANCED.map((q,i)=>({t:"adv",q,k:ADVANCED_KO[i]||""}))}}
@@ -3275,9 +3300,11 @@ function buildPlaylist(){const o=Object.assign({},player.opts,{mode:player.src||
       items.push({kind:"A",label:t.en+" · "+QT[q.t]+" · 모범답안",en:m,ko:"",ex:"",q:o.withQ?{en:q.q,ko:q.k||"",key:qKey(t,q)}:null})});
     return o.shuffle?pick(items,items.length):items}
   if(o.mode==="sample"||o.mode==="script"){const store=o.mode==="sample"?(S.samples||{}):S.scripts;const sel=o.mode==="sample"?o.stopics:o.topics;
-    const ts=(o.mode==="sample"?sampleTopics():scriptTopics()).filter(t=>store[t.id]&&(store[t.id].scripts||[]).length&&(!sel.length||sel.includes(t.id)));
-    for(const t of ts)(store[t.id].scripts||[]).forEach((x,i)=>{const q=t.qs[i];if(!x||typeof x.answer!=="string"||!x.answer.trim())return;
+    const ts=(o.mode==="sample"?sampleTopics():scriptTopics()).filter(t=>store[t.id]&&scAll(store[t.id]).length&&(!sel.length||sel.includes(t.id)));
+    for(const t of ts){(store[t.id].scripts||[]).forEach((x,i)=>{const q=t.qs[i];if(!x||typeof x.answer!=="string"||!x.answer.trim())return;
       items.push({kind:"A",label:t.en+" · "+(q?QT[q.t]:(o.mode==="sample"?"예시 답변 ":"내 스크립트 ")+(i+1)),en:x.answer,ko:"",ex:"",q:(o.withQ&&q)?{en:q.q,ko:q.k||"",key:"q_"+t.id+"_"+i}:null})});
+      (store[t.id].more||[]).forEach((x,mi)=>{const q=(t.more||[])[mi];if(!q||!x||typeof x.answer!=="string"||!x.answer.trim())return;
+        items.push({kind:"A",label:t.en+" · "+QT[q.t]+" · 추가 문제",en:x.answer,ko:"",ex:"",q:o.withQ?{en:q.q,ko:q.k||"",key:"q_"+t.id+"_m"+mi}:null})})}
     return o.shuffle?pick(items,items.length):items}
   const ts=TOPICS.filter(t=>t.id!=="intro"&&(mySurvey().includes(t.id)||t.group==="돌발"));
   for(const t of ts)for(const q of t.qs){if(o.q)items.push({kind:"Q",key:"q_"+t.id+"_"+t.qs.indexOf(q),label:t.en+" · "+QT[q.t],en:q.q,ko:q.k||"",think:o.think})}
@@ -3628,9 +3655,9 @@ function vPlayer(){const o=player.opts;o.mtopics=o.mtopics||[];const saveO=()=>{
   const setMode=m=>{if(o.mode===m)return;o.mode=m;saveO();render()};
   const tabs=h("div",{class:"segs"},...[["sent","내 표현"],["sample","예시"],["script","내 스크립트"],["model","모범답안"],["lecture","음성 강의"]].map(([v,l])=>h("button",{class:"seg"+(o.mode===v?" on":""),style:"white-space:nowrap;font-size:13px;padding-left:4px;padding-right:4px;min-width:0",onclick:()=>setMode(v)},l)));
   const now=h("div",{class:"nowbox",id:"nowbox"},h("span",{class:"muted small"},"재생을 누르면 여기에 지금 나오는 문장이 표시돼요."));
-  const sts=scriptTopics();const nScripts=sts.reduce((a,t)=>a+(S.scripts[t.id].scripts||[]).length,0);
+  const sts=scriptTopics();const nScripts=sts.reduce((a,t)=>a+scAll(S.scripts[t.id]).filter(x=>x&&x.answer).length,0);
   const pickTopics=(list,key,label)=>h("div",{class:"cks"},...list.map(t=>h("label",{},h("input",{type:"checkbox",checked:!o[key].length||o[key].includes(t.id),onchange:e=>{const all=list.map(x=>x.id);let cur=o[key].length?o[key].slice():all.slice();cur=e.target.checked?[...new Set([...cur,t.id])]:cur.filter(x=>x!==t.id);o[key]=cur.length===all.length?[]:cur;saveO();if(player.on){player.items=buildPlaylist();player.i=Math.min(player.i,Math.max(0,player.items.length-1))}}}),label(t))));
-  const topicPick=pickTopics(sts,"topics",t=>t.ko+" ("+(S.scripts[t.id].scripts||[]).length+")");
+  const topicPick=pickTopics(sts,"topics",t=>t.ko+" ("+scAll(S.scripts[t.id]).filter(x=>x&&x.answer).length+")");
   const smp=S.samples||{};const sList=sampleTopics();const sSel=sList.filter(t=>!o.stopics.length||o.stopics.includes(t.id));const sMissing=sSel.filter(t=>!(smp[t.id]?.scripts||[]).length);const nSamples=sList.reduce((a,t)=>a+(smp[t.id]?.scripts||[]).length,0);
   const samplePick=pickTopics(sList,"stopics",t=>t.ko+((smp[t.id]?.scripts||[]).length?" ✓":""));
   const genBtn=h("button",{class:"btn primary",disabled:!sample||!sMissing.length,onclick:async e=>{const b=e.target;b.disabled=true;S.samples=S.samples||{};let k=0;
@@ -3731,7 +3758,7 @@ function vListen(m){
     h("div",{class:"card"},h("p",{class:"eyebrow"},"질문 듣기 · "+it.topic.ko),h("div",{class:"row"},playBtn,cnt),guess,ans,
       h("div",{class:"row"},ld.revealed?null:h("button",{class:"btn",onclick:()=>{ld.revealed=true;render()}},"정답 확인"),ld.revealed?h("button",{class:"btn primary",onclick:()=>go("practice",{topic:it.topic,q:it.q,kind:it.kind,rp:it.rp,step:it.step})},"이 질문에 답하기 →"):null,h("button",{class:"btn ghost",onclick:()=>{ld.q=null;render()}},"다음 질문"))),
     h("div",{class:"card"},h("h3",{},"쉐도잉"),h("p",{class:"muted small"},"모범답안이나 내 스크립트를 문장 단위로 듣고 바로 따라 말하기. 스크립트 탭과 AI 피드백에서 '쉐도잉' 버튼으로 바로 올 수 있어요."),
-      h("div",{class:"list"},...Object.entries(S.scripts).map(([id,sc])=>{const t=topicById(id);if(!t)return null;return h("button",{class:"topic",onclick:()=>go("listen",{text:(sc.scripts||[]).map(x=>x&&x.answer).filter(Boolean).join(" "),title:t.en+" 스크립트"})},h("span",{class:"en"},t.en),h("span",{class:"ko"},t.ko+" · "+(sc.scripts||[]).filter(x=>x&&x.answer).length+"개 답변"))}),
+      h("div",{class:"list"},...Object.entries(S.scripts).map(([id,sc])=>{const t=topicById(id);if(!t)return null;return h("button",{class:"topic",onclick:()=>go("listen",{text:scAll(sc).map(x=>x&&x.answer).filter(Boolean).join(" "),title:t.en+" 스크립트"})},h("span",{class:"en"},t.en),h("span",{class:"ko"},t.ko+" · "+scAll(sc).filter(x=>x&&x.answer).length+"개 답변"))}),
         Object.keys(S.scripts).length?null:h("p",{class:"muted small"},"저장된 스크립트가 아직 없어요. 스크립트 탭에서 먼저 만들어 보세요."),
         h("button",{class:"topic",onclick:()=>go("listen",{text:CARDS.map(c=>c.en.replace(/___/g,"something")).join(" "),title:"표현카드 42장"})},h("span",{class:"en"},"Expression cards"),h("span",{class:"ko"},"기본 표현 42개 연속 듣기")))));
 }
