@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261229-180005-c32bcd" data-rel="369">
+<html lang="ko" data-build="20261229-185619-9ab6ed" data-rel="370">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -3173,7 +3173,7 @@ function vScripts(m){
   const mine=TOPICS.filter(t=>t.id!=="intro"&&(mySurvey().includes(t.id)||t.group==="돌발"));
   put(m,h("div",{},h("p",{class:"eyebrow"},"My scripts"),h("h1",{},"주제별 스크립트")),aiNote(),
     h("div",{class:"note"},"내 프로필(직업·거주지)을 바탕으로 주제당 질문별 110–150단어 스크립트를 만들어요. 하루 1개씩 소리 내어 3번 읽고, 키워드만 보고 말해 보는 게 목표입니다."),
-    (()=>{const n=TOPICS.reduce((a,t)=>a+modelCount(t),0);return n?h("div",{class:"note"},"연습에서 AI 평가를 받으면 내 말하기를 바탕으로 한 모범답안이 질문별로 저장돼요. 지금 "+n+"개 — '모범답안' 표시가 있는 주제를 열면 질문별로 내 스크립트와 비교하고 쉐도잉할 수 있어요."):null})(),h("p",{class:"eyebrow"},"자기소개"),h("div",{class:"grid2"},scriptTile(TOPICS[0])),
+    (()=>{const n=TOPICS.reduce((a,t)=>a+modelCount(t),0);return n?h("div",{class:"note"},"연습에서 AI 평가를 받으면 내 말하기를 바탕으로 한 모범답안이 질문별로 저장돼요. 지금 "+n+"개 — '모범답안' 표시가 있는 주제를 열면 질문별로 내 스크립트와 비교하고 쉐도잉할 수 있어요."):null})(),m4Box(),h("p",{class:"eyebrow"},"자기소개"),h("div",{class:"grid2"},scriptTile(TOPICS[0])),
     scKoBox(TOPICS.filter(t=>S.scripts[t.id]),"스크립트에"),
     h("p",{class:"eyebrow"},"내 서베이 주제"),scFillAllBox(mine.filter(t=>t.group==="서베이"),"서베이"),
     // grouped like the Background Survey (settings / mock test): 직업·거주 → 여가 → 취미 → 운동 → 휴가·출장
@@ -3204,6 +3204,48 @@ function vScriptAdv(m){
 }
 // model answers made from my own speaking (practice → AI evaluation), per question
 const myModel=q=>((S.models||{})[q.q]||"").trim();
+// "내 말하기 기반 모범답안" made before v369 are not on the 4-step plan; from v369 (in Claude 12-29 18:12) practice rating makes them on it
+const M4_SINCE=1798535550000;
+const m4Old=qt=>!!String((S.models||{})[qt]||"").trim()&&((S.modelsAt||{})[qt]||0)<M4_SINCE;
+// where a stored model answer is shown: a topic question (scripts), a role-play step, or the advanced drill; null = a question no longer in the app (e.g. reworded)
+const modelHome=qt=>TOPICS.some(t=>allQs(t).some(q=>q.q===qt))?"topic":ROLEPLAYS.some(r=>r.q11===qt||r.q12===qt||r.q13===qt)?"rp":ADVANCED.includes(qt)?"adv":null;
+// the question's type label for a stored model answer (survey/unexpected topic, role-play step, advanced, or the practice record)
+function modelKindOf(qt){for(const t of TOPICS)for(const q of allQs(t))if(q.q===qt)return QT[q.t]||"";
+  for(const r of ROLEPLAYS){if(r.q11===qt)return "롤플레이 11번 · 질문하기";if(r.q12===qt)return "롤플레이 12번 · 문제 해결";if(r.q13===qt)return "롤플레이 13번 · 관련 경험"}
+  if(ADVANCED.includes(qt))return "고난도";const l=S.log.slice().reverse().find(x=>x.kind==="practice"&&x.q===qt&&x.title);return l?String(l.title).split(" · ").slice(1).join(" · "):""}
+// rebuild old model answers on the 4-step plan, 4 per call: same story and facts, kept / edited / added only where a step lacks
+async function models4Make(list,onStep,stop){let done=0;
+  for(let k=0;k<list.length;k+=4){if(stop&&stop())break;const part=list.slice(k,k+4);if(onStep)onStep(done,list.length);
+    const items=part.map((qt,i)=>{const ty=stepType(modelKindOf(qt)),pl=STEP_PLAN[ty];const l=S.log.slice().reverse().find(x=>x.kind==="practice"&&x.q===qt&&x.a&&String(x.a).trim().length>20);
+      return `Q${i+1} — ${STEP_TY[ty]}\n4-step plan: ${pl.en.map((e,j)=>(j+1)+") "+e).join(" · ")}\nQuestion: ${qt}\n${l?"Learner's answer: "+String(l.a).slice(0,2200)+"\n":""}Current model answer: ${S.models[qt]}`}).join("\n\n");
+    const p=`You are an OPIc speaking coach. Each question below has the learner's current model answer, made from the learner's own story, and — when it was kept — the learner's own answer. Rebuild each model answer at ${tgt()} level (about ${spec().words} words; role-plays about 90-130 words) on its 4-step plan, the same plan the mock test's step answers use, as one spoken paragraph in the order of the 4 steps (no step labels).
+- Same story, same facts: keep the places, people, events and details of the current model answer and the learner's answer. Never invent an event; add a new detail only when a step needs one small concrete example.
+- Keep sentences that already work, word for word where possible, and put each into the step it belongs to. Edit a sentence only to fit it into its step or to bring it back to the question. Add a sentence only for what a step lacks: a missing step, one concrete example for a point, a reason with "because", a short closing. Leave out sentences that say nothing new.
+- Every edited or added sentence is short and plain: one idea per sentence, at most one because/when/but/so clause, no stacked clauses or -ing phrases, no idioms or phrasal verbs the learner did not use; use words and patterns from the learner's answers.
+- If the answer drifts from what the question asks (its subject, the time frame, every part it asks), bring it back; the story stays.
+- No twist inside the answer. First person, natural spoken English. Never use double quotes (") inside an answer.
+
+Learner profile (only to fill small gaps): ${profileText()}
+
+${items}
+
+Reply with ONLY one JSON object: {"models":[{"n":1,"model":"..."}]} where "n" is the question's number as listed (Q1 → 1).`;
+    const r=await aiRetry(()=>sample.json(p,{cache:false}),"모범답안 4스텝");
+    for(const x of (Array.isArray(r&&r.models)?r.models:[])){const qt=part[(parseInt(x&&x.n,10)||0)-1];const m=String(x&&x.model||"").trim();if(!qt||!scOk(m))continue;
+      S.models[qt]=m;S.modelsAt=S.modelsAt||{};S.modelsAt[qt]=Date.now();done++}
+    save()}
+  return done}
+// list page: the old ones, and a button (Claude mode) that rebuilds them — a second tap first, since it replaces them
+function m4Box(){if(!CLAUDE_ONLY())return null;const old=Object.keys(S.models||{}).filter(q=>m4Old(q)&&modelHome(q));if(!old.length)return null;
+  const by=k=>old.filter(q=>modelHome(q)===k).length,parts=[["topic","주제 질문"],["rp","롤플레이"],["adv","고난도"]].filter(([k])=>by(k)).map(([k,l])=>l+" "+by(k)+"개");
+  const run=async b=>{if(!sample){toast(ERR.not_granted);return}if(!b.dataset.ok){b.dataset.ok="1";b.textContent="한 번 더 누르면 시작해요 (기존 "+old.length+"개가 새 답안으로 바뀌어요)";setTimeout(()=>{if(b.isConnected&&b.dataset.ok&&!b.disabled){delete b.dataset.ok;b.textContent="내 모범답안 4스텝으로 다시 만들기 ("+old.length+"개)"}},4000);return}
+    let stop=false;b.disabled=true;const sb=h("button",{class:"btn sm",onclick:()=>{stop=true;sb.disabled=true;sb.textContent="이번 묶음까지 하고 멈춰요"}},"중지");b.after(sb);let made=0;
+    try{made=await models4Make(old,(d,n)=>{b.textContent="4스텝으로 다시 만드는 중 "+d+"/"+n},()=>stop);
+      if(made){b.textContent="해석 붙이는 중…";await fillTrans(left=>{b.textContent="해석 붙이는 중… 남은 문장 "+left})}
+      const left=Object.keys(S.models||{}).filter(q=>m4Old(q)&&modelHome(q)).length;toast(made?"모범답안 "+made+"개를 4스텝으로 다시 만들었어요"+(left?" · 남은 "+left+"개는 다시 눌러 주세요":""):"만들지 못했어요 — 잠시 후 다시 해 주세요")}
+    catch(e){toast(errMsg(e))}finally{render()}};
+  return h("div",{class:"note col"},h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},h("button",{class:"btn sm primary",onclick:e=>run(e.currentTarget)},"내 모범답안 4스텝으로 다시 만들기 ("+old.length+"개)")),
+    h("span",{},"예전 방식으로 만든 내 모범답안 "+old.length+"개("+parts.join(" · ")+")를 모의고사 스텝 모범답안과 같은 4스텝 구성으로 다시 만들어요. 내 이야기와 내용은 그대로 두고 구성만 맞추며, 기존 답안은 새 답안으로 바뀌어요."))}
 const modelCount=t=>allQs(t).filter(q=>myModel(q)).length;
 // scripts for the extra questions (추가 문제, t.more) live in sc.more[mi], so core indexes stay put when core questions are appended
 const scAll=sc=>[...((sc&&sc.scripts)||[]),...((sc&&sc.more)||[])];
@@ -3222,7 +3264,7 @@ async function scFill(t,onStep,stop){const js=scMissIdx(t);let done=0;
   return done}
 function modelBlock(t,q,i){const m=myModel(q);if(!m)return null;const at=(S.modelsAt||{})[q.q];
   return h("div",{style:"border-left:3px solid var(--accent);padding:8px 10px;background:var(--bg);border-radius:8px;display:flex;flex-direction:column;gap:6px"},
-    h("span",{class:"small",style:"font-weight:600;color:var(--accent)"},"내 말하기 기반 모범답안"+(at?" · "+new Date(at).toLocaleDateString("ko-KR",{month:"numeric",day:"numeric"}):"")),
+    h("span",{class:"small",style:"font-weight:600;color:var(--accent)"},"내 말하기 기반 모범답안"+(at?" · "+new Date(at).toLocaleDateString("ko-KR",{month:"numeric",day:"numeric"}):"")+(m4Old(q.q)?"":" · 4스텝")),
     h("div",{class:"model",style:"margin:0"},m),
     h("div",{class:"row"},spkBtn(m),h("button",{class:"btn sm",onclick:()=>go("listen",{text:m,title:t.en+" · "+QT[q.t]+" · 모범답안"})},"쉐도잉"),h("button",{class:"btn sm",onclick:()=>copy(m)},"복사")))}
 // list page: make every missing script of a section, topic by topic (topics with no script yet are left for their own page)
