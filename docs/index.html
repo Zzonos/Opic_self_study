@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261229-152739-795d54" data-rel="368">
+<html lang="ko" data-build="20261229-180005-c32bcd" data-rel="369">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -828,7 +828,7 @@ function webImportCard(){if(!window.claude?.use)return null;
 function delNote(){return DEL_BLOCKED.length?h("div",{class:"note",style:"align-items:center;flex-wrap:wrap;margin-top:8px"},h("span",{class:"grow",style:"min-width:200px"},"방금 붙여넣은 웹 기록 중 "+DEL_BLOCKED.length+"건은 여기서 지운 기록이라 제외했어요 ("+[...new Set(DEL_BLOCKED.map(l=>l.date))].slice(0,4).join(", ")+"). 지운 게 실수였다면 되살릴 수 있어요."),h("button",{class:"btn sm primary",onclick:delRestore},"지운 기록 "+DEL_BLOCKED.length+"건 되살리기")):null}
 // Claude 오늘 화면 맨 위: 웹에서 넘어왔을 때 바로 붙여넣는 칸
 function webPasteNote(){if(!window.claude?.use)return null;const t=S.webImportedAt?new Date(S.webImportedAt).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
-  return h("div",{class:"note",style:"flex-direction:column;align-items:stretch;gap:6px"},h("span",{class:"small"},"🔄 웹(API 모드)에서 넘어왔다면 여기에 붙여넣기 — 바로 합쳐져요"+(t?" · 마지막 가져오기 "+t:"")),webPasteBox("길게 눌러 붙여넣기"),delNote())}
+  return h("div",{class:"note",style:"flex-direction:column;align-items:stretch;gap:6px"},h("span",{class:"small"},"🔄 웹에서 넘어왔다면 여기에 붙여넣기 — 바로 합쳐져요"+(t?" · 마지막 가져오기 "+t:"")),webPasteBox("길게 눌러 붙여넣기"),delNote())}
 
 /* ============ CLOUD ACCOUNT (Firebase, web build only) ============ */
 const FB_CONFIG={apiKey:"AIzaSyAkIuOOuG_MUlgE3GRrqlC3THnVcZHeq8M",authDomain:"opic-self-study.firebaseapp.com",projectId:"opic-self-study",storageBucket:"opic-self-study.firebasestorage.app",messagingSenderId:"542185929571",appId:"1:542185929571:web:11560af55c5c3e928cb156"};
@@ -967,7 +967,12 @@ function adminCard(){if(!cloud.user||String(cloud.user.email||"").toLowerCase()!
   return h("div",{class:"card"},h("h3",{},"관리자모드"),h("p",{class:"muted small"},"계정별 사용량 — 이 카드는 관리자 계정에서만 보여요."),h("div",{class:"row"},h("button",{class:"btn sm",onclick:load},"불러오기")),box)}
 /* ============ API MODE (owner account only: Claude API through the worker) ============ */
 // the worker checks the Firebase login itself; this flag only decides whether the web app uses it
-const API={on:false,status:null};try{API.on=localStorage.getItem("oss_api_mode")==="1"}catch(e){}
+// 12-29: two modes only — the web app (listening, mic practice, cards; no AI) and Claude mode (every making and all AI).
+// API mode (AI on the web through the server key) and the Azure connection (speech recognition and pronunciation, which ran
+// through API mode) are retired; their code stays — set API_RETIRED=false to bring them back. The voice server (natural
+// voice recording, voice pack) is not AI and stays.
+const API_RETIRED=true;
+const API={on:false,status:null};try{API.on=!API_RETIRED&&localStorage.getItem("oss_api_mode")==="1"}catch(e){}
 const isAdminUser=()=>!!(cloud.user&&String(cloud.user.email||"").toLowerCase()===ADMIN_EMAIL);
 const API_MODEL_KO={"claude-haiku-5-5":"Claude Haiku 5.5","claude-sonnet-5-5":"Claude Sonnet 5.5","claude-opus-5-5":"Claude Opus 5.5"};
 // Anthropic refuses calls relayed by Cloudflare Workers, so the browser calls the API directly.
@@ -1004,7 +1009,7 @@ const chatEyebrow=sc=>sc.en+" · "+chat.n+"턴"+(hfChat()?" · 핸즈프리":cha
 const modeLabel=()=>window.claude?.use?"클로드 모드":(API.on&&sample)?"API 모드":"웹 모드";
 function apiApply(){if(window.claude?.use)return;const want=API.on&&isAdminUser()&&!!TTS_URL;const was=!!sample;sample=want?wrapSample(apiCall):null;if(was!==!!sample)syncRender()}
 async function apiStatus(){try{const u=firebase.auth().currentUser;if(!u)return {error:"로그인 필요"};const r=await fetch(TTS_URL+"/ai/status",{headers:{Authorization:"Bearer "+(await u.getIdToken())}});const j=await r.json().catch(()=>({}));return r.ok?j:{error:j.error||("HTTP "+r.status)}}catch(e){return {error:String(e.message||e)}}}
-function apiCard(){if(!WEB||!isAdminUser())return null;const st=h("p",{class:"muted small"},"");
+function apiCard(){if(API_RETIRED||!WEB||!isAdminUser())return null;const st=h("p",{class:"muted small"},"");
   const test=h("p",{class:"small",style:"margin:4px 0 0"},"");const az=h("p",{class:"small",style:"margin:4px 0 0"},"");
   const use=h("div",{class:"small",style:"margin:6px 0 2px;padding:8px 10px;border-radius:8px;background:var(--bg);line-height:1.6"});
   const paintUse=()=>{const s=API.status||{};const sec=azSecs();const min=sec/60;const pct=Math.min(100,Math.round(min/300*100));
@@ -1130,7 +1135,7 @@ function azStatusBox(){if(!(WEB&&API.on&&isAdminUser()))return null;let why="",e
   const on=off?h("button",{class:"ghost",onclick:()=>{try{localStorage.removeItem("oss_az_off");localStorage.removeItem("oss_az_why")}catch(e){}toast("Azure를 다시 켰어요");render()}},"Azure 다시 켜기"):null;
   return h("div",{style:"display:flex;flex-direction:column;gap:6px;margin:6px 0"},h("span",{class:"small"},off?"⛔ Azure 음성 인식: 이 기기에서 이번 달 꺼짐"+(why?" ("+why+")":"")+" — 기기 음성 인식을 쓰는 중":"✅ Azure 음성 인식: 켜짐"),et?h("span",{class:"muted small"},"마지막 오류: "+et):null,h("div",{class:"row"},on,chk),out)}
 function azDisable(why){try{localStorage.setItem("oss_az_off",azMonth());localStorage.setItem("oss_az_why",why)}catch(e){}azErr(why);toast("Azure 음성 인식을 이번 달은 끕니다 ("+why+") — 기기 음성 인식으로 계속해요");render()}
-const azOn=()=>WEB&&API.on&&!!sample&&isAdminUser()&&!azOff()&&!!navigator.mediaDevices;
+const azOn=()=>!API_RETIRED&&WEB&&API.on&&!!sample&&isAdminUser()&&!azOff()&&!!navigator.mediaDevices;
 function azSdk(){if(AZ.sdk)return AZ.sdk;AZ.sdk=new Promise((res,rej)=>{if(window.SpeechSDK)return res(window.SpeechSDK);const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/microsoft-cognitiveservices-speech-sdk@1.48.0/distrib/browser/microsoft.cognitiveservices.speech.sdk.bundle-min.js";s.onload=()=>window.SpeechSDK?res(window.SpeechSDK):rej(new Error("sdk"));s.onerror=()=>{AZ.sdk=null;rej(new Error("SDK를 불러오지 못했어요"))};document.head.appendChild(s)});return AZ.sdk}
 async function azToken(){if(AZ.tok&&Date.now()-AZ.at<8*60e3)return AZ;const u=firebase.auth().currentUser;if(!u)throw new Error("로그인 필요");
   const r=await fetch(TTS_URL+"/speech/token",{headers:{Authorization:"Bearer "+(await u.getIdToken())},cache:"no-store"});const j=await r.json().catch(()=>({}));
@@ -1325,8 +1330,10 @@ The answer was dictated by speech recognition: ignore spelling and punctuation, 
 Rehearsed speech: in real ACTFL rating, memorized or recited material is discounted and can stop a rating above Novice. If parts sound recited (a template opener/closer that ignores the question, polished sentences far above the rest of the answer, content that does not fit the question), rate only the spontaneous language and say so.
 Explanations for the learner are in Korean (존댓말, 간결하게); example sentences are in English.`;
 
-async function evaluate(question,answer,secs,onText,pron){
+async function evaluate(question,answer,secs,onText,pron,kind){
   const T=tgt();const up=LEVELS[Math.min(8,tgtIdx()+1)];
+  // the model answers follow the same 4-step plan as the mock test's step answers (STEP_PLAN), for this question's type
+  const ty=stepType(kind||""),pl=STEP_PLAN[ty];
   const prompt=`${RUBRIC()}
 
 Question: "${question}"
@@ -1340,8 +1347,17 @@ ${pron?`Pronunciation assessment of the recording (Azure, 0-100): overall ${pron
 
 Rules: evaluate this answer alone. Every comment, strength and fix must refer to what is actually in the answer above — places, people and events exactly as the learner said them. Do not mention places, trips or details that appear only in the profile. The model answers must tell the SAME story as the learner (same place, same event), just better.
 
+4-step plan for this question (${STEP_TY[ty]}) — the same plan as the mock test's step answers: ${pl.en.map((e,k)=>(k+1)+") "+e).join(" · ")}
+Model answers are built on this plan: the learner's own answer with its errors fixed, arranged in the 4 steps in this order, as one spoken paragraph (no step labels).
+- Keep the learner's sentences where they work (with the errors fixed), and put each into the step it belongs to.
+- Edit a sentence only to fit it into its step or to bring it back to the question, keeping the learner's words.
+- Add a sentence only for what a step lacks: a missing step, one concrete example for a point, a reason with "because", a short closing.
+- Every edited or added sentence is short and plain: one idea per sentence, at most one because/when/but/so clause, no stacked clauses or -ing phrases, no idioms or phrasal verbs the learner did not use; use words and patterns from the learner's answer. Facts come from the answer or the profile only; never invent an event.
+- If the answer missed the point of the question (its subject, the time frame, every part it asks), leave out what drifts away and add the part the question asks for; the learner's story stays.
+- No twist inside the answer.
+
 Reply with ONLY one JSON object:
-{"level":"IM2","score":62,"summary":"한국어 총평 2-3문장","strengths":["한국어로 잘한 점 2-3개"],"rehearsed":"none | some | heavy — how much sounds recited","rehearsed_note":"한국어 한 줄 (some/heavy일 때만, 아니면 빈 문자열)","fixes":[{"original":"learner's phrase","better":"improved phrase","why":"한국어 설명 한 줄"}],"model_target":"A model answer at ${T} level (${spec().words} words): ${spec().desc} First person, natural spoken English, keeping the learner's own story and details from the answer",${T==="AL"?"":`"model_up":"The same answer upgraded to ${up} level (${TARGET_SPEC[up].words} words)",`}"expressions":[{"en":"useful expression from the model answers","ko":"한국어 뜻","ex":"a new natural example sentence using it in a first-person OPIc answer","exko":"예문의 한국어 해석"}]}
+{"level":"IM2","score":62,"summary":"한국어 총평 2-3문장","strengths":["한국어로 잘한 점 2-3개"],"rehearsed":"none | some | heavy — how much sounds recited","rehearsed_note":"한국어 한 줄 (some/heavy일 때만, 아니면 빈 문자열)","fixes":[{"original":"learner's phrase","better":"improved phrase","why":"한국어 설명 한 줄"}],"model_target":"A model answer at ${T} level (${spec().words} words) on the 4-step plan above: ${spec().desc} First person, natural spoken English, keeping the learner's own story and details from the answer",${T==="AL"?"":`"model_up":"The same 4-step answer upgraded to ${up} level (${TARGET_SPEC[up].words} words)",`}"expressions":[{"en":"useful expression from the model answers","ko":"한국어 뜻","ex":"a new natural example sentence using it in a first-person OPIc answer","exko":"예문의 한국어 해석"}]}
 Give 3-5 fixes and 4-6 expressions. Model answers must sound spontaneous: no stock opener that repeats the question, no fixed closer. "score" is 0-100 within the overall scale (IM3 starts around 65, IH around 78, AL around 90).`;
   const r=await sample.json(prompt,{...(typeof onText==="function"?{onText}:{}),cache:false});if(r){r.model_target=r.model_target||r.model_im3;r.model_up=r.model_up||r.model_ih;r.target=T;r.up=T==="AL"?null:up}return r;
 }
@@ -1763,7 +1779,7 @@ const ART_URL_WEB="https://claude.ai/artifact/HuASd2nEpXENsSugPoScyp";
 // Android: open the Claude app directly (falls back to the browser if the app is not installed)
 const IS_ANDROID=/Android/i.test(navigator.userAgent);
 const ART_URL=(IS_ANDROID&&!window.claude?.use)?"intent://claude.ai/artifact/HuASd2nEpXENsSugPoScyp#Intent;scheme=https;package=com.anthropic.claude;S.browser_fallback_url="+encodeURIComponent(ART_URL_WEB)+";end":ART_URL_WEB;
-function aiNote(){if(sample||window.claude?.use)return null;prepSyncCode();return h("div",{class:"note ai",style:"align-items:center"},h("span",{class:"grow"},"프로필 입력·스크립트 생성·AI 평가·대화는 Claude 앱에서 해요. Claude 앱의 '웹으로 통합' 버튼으로 여기로 오면 최신 기록이 자동으로 합쳐집니다. 여기서는 무한 재생·마이크 연습·표현카드를 쓰세요."),h("a",{class:"btn sm",href:ART_URL,target:IS_ANDROID?"_self":"_blank",rel:"noopener",style:"text-decoration:none;white-space:nowrap",onclick:sendToClaude},"Claude에서 열기"))}
+function aiNote(){if(sample||window.claude?.use)return null;prepSyncCode();return h("div",{class:"note ai",style:"align-items:center"},h("span",{class:"grow"},"프로필 입력·스크립트와 해석 만들기·AI 평가·채점은 모두 Claude 모드에서 해요. Claude 앱의 '웹으로 통합' 버튼으로 여기로 오면 최신 기록이 자동으로 합쳐집니다. 여기서는 무한 재생·마이크 연습·표현카드를 쓰세요."),h("a",{class:"btn sm",href:ART_URL,target:IS_ANDROID?"_self":"_blank",rel:"noopener",style:"text-decoration:none;white-space:nowrap",onclick:sendToClaude},"Claude에서 열기"))}
 // small "open in Claude" link for the web build when the AI already runs here (API mode)
 function claudeMini(){if(window.claude?.use||!sample)return null;prepSyncCode();return h("a",{class:"btn sm",href:ART_URL,target:IS_ANDROID?"_self":"_blank",rel:"noopener",title:"Claude 앱에서 열기 (최신 기록 함께 보냄)",style:"text-decoration:none;white-space:nowrap;padding:4px 10px;font-size:12px;min-height:0",onclick:sendToClaude},"Claude 모드")}
 function webNote(){if(!window.claude?.use)return null;
@@ -1831,7 +1847,7 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
       l.q?h("div",{},h("p",{class:"eyebrow"},"질문"),h("div",{class:"row",style:"align-items:flex-start;flex-wrap:nowrap"},h("p",{class:"small grow",style:"font-weight:600"},l.q),spkBtn(l.q,null,q?"q_"+t.id+"_"+t.qs.indexOf(q):null))):null,
       l.a?h("div",{},h("p",{class:"eyebrow"},"내 답변"),h("div",{class:"model"},l.a)):null,
       // verdict line, with 다시 분석 on its right for a practice answer
-      (()=>{const canRe=l.kind==="practice"&&l.a&&String(l.a).trim().length>=20;const v=l.level?h("p",{class:"muted small",style:canRe?"margin:0;flex:1;min-width:0":""},"AI 판정 레벨: "+(l.lvRaw||l.level)+(lvNorm(l.lvRaw||l.level)!==String(l.lvRaw||l.level).trim()?" → "+LEVELS[lvIdx(l.lvRaw||l.level)]+"로 기록":"")+bdTxt(l0.bd??l.bd)+(l.score!=null?" · "+l.score+"점":"")+(l.kind==="mock"&&lvDist(l.perq)?" · 문항별 "+lvDist(l.perq):"")):null;
+      (()=>{const canRe=CLAUDE_ONLY()&&l.kind==="practice"&&l.a&&String(l.a).trim().length>=20;const v=l.level?h("p",{class:"muted small",style:canRe?"margin:0;flex:1;min-width:0":""},"AI 판정 레벨: "+(l.lvRaw||l.level)+(lvNorm(l.lvRaw||l.level)!==String(l.lvRaw||l.level).trim()?" → "+LEVELS[lvIdx(l.lvRaw||l.level)]+"로 기록":"")+bdTxt(l0.bd??l.bd)+(l.score!=null?" · "+l.score+"점":"")+(l.kind==="mock"&&lvDist(l.perq)?" · 문항별 "+lvDist(l.perq):"")):null;
         if(!canRe)return v;return h("div",{},h("div",{class:"row",style:"align-items:center;gap:8px;flex-wrap:nowrap"},v||h("span",{style:"flex:1"}),h("button",{class:"btn sm",style:"flex:none",title:"저장된 답변으로 레벨·총평·고칠 부분·모범답안·챙겨갈 표현을 새로 받아요 (설정의 채점·분석 모델 사용)",onclick:e=>practiceRegrade(l0,l,e.currentTarget)},"다시 분석")),
           l.lvPrev?h("p",{class:"muted small",style:"margin-top:2px"},"다시 분석됨 · 처음 판정 "+l.lvPrev):null)})(),tierLine(l.tier),l.pron?h("p",{class:"muted small"},"🎙 발음(Azure) 종합 "+l.pron.pron+" · 정확도 "+l.pron.acc+" · 유창성 "+l.pron.flu+(l.pron.pros!=null?" · 억양 "+l.pron.pros:"")+(l.pron.low&&l.pron.low.length?" · 연습 단어: "+l.pron.low.slice(0,6).map(x=>x.w).join(", "):"")):null,
       l.sum?h("div",{},h("p",{class:"eyebrow"},"총평"),h("p",{class:"small"},l.sum)):null,
@@ -1843,7 +1859,7 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
       l.kind==="mock"&&(l.pq||[]).length?h("div",{},
         mockOld&&CLAUDE_ONLY()?h("p",{class:"muted small"},"이 모의시험은 예전 방식으로 채점돼 틀린 표현·팁이 없어요. 아래 버튼으로 저장된 답변에 대한 자세한 피드백과 음성 강의를 한 번에 받을 수 있어요 (레벨·점수는 그대로)."):null,
         gp.note,
-        h("div",{class:"row"},CLAUDE_ONLY()?(recBusy(l0.ts)?busyBtn(l0.ts,"primary"):h("button",{class:"btn primary sm",onclick:e=>mockDetail(l0,l,e.currentTarget)},mockOld?"자세한 피드백 + 음성 강의 받기":"자세한 피드백 + 음성 강의 다시 받기")):null,h("button",{class:"btn sm",onclick:e=>mockRegrade(l0,l,e.currentTarget)},"다시 채점"),gp.btn,
+        h("div",{class:"row"},CLAUDE_ONLY()?(recBusy(l0.ts)?busyBtn(l0.ts,"primary"):h("button",{class:"btn primary sm",onclick:e=>mockDetail(l0,l,e.currentTarget)},mockOld?"자세한 피드백 + 음성 강의 받기":"자세한 피드백 + 음성 강의 다시 받기")):null,CLAUDE_ONLY()?h("button",{class:"btn sm",onclick:e=>mockRegrade(l0,l,e.currentTarget)},"다시 채점"):null,gp.btn,
           modelBtn(l0)),gp.panel,CLAUDE_ONLY()?null:claudeOnlyNote(),
         h("p",{class:"muted small"},"저장된 답변으로 다시 분석해요. 설정의 '채점·분석 모델'"+(S.profile.aiTier==="complex"?" (지금: 최고 성능)":" (지금: 기본)")+"을 써요."+((l.pq||[]).some(x=>x&&x.a&&x.a.length===600)?" 이 시험은 답변이 600자까지만 저장돼 긴 답변은 뒷부분이 빠진 채로 분석돼요.":""))):null,
       (l.pq||[]).length?h("details",{open:!!(l.pq||[]).some(x=>x&&x.fx)},h("summary",{},"문항별 피드백 ("+l.pq.length+")"),mockPatterns(l.pat),mockPhrases(l.phr||l0.phr),...l.pq.map((x,i)=>x&&x.sk?h("div",{class:"qsep muted small"},"Q"+(i+1)+" "+(x.q||"").slice(0,60)+"… · 건너뜀 (종합평가 제외)"):h("div",{class:"qsep",style:"display:flex;flex-direction:column;gap:4px"},h("p",{class:"small",style:"font-weight:600"},(i+1)+". "+(x.q||"")+(x.l?" · "+x.l:"")),x.a?h("p",{class:"muted small"},x.a):null,x.pr&&x.pr.pron!=null?h("p",{class:"muted small"},"🎙 Azure 발음 "+x.pr.pron+" · 정확도 "+x.pr.acc+" · 유창성 "+x.pr.flu+(x.pr.pros!=null?" · 억양 "+x.pr.pros:"")+(x.s?" · "+fmt(x.s):"")):null,x.c?h("p",{class:"small"},x.c):null,x.g?h("p",{class:"small",style:"color:var(--good)"},"👍 "+x.g):null,mockChecks(x.ck),mockFixList(x.fx),mockClosing(x.cl),x.t?h("p",{class:"small"},h("b",{},"💡 다음에는 "),x.t):null,x.b?h("p",{class:"small",style:"color:var(--accent)"},"→ "+x.b):null,polBox(x),chkBox(x),stpBox(x)))):null,
@@ -1977,7 +1993,7 @@ function vAnswer(m,s){
     if(timer.on){secs=timerStop();startBtn.textContent="다시 시작"}
     evalBtn.disabled=true;stopBtn.hidden=false;ctl=new AbortController();
     fbBox.replaceChildren(h("div",{class:"thinking"},h("i"),h("i"),h("i"),h("span",{class:"muted small",style:"margin-left:6px"},"Claude가 평가 중… (10–40초)")));
-    try{const prog=fbBox.querySelector(".thinking span");const pron=mic&&mic._pron?mic._pron():null;const r=await evaluate(q.q,a,secs||Math.round(a.split(/\s+/).length/2.3),({text})=>{if(prog)prog.textContent="Claude가 평가 작성 중… "+(text||"").length+"자"},pron);
+    try{const prog=fbBox.querySelector(".thinking span");const pron=mic&&mic._pron?mic._pron():null;const r=await evaluate(q.q,a,secs||Math.round(a.split(/\s+/).length/2.3),({text})=>{if(prog)prog.textContent="Claude가 평가 작성 중… "+(text||"").length+"자"},pron,s.kind||QT[q.t]||"");
       const nf=fixNames(a,r.name_fixes);const a2=nf.text;if(nf.applied.length){ta.value=a2;audLog.push("이름 교정: "+nf.applied.join(", "))}
       renderFeedback(fbBox,r,q.q,a2);{const nn=nameNote(nf.applied);if(nn)fbBox.prepend(nn)}if(pron){const pc=pronCard(pron);const first=fbBox.firstChild;if(pc)first?first.after(pc):fbBox.append(pc)}if(r.model_target){S.models=S.models||{};S.models[q.q]=r.model_target;S.modelsAt=S.modelsAt||{};S.modelsAt[q.q]=Date.now()}
       S.log.push({date:todayStr(),ts:Date.now(),kind:"practice",tier:r._tier,...(pron?{pron}:{}),qt:q.t,tid:topic.id,q:q.q,a:a2,...(nf.applied.length?{nfix:nf.applied}:{}),sum:r.summary||"",str:(r.strengths||[]).slice(0,3),model:r.model_target||"",title:topic.en+" · "+(s.kind||""),level:(lvNorm(r.level)||r.level),lvRaw:r.level,score:r.score,secs:secs||0,fixes:(r.fixes||[]).slice(0,5).map(f=>({o:f.original,b:f.better,w:f.why})),...((r.expressions||[]).length?{kx:(r.expressions||[]).slice(0,8).map(x=>({en:x.en||"",ko:x.ko||"",...(x.ex?{ex:x.ex}:{}),...(x.exko?{exko:x.exko}:{})})).filter(x=>x.en)}:{})});S.today.practice++;save();phrTrackLog(S.log[S.log.length-1]);PDRAFT={q:"",text:""};
@@ -2202,7 +2218,7 @@ phrases: 6-8 reusable frames at ${tgt()} level that fill THIS learner's gaps (${
     if(r.phrases){r.phrases=phrClean(r.phrases,8);phrAdd(r.phrases,"coach",Date.now())}
     r.ts=Date.now();S.analysis=r;save();show(r);{const mc=$("#misscard");if(mc)mc.replaceWith(missCard())}btn.textContent="다시 분석";prog.textContent=""}catch(e){toast(errMsg(e));btn.textContent="AI 코치 분석";prog.textContent=""}finally{btn.disabled=false}}},cached?"다시 분석":"AI 코치 분석 받기");
   btn.className="btn sm primary";
-  return h("div",{class:"card"},h("div",{class:"hdr",style:"align-items:center"},h("div",{class:"row",style:"gap:8px"},h("h3",{},"AI 코치"),fresh?h("span",{class:"chip good"},"최근 분석"):cached?h("span",{class:"chip warn"},"1주 이상 지남"):null),h("div",{class:"row",style:"gap:6px"},prog,btn)),
+  return h("div",{class:"card"},h("div",{class:"hdr",style:"align-items:center"},h("div",{class:"row",style:"gap:8px"},h("h3",{},"AI 코치"),fresh?h("span",{class:"chip good"},"최근 분석"):cached?h("span",{class:"chip warn"},"1주 이상 지남"):null),h("div",{class:"row",style:"gap:6px"},prog,CLAUDE_ONLY()?btn:null)),
     sample?null:h("p",{class:"muted small"},"Claude에서 열면 AI 코치 분석이 가능해요"),
     cached?null:(intro=h("p",{class:"muted small"},"내 기록·교정·최근 답변과 모의시험을 바탕으로 목표까지의 차이, 자주 놓치는 패턴의 이름과 고치는 요령, 약한 유형 공략법, 7일 처방, 익히면 좋은 구문을 만들어요.")),
     box,pbox,fixBox,planBox)}
@@ -2606,7 +2622,7 @@ async function mockDetailNow(r,btn){if(!sample){toast(ERR.not_granted);return}bt
 // re-analyse a saved question-practice answer with the current model; updates the record in place (first verdict kept as lvPrev)
 async function practiceRegrade(l0,l,btn){if(!sample){toast(ERR.not_granted);return}const a=String(l.a||"").trim();if(a.length<20||!l.q)return;
   btn.disabled=true;const t0=btn.textContent;btn.textContent="다시 분석 중… (10–40초)";
-  try{const r=await aiRetry(()=>evaluate(l.q,a,l.secs||Math.round(a.split(/\s+/).length/2.3),({text})=>{btn.textContent="다시 분석 중… "+(text||"").length+"자"},l.pron||null),"질문연습 분석");
+  try{const r=await aiRetry(()=>evaluate(l.q,a,l.secs||Math.round(a.split(/\s+/).length/2.3),({text})=>{btn.textContent="다시 분석 중… "+(text||"").length+"자"},l.pron||null,String(l.title||"").split(" · ").slice(1).join(" · ")||QT[l.qt]||""),"질문연습 분석");
     if(!r||!r.level)throw new Error("빈 응답");
     l0.lvPrev=l0.lvPrev||(l.lvRaw||l.level);l0.level=lvNorm(r.level)||r.level;l0.lvRaw=r.level;l0.score=r.score;l0.sum=r.summary||"";l0.str=(r.strengths||[]).slice(0,3);
     l0.model=r.model_target||l0.model||"";l0.fixes=(r.fixes||[]).slice(0,5).map(f=>({o:f.original,b:f.better,w:f.why}));if((r.expressions||[]).length)l0.kx=(r.expressions||[]).slice(0,8).map(x=>({en:x.en||"",ko:x.ko||"",...(x.ex?{ex:x.ex}:{}),...(x.exko?{exko:x.exko}:{})})).filter(x=>x.en);l0.tier=r._tier;l0.regAt=Date.now();l0.detAt=Date.now();
@@ -3211,6 +3227,7 @@ function modelBlock(t,q,i){const m=myModel(q);if(!m)return null;const at=(S.mode
     h("div",{class:"row"},spkBtn(m),h("button",{class:"btn sm",onclick:()=>go("listen",{text:m,title:t.en+" · "+QT[q.t]+" · 모범답안"})},"쉐도잉"),h("button",{class:"btn sm",onclick:()=>copy(m)},"복사")))}
 // list page: make every missing script of a section, topic by topic (topics with no script yet are left for their own page)
 function scFillAllBox(ts,label){const todo=ts.filter(t=>S.scripts[t.id]).map(t=>({t,n:scMissIdx(t).length})).filter(x=>x.n);if(!todo.length)return null;const N=todo.reduce((a,x)=>a+x.n,0);
+  if(!CLAUDE_ONLY())return h("div",{class:"note col"},h("span",{},label+" 주제에 스크립트가 없는 질문이 "+N+"개 있어요 ("+todo.length+"개 주제) — Claude 모드에서 만들 수 있어요."));
   const run=async b=>{if(!sample){toast(ERR.not_granted);return}let stop=false;b.disabled=true;const sb=h("button",{class:"btn sm",onclick:()=>{stop=true;sb.disabled=true;sb.textContent="이번 묶음까지 하고 멈춰요"}},"중지");b.after(sb);let made=0,k=0;
     try{for(const x of todo){if(stop)break;k++;made+=await scFill(x.t,(d,n)=>{b.textContent=`만드는 중 ${k}/${todo.length} · ${x.t.ko} ${d}/${n}`},()=>stop)}
       if(made){b.textContent="해석 붙이는 중…";await fillTrans(left=>{b.textContent="해석 붙이는 중… 남은 문장 "+left})}
@@ -3239,11 +3256,11 @@ function vScriptTopic(m,t){
     b.disabled=true;b.textContent="만드는 중… (20–40초)";try{const r=await genScript(t,null,[j]);scPut(t,r,[j]);save();toast("이 질문 스크립트를 "+(has?"새로 ":"")+"만들었어요");setTimeout(()=>fillTrans(),300)}catch(x){toast(errMsg(x))}finally{show()}};
   const card=(q,s,extra)=>{const ans=s&&scOk(s.answer)?s.answer:"";const j=extra?t.qs.length+q.mi:t.qs.indexOf(q);
     return h("div",{class:"card"},h("span",{class:"chip neutral",style:"align-self:flex-start"},QT[q.t]+(extra?" · 추가 문제":"")+(q.hot?" · 🔥 최근":"")),h("p",{class:"q",style:"font-size:16px"},q.q),ans&&s.fromModel?h("span",{class:"chip good",style:"align-self:flex-start"},"내 말하기 기반"):null,h("div",{class:"model"},ans||(s&&s.answer?"— (AI 응답 오류로 비었어요 · 다시 만들어 주세요)":"—")),
-      h("div",{class:"row"},spkBtn(ans),h("button",{class:"btn sm",onclick:()=>go("listen",{text:ans,title:t.en+" · "+QT[q.t]})},"쉐도잉"),h("button",{class:"btn sm",onclick:()=>copy(ans)},"복사"),h("button",{class:"btn sm",onclick:()=>go("practice",{topic:t,q,kind:QT[q.t]})},"말하기 연습"),h("button",{class:"btn sm ghost",onclick:e=>one(e.currentTarget,q,j,!!ans)},ans?"다시 만들기":"이 질문 만들기")),modelBlock(t,q,-1))};
-  const show=()=>{const sc=S.scripts[t.id];if(!sc){box.replaceChildren(h("div",{class:"card"},h("p",{class:"muted"},"아직 스크립트가 없어요. 프로필을 설정에서 채운 뒤 생성하면 더 나다운 답변이 나옵니다."),h("div",{class:"row"},h("button",{class:"btn primary",onclick:e=>gen(e.target)},"AI로 스크립트 만들기"))),
+      h("div",{class:"row"},spkBtn(ans),h("button",{class:"btn sm",onclick:()=>go("listen",{text:ans,title:t.en+" · "+QT[q.t]})},"쉐도잉"),h("button",{class:"btn sm",onclick:()=>copy(ans)},"복사"),h("button",{class:"btn sm",onclick:()=>go("practice",{topic:t,q,kind:QT[q.t]})},"말하기 연습"),CLAUDE_ONLY()?h("button",{class:"btn sm ghost",onclick:e=>one(e.currentTarget,q,j,!!ans)},ans?"다시 만들기":"이 질문 만들기"):null),modelBlock(t,q,-1))};
+  const show=()=>{const sc=S.scripts[t.id];if(!sc){box.replaceChildren(h("div",{class:"card"},CLAUDE_ONLY()?h("p",{class:"muted"},"아직 스크립트가 없어요. 프로필을 설정에서 채운 뒤 생성하면 더 나다운 답변이 나옵니다."):h("p",{class:"muted"},"아직 스크립트가 없어요. 스크립트는 Claude 모드에서 만들 수 있어요."),CLAUDE_ONLY()?h("div",{class:"row"},h("button",{class:"btn primary",onclick:e=>gen(e.target)},"AI로 스크립트 만들기")):null),
       ...allQs(t).map((q,i)=>myModel(q)?h("div",{class:"card"},h("span",{class:"chip neutral",style:"align-self:flex-start"},QT[q.t]+(q.hot?" · 🔥 최근":"")),h("p",{class:"q",style:"font-size:16px"},q.q),modelBlock(t,q,i)):null).filter(Boolean));return}
-    box.replaceChildren(h("div",{class:"row"},h("span",{class:"chip neutral"},sc.date+" 생성"),h("button",{class:"btn sm",onclick:()=>{S.today.script++;save();toast("오늘 스크립트 학습 체크!")}},"오늘 학습 완료 체크"),h("button",{class:"btn sm ghost",onclick:e=>gen(e.target)},"다시 생성")),
-      (()=>{const miss=scMissIdx(t);const nx=miss.filter(j=>j>=t.qs.length).length;return miss.length?h("div",{class:"note col"},h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},h("button",{class:"btn sm primary",onclick:e=>gen(e.target,miss)},"빠진 질문 스크립트 만들기")),h("span",{},"스크립트가 없는 질문 "+miss.length+"개"+(nx?" (모의시험에 나오는 추가 문제 "+nx+"개 포함)":"")+"가 있어요. 기존 스크립트는 그대로 두고 이것만 만들 수 있어요.")):null})(),
+    box.replaceChildren(h("div",{class:"row"},h("span",{class:"chip neutral"},sc.date+" 생성"),h("button",{class:"btn sm",onclick:()=>{S.today.script++;save();toast("오늘 스크립트 학습 체크!")}},"오늘 학습 완료 체크"),CLAUDE_ONLY()?h("button",{class:"btn sm ghost",onclick:e=>gen(e.target)},"다시 생성"):null),
+      (()=>{const miss=scMissIdx(t);const nx=miss.filter(j=>j>=t.qs.length).length;return miss.length?h("div",{class:"note col"},CLAUDE_ONLY()?h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},h("button",{class:"btn sm primary",onclick:e=>gen(e.target,miss)},"빠진 질문 스크립트 만들기")):null,h("span",{},"스크립트가 없는 질문 "+miss.length+"개"+(nx?" (모의시험에 나오는 추가 문제 "+nx+"개 포함)":"")+"가 있어요. "+(CLAUDE_ONLY()?"기존 스크립트는 그대로 두고 이것만 만들 수 있어요.":"Claude 모드에서 만들 수 있어요."))):null})(),
       scKoBox([t],"이 주제에"),
       ...t.qs.map((q,i)=>card(q,sc.scripts?.[i],false)),
       ...(t.more||[]).map(q=>card(q,(sc.more||[])[q.mi],true)),
@@ -4104,7 +4121,7 @@ function dStage3(m,P,p){const review=!P;let R=drill.round;
     if(!ok)speak(it.en)};
   const inp=dInput(v=>finish(v),{onStart:go0});
   // the Korean to say (my mistakes: Korean of the corrected sentence; may still be on its way)
-  const ko0=it.mine?dKo(it):"";const koEl=it.mine?h("div",{class:"q"},ko0||(sample?"한국어 뜻 만드는 중…":"(한국어 뜻은 클로드 모드나 API 모드에서 만들어져요 — 아래 틀린 표현을 고쳐 말해 보세요)")):null;
+  const ko0=it.mine?dKo(it):"";const koEl=it.mine?h("div",{class:"q"},ko0||(sample?"한국어 뜻 만드는 중…":"(한국어 뜻은 클로드 모드에서 만들어져요 — 아래 틀린 표현을 고쳐 말해 보세요)")):null;
   const koReady=it.mine&&!ko0&&sample?dKoFill([it]).then(()=>{if(koEl.isConnected)koEl.textContent=dKo(it)||"(한국어 뜻을 못 만들었어요 — 아래 틀린 표현을 고쳐 말해 보세요)"}):Promise.resolve();
   if(!inp.real)inp.ta.addEventListener("keydown",go0,{once:true});
   // sentence heard correctly: stop listening and judge at once (the end time is the last word heard)
