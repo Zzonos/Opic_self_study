@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261229-112039-0f433b" data-rel="364">
+<html lang="ko" data-build="20261229-114516-70fda3" data-rel="365">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -3136,7 +3136,9 @@ function vScripts(m){
   put(m,h("div",{},h("p",{class:"eyebrow"},"My scripts"),h("h1",{},"주제별 스크립트")),aiNote(),
     h("div",{class:"note"},"내 프로필(직업·거주지)을 바탕으로 주제당 질문별 110–150단어 스크립트를 만들어요. 하루 1개씩 소리 내어 3번 읽고, 키워드만 보고 말해 보는 게 목표입니다."),
     (()=>{const n=TOPICS.reduce((a,t)=>a+modelCount(t),0);return n?h("div",{class:"note"},"연습에서 AI 평가를 받으면 내 말하기를 바탕으로 한 모범답안이 질문별로 저장돼요. 지금 "+n+"개 — '모범답안' 표시가 있는 주제를 열면 질문별로 내 스크립트와 비교하고 쉐도잉할 수 있어요."):null})(),h("p",{class:"eyebrow"},"자기소개"),h("div",{class:"grid2"},scriptTile(TOPICS[0])),
-    h("p",{class:"eyebrow"},"내 서베이 주제"),scFillAllBox(mine.filter(t=>t.group==="서베이"),"서베이"),h("div",{class:"grid2"},...mine.filter(t=>t.group==="서베이").map(scriptTile)),
+    h("p",{class:"eyebrow"},"내 서베이 주제"),scFillAllBox(mine.filter(t=>t.group==="서베이"),"서베이"),
+    // grouped like the Background Survey (settings / mock test): 직업·거주 → 여가 → 취미 → 운동 → 휴가·출장
+    ...SV_ORDER.map(g=>{const ts=mine.filter(t=>t.group==="서베이"&&t.sv===g);return ts.length?h("div",{class:"sv-grp"},h("p",{class:"muted small",style:"margin:10px 0 6px;font-weight:600"},g+" · "+ts.length),h("div",{class:"grid2"},...ts.map(scriptTile))):null}),
     h("p",{class:"eyebrow"},"돌발 주제"),scFillAllBox(mine.filter(t=>t.group==="돌발"),"돌발"),h("div",{class:"grid2"},...mine.filter(t=>t.group==="돌발").map(scriptTile)),
     h("p",{class:"eyebrow"},"고난도 (14–15번)"),h("div",{class:"grid2"},(()=>{const st=advStudied();return h("button",{class:"topic",onclick:()=>go("scripts",{topic:{id:"adv",en:"Advanced",ko:"고난도"}})},h("span",{class:"en"},"Advanced"),h("span",{class:"ko"},"고난도 질문 "+ADVANCED.length+"개"),
       st.n?h("span",{class:"row",style:"gap:4px;flex-wrap:wrap;margin-top:6px"},h("span",{class:"chip good"},"공부함 "+st.n),st.m?h("span",{class:"chip neutral"},"모범답안 "+st.m):null):null)})()));
