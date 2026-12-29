@@ -1706,9 +1706,10 @@ const VIEWS=[
  {id:"settings",ko:"설정",ic:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'},
 ];
 let view="today", sub=null, gated=false;
-// 연습 group: 질문 연습 · 스크립트 · AI 대화 share one bottom tab and switch with tabs at the top
-const PRAC=[["practice","질문 연습"],["scripts","스크립트"],["chat","AI 대화"]];const inPrac=v=>PRAC.some(x=>x[0]===v);
-let LASTPRAC="practice";try{const v=localStorage.getItem("oss_lastprac");if(inPrac(v))LASTPRAC=v}catch(e){}
+// 연습 group: 질문 연습 · 스크립트 share one bottom tab and switch with tabs at the top.
+// AI 대화 (view "chat", vChat) is off the screens since 12-29 — its code stays; put ["chat","AI 대화"] back in PRAC to show it again
+const PRAC=[["practice","질문 연습"],["scripts","스크립트"]];const PRAC_HIDDEN=["chat"];const inPrac=v=>PRAC.some(x=>x[0]===v)||PRAC_HIDDEN.includes(v);
+let LASTPRAC="practice";try{const v=localStorage.getItem("oss_lastprac");if(PRAC.some(x=>x[0]===v))LASTPRAC=v}catch(e){}
 function pracTabs(){return h("div",{class:"segs",style:"margin-bottom:-4px"},...PRAC.map(([v,l])=>h("button",{class:"seg"+(view===v?" on":""),onclick:()=>{if(view!==v)go(v)}},l)))}
 function renderNav(){const n=$("#nav");n.replaceChildren(...VIEWS.map(v=>h("button",{class:(view===v.id||(v.id==="practice"&&inPrac(view)))?"on":"",onclick:()=>go(v.id==="practice"&&!inPrac(view)?LASTPRAC:v.id),"aria-label":v.ko},h("span",{html:`<svg viewBox="0 0 24 24">${v.ic}</svg>`}),v.ko)))}
 // 쉐도잉 opened from another page (script, feedback, history): keep that page as it is, so ← goes back to exactly where I was
@@ -1717,7 +1718,7 @@ function goBack(f){for(const b of [...AZ_BTNS])try{b._kill()}catch(e){}timerStop
   for(const b of m.querySelectorAll("button")){if(b._kill)AZ_BTNS.add(b);else if(b._isOn&&b._abort)MIC_BTNS.add(b)}
   stickStack();window.scrollTo({top:f.y});requestAnimationFrame(()=>{window.scrollTo({top:f.y});stickStack()})}
 function go(v,s=null){if(v==="listen"&&s&&s.text&&!s.from&&!(view==="listen"&&!sub)){try{s.from={view,sub,nodes:[...$("#main").childNodes],y:window.scrollY,ko:(view==="today"&&sub&&sub.history)?"기록":FROM_KO[view]||""}}catch(e){}}
-  view=v;sub=s;if(inPrac(v)){LASTPRAC=v;try{localStorage.setItem("oss_lastprac",v)}catch(e){}}if(v==="drill"&&!s)drill=null;timerStop();if(!player.on)ttsStop();render();window.scrollTo({top:0})}
+  view=v;sub=s;if(PRAC.some(x=>x[0]===v)){LASTPRAC=v;try{localStorage.setItem("oss_lastprac",v)}catch(e){}}if(v==="drill"&&!s)drill=null;timerStop();if(!player.on)ttsStop();render();window.scrollTo({top:0})}
 function render(){if(typeof dlog==="function"&&typeof timer!=="undefined"&&timer.on)dlog("화면 다시 그림 ← "+((new Error().stack||"").split("\n")[2]||"").trim().replace(/^at /,"").replace(/\(.*\)/,"").slice(0,40));renderNav();ensureToday();for(const b of [...AZ_BTNS])try{b._kill()}catch(e){}const m=$("#main");tcSave(m);m.replaceChildren();
   if(gated){$("#nav").hidden=true;put(m,h("div",{class:"login"},h("div",{},h("p",{class:"eyebrow"},"Opic Self Study"),h("div",{class:"brand"},"OSS"),h("p",{class:"muted",style:"margin-top:6px"},"이 앱은 Claude 계정으로 로그인한 사람만 쓸 수 있어요.")),h("div",{class:"card"},h("h3",{},"로그인이 필요해요"),h("p",{class:"small"},"Claude에 로그인한 뒤 이 링크를 다시 열어 주세요. 초대받은 계정으로 로그인하면 AI 대화·평가와 기록 저장이 본인 계정으로 동작합니다."),h("p",{class:"muted small"},"Claude 계정이 없다면 claude.ai에서 무료로 만들 수 있어요."))));return}
   if(cloud.ok&&cloud.ready&&!cloud.user&&!cloud.skip){$("#nav").hidden=true;vLogin(m);return}$("#nav").hidden=false;({today:vToday,practice:vPractice,chat:vChat,mock:vMock,scripts:vScripts,listen:vListen,cards:vCards,settings:vSettings,drill:vDrill})[view](m);micSweep();pageLabelTop(m);stampMode(m);if(inPrac(view)&&!sub&&!(view==="chat"&&chat&&chat.summary)){const hd=[...m.children].find(c=>c.matches(".eyebrow")||c.querySelector(".eyebrow"));const tb=pracTabs();
@@ -1770,7 +1771,7 @@ function vToday(m){if(sub&&sub.analysis)return vAnalysis(m);if(sub&&sub.history)
       h("p",{class:"eyebrow"},"오늘의 루틴"),
       planItem(done[0],"워밍업: 표현카드 10장",`${t.cards}/10`,"5분",()=>go("cards")),
       planItem(done[1],"스크립트 1개 소리 내어 읽고 외우기",`${t.script}/1`,"10분",()=>go("scripts")),
-      planItem(done[2],"질문 3개 말하기 또는 AI 대화 + 피드백",`${t.practice}/3`,"15분",()=>go("practice")),
+      planItem(done[2],"질문 3개 말하기 + 피드백",`${t.practice}/3`,"15분",()=>go("practice")),
       (()=>{try{const due=dDue().length;const P=DRILL_PATS.find(x=>dP(x.id).st<=5);const n=t.drill||0;return planItem(n>0&&!due,due?"약점 훈련: 복습 "+due+"문장":P?"약점 훈련: "+P.name+" "+dP(P.id).st+"단계":"약점 훈련: 복습 완료",`${n}회`,"10분",()=>{drill=due?{pid:"_review",stage:3,round:null}:P?{pid:P.id,stage:Math.min(5,dP(P.id).st)}:null;view="drill";sub=null;render();window.scrollTo({top:0})})}catch(e){return null}})()),
     (window.claude?.use&&syncDirty()&&changedCount()>=3)?h("div",{class:"note",style:"align-items:center"},h("span",{class:"grow"},"웹 계정으로 안 보낸 기록이 "+changedCount()+"건 있어요."),h("button",{class:"btn sm",onclick:syncToWeb},"웹으로 보내기")):null,
     h("div",{class:"card"},h("div",{class:"hdr"},h("h2",{},"레벨 추이"),h("button",{class:"btn sm",onclick:()=>go("today",{analysis:true})},"상세 분석 →")),(()=>{const it=logs.filter(l=>l.level).map(l=>({date:l.date,level:l.level,t:l.ts||Date.parse(l.date+"T12:00:00")})).sort((a,b)=>a.t-b.t);return it.length?trendChart(it,{id:"lv",def:12,min:5}):h("p",{class:"muted small"},"연습을 시작하면 평가 레벨이 여기에 쌓여요. 목표선은 IM3입니다.")})()),
@@ -1794,7 +1795,7 @@ function histJump(k,y0){const find=()=>[...document.querySelectorAll("#main [dat
     if(Math.abs(top-window.scrollY)<2)return;try{window.scrollTo({top,behavior:"smooth"})}catch(err){window.scrollTo(0,top)}})}
 function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대화"};const f=sub.f||"all";const id=l=>l.ts||l.date+l.title;
   const all=S.log.filter(l=>l.kind!=="card"&&(f==="all"||l.kind===f)).slice().reverse();
-  const tabs=h("div",{class:"segs"},...[["all","전체"],["practice","연습"],["mock","모의시험"],["chat","대화"]].map(([k,l])=>h("button",{class:"seg"+(f===k?" on":""),onclick:()=>{sub=Object.assign({},sub,{f:k,open:null});render()}},l)));
+  const tabs=h("div",{class:"segs"},...[["all","전체"],["practice","연습"],["mock","모의시험"],["chat","대화"]].filter(([k])=>k!=="chat"||S.log.some(l=>l.kind==="chat")).map(([k,l])=>h("button",{class:"seg"+(f===k?" on":""),onclick:()=>{sub=Object.assign({},sub,{f:k,open:null});render()}},l)));
   const row=l0=>{const open=sub.open!=null&&String(sub.open)===String(id(l0));
     const sel=sub.sel;const picked=sel&&sel.has(id(l0));
     const head=h("div",{class:"li",role:"button","data-hid":String(id(l0)),style:"cursor:pointer"+(picked?";border-color:var(--bad)":""),onclick:e=>{if(sel){picked?sel.delete(id(l0)):sel.add(id(l0));render();return}
@@ -2108,7 +2109,7 @@ function barChart(rows,label){const W=600,rh=26,L=110,R=40,H=rows.length*rh+10;c
   return h("div",{html:`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">${tgt}${g}</svg>`})}
 function vAnalysis(m){const a=analyze();
   put(m,h("div",{},h("button",{class:"btn sm ghost",onclick:()=>go("today")},"← 오늘"),h("p",{class:"eyebrow",style:"margin-top:10px"},"Progress analysis"),h("h1",{},"분석")));
-  if(a.n<5){put(m,h("div",{class:"card"},h("h3",{},"아직 데이터가 적어요"),h("p",{},"AI 평가·대화·모의시험 기록이 5건 이상 쌓이면 예상 등급과 추세가 열려요. 지금 "+a.n+"건."),h("div",{class:"row"},h("button",{class:"btn primary",onclick:()=>go("practice")},"질문 연습하기"),h("button",{class:"btn",onclick:()=>go("chat")},"AI 대화하기"))));return}
+  if(a.n<5){put(m,h("div",{class:"card"},h("h3",{},"아직 데이터가 적어요"),h("p",{},"AI 평가·모의시험 기록이 5건 이상 쌓이면 예상 등급과 추세가 열려요. 지금 "+a.n+"건."),h("div",{class:"row"},h("button",{class:"btn primary",onclick:()=>go("practice")},"질문 연습하기"))));return}
   const trendChip=h("span",{class:"chip "+(a.trend==="상승"?"good":a.trend==="하락"?"bad":"neutral")},a.trend);
   put(m,
     h("div",{class:"card"},h("p",{class:"eyebrow"},"예상 등급 · 최근 20회 가중 평균 (최근·모의시험 가중)"),h("div",{class:"lvl"},h("b",{},LEVELS[Math.round(a.mean)]),h("span",{class:"muted"},"범위 "+LEVELS[a.lo]+" ~ "+LEVELS[a.hi]),trendChip),
@@ -2174,7 +2175,7 @@ Reply with ONLY one JSON object:
 ${hasMiss?`"misses":[{"key":"missTop의 key 그대로","name":"구체적인 한국어 이름 (예: 비교 문제에서 '지금' 쪽만 말함)","tip":"고치는 요령 한두 문장","example":{"o":"학습자가 실제로 쓴 표현","b":"고친 표현"}}],`:`"categories":[{"name":"실수 유형 (예: 과거시제 누락)","count":3,"tip":"고치는 요령 한두 문장","example":{"o":"학습자가 실제로 쓴 표현","b":"고친 표현"}}],`}
 "habits":["답변에서 보이는 말버릇·패턴 (반복 단어, 짧은 문장 나열, 마무리 없음 등) 2-3개, 각각 대안 포함"],
 "type_tips":[{"type":"가장 약한 유형 이름","tip":"이 유형에서 점수를 올리는 방법 2-3문장","template":"그대로 써먹을 영어 답변 뼈대 3-5줄 (빈칸은 ___)","example":"위 뼈대의 빈칸을 이 학습자의 실제 배경으로 채운 간단한 영어 예시 답변 3-5줄"}],
-"plan":[{"day":"1일차","task":"구체적인 할 일 (앱의 연습/대화/듣기/표현카드 기능을 활용)","minutes":30}],
+"plan":[{"day":"1일차","task":"구체적인 할 일 (앱의 연습/모의시험/스크립트/듣기/표현카드 기능을 활용)","minutes":30}],
 "phrases":[{"p":"빈칸(___)이 있는 영어 구문 틀 (10단어 이하)","ko":"뜻","when":"쓰는 자리 (어떤 유형의 답변 어디에서)","ex":"이 학습자의 답변 내용으로 만든 예문 한 문장","rx":"used to .{1,60}these days"}]}
 ${hasMiss?"misses: one item for each missTop entry, with the same key, in the same order; name it more specifically than its label, from its examples; the counts are the app's, so do not write numbers":"categories at most 5 (most frequent first)"}, type_tips for the 1-2 weakest types — each "example" fills its template with THIS learner's own background (job, home, family, hobbies and topics from the profile and answers; plain believable details where they say nothing) in short, simple ${tgt()}-level English, line for line: the same number of lines as the template, line N filling line N's blanks, plan exactly 7 days of ~30 minutes.
 phrases: 6-8 reusable frames at ${tgt()} level that fill THIS learner's gaps (${hasMiss?"missTop, ":""}the weakest types, 14-15 opinions) — short and flexible, not memorised-sounding scripts; skip the ones in phrasesAlready. "rx" finds the frame's fixed words in a sentence, written with ONLY letters, spaces, apostrophes, ( | ) for alternatives and the wildcard .{1,60}; let it also match the usual contraction (e.g. "(that's|that is) why").`,{cache:false,onText:({text})=>{prog.textContent="작성 중… "+(text||"").length+"자"}});
