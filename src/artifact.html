@@ -212,10 +212,25 @@ const LEVELS=["NL","NM","NH","IL","IM1","IM2","IM3","IH","AL"];
 const TARGETS=["IM3","IH","AL"];
 const tgt=()=>TARGETS.includes(S?.profile?.target)?S.profile.target:"IM3";
 const tgtIdx=()=>LEVELS.indexOf(tgt());
-const TARGET_SPEC={IM3:{words:"110-150",desc:"paragraph-length answers with a clear structure (opener restating the question → 2-3 details or a short past-tense story → one-line closer), natural connectors (and then, so, because, after that), past tense mostly controlled, concrete personal details. Vocabulary: everyday, not fancy. Do not pad with fillers.",chat:"simple enough for an intermediate learner; ask friendly, concrete questions about everyday life",strategy:"IM3 전략: 겹치는 스크립트를 재활용할 수 있는 주제로 5–6개를 고르세요. (예: 공원·조깅·걷기는 같은 장소 이야기로 묶기)"},
- IH:{words:"150-190",desc:"paragraph-length narration and description in past, present and future most of the time, a story with a complication and how it was resolved, past vs present comparison, varied (but natural) vocabulary and connectors (that said, what really struck me…).",chat:"natural pace for an upper-intermediate learner; sometimes add a complication, a follow-up 'why', or ask for a comparison or an opinion",strategy:"IH 전략: 주제를 7–8개로 넓히고, 각 주제에서 '예전 vs 요즘' 비교와 돌발 상황(문제 해결) 이야기를 준비하세요."},
- AL:{words:"180-230",desc:"sustained paragraph-length narration and description across past, present and future, handling a complication or unexpected turn smoothly, cohesive connected discourse and precise everyday vocabulary — clear to a listener not used to non-native speakers. Stay concrete and personal; abstract argument and hypotheticals are not needed.",chat:"speak like a native friend at normal speed; challenge the learner with abstract questions, hypotheticals, and requests to justify opinions",strategy:"AL 전략: 모든 주제에서 과거·현재·미래를 오가는 이야기와 '문제 발생 → 해결' 에피소드를 준비하고, 끝까지 문단으로 말하는 힘을 기르세요. (의견·가정법은 AL의 필수 조건이 아니에요)"}};
+const TARGET_SPEC={IM3:{words:"80-100",desc:"paragraph-length answers with a clear structure (opener restating the question → 2-3 details or a short past-tense story → one-line closer), natural connectors (and then, so, because, after that), past tense mostly controlled, concrete personal details. Vocabulary: everyday, not fancy. Do not pad with fillers.",chat:"simple enough for an intermediate learner; ask friendly, concrete questions about everyday life",strategy:"IM3 전략: 겹치는 스크립트를 재활용할 수 있는 주제로 5–6개를 고르세요. (예: 공원·조깅·걷기는 같은 장소 이야기로 묶기)"},
+ IH:{words:"100-115",desc:"paragraph-length narration and description in past, present and future most of the time, a story with a complication and how it was resolved, past vs present comparison, varied (but natural) vocabulary and connectors (that said, what really struck me…).",chat:"natural pace for an upper-intermediate learner; sometimes add a complication, a follow-up 'why', or ask for a comparison or an opinion",strategy:"IH 전략: 주제를 7–8개로 넓히고, 각 주제에서 '예전 vs 요즘' 비교와 돌발 상황(문제 해결) 이야기를 준비하세요."},
+ AL:{words:"130-160",desc:"sustained paragraph-length narration and description across past, present and future, handling a complication or unexpected turn smoothly, cohesive connected discourse and precise everyday vocabulary — clear to a listener not used to non-native speakers. Stay concrete and personal; abstract argument and hypotheticals are not needed.",chat:"speak like a native friend at normal speed; challenge the learner with abstract questions, hypotheticals, and requests to justify opinions",strategy:"AL 전략: 모든 주제에서 과거·현재·미래를 오가는 이야기와 '문제 발생 → 해결' 에피소드를 준비하고, 끝까지 문단으로 말하는 힘을 기르세요. (의견·가정법은 AL의 필수 조건이 아니에요)"}};
 const spec=()=>TARGET_SPEC[tgt()];
+/* answer length (v371): the learner's table, made from many exam reviews — general questions (2-10) by level, and by question type
+   at IH. Answers that run long cost the learner in the real test, so every model answer, step answer and script keeps to it
+   (about 2-3 sentences a step of the 4-step plan). Other levels scale the IH type lengths by their general length. */
+const LEN_LV={IM2:{s:[6,7],w:[60,80]},IM3:{s:[8,9],w:[80,100]},IH:{s:[10,10],w:[100,115]},AL:{s:[12,14],w:[130,160]}};
+const LEN_IH={intro:{s:[6,8],w:[70,90]},desc:{s:[10,10],w:[100,110]},exp:{s:[10,11],w:[105,120]},rpq:{s:[7,9],w:[70,90]},rps:{s:[9,10],w:[90,110]},adv:{s:[9,10],w:[100,115]},gen:{s:[10,10],w:[100,115]}};
+// a question's kind label (자기소개, 묘사, 습관·루틴, 경험, 비교·변화, 롤플레이 11·12·13, 14·15 고난도 …) → its row: role-play 13 is an experience,
+// 14 and 15 (고난도 비교 · 이슈·의견) have their own, a comparison among 2-10 is a general question
+const lenKey=k=>{k=String(k||"");if(/자기소개/.test(k))return "intro";if(/롤플레이/.test(k))return /질문/.test(k)?"rpq":/문제|해결/.test(k)?"rps":"exp";
+  if(/고난도|이슈|의견/.test(k))return "adv";if(/경험/.test(k))return "exp";if(/묘사|습관|루틴/.test(k))return "desc";return "gen"};
+function lenFor(kind,lv){lv=lv||tgt();const k=lenKey(kind),b=LEN_IH[k],L=LEN_LV[lv];if(!L||lv==="IH")return b;if(k==="gen")return L;
+  const I=LEN_LV.IH,r=(L.w[0]+L.w[1])/(I.w[0]+I.w[1]),rs=(L.s[0]+L.s[1])/(I.s[0]+I.s[1]),e=1e-9;
+  return {s:[Math.max(4,Math.floor(b.s[0]*rs+e)),Math.ceil(b.s[1]*rs-e)],w:[Math.floor(b.w[0]*r/5+e)*5,Math.ceil(b.w[1]*r/5-e)*5]}}
+const lenTxt=x=>(x.s[0]===x.s[1]?x.s[0]:x.s[0]+"-"+x.s[1])+" sentences, "+x.w[0]+"-"+x.w[1]+" words";
+const lenKo=x=>(x.s[0]===x.s[1]?x.s[0]:x.s[0]+"–"+x.s[1])+"문장 · "+x.w[0]+"–"+x.w[1]+"단어";
+const wCount=t=>String(t||"").trim().split(/\s+/).filter(Boolean).length;
 
 const TOPICS=[
  {id:"intro",en:"Self-introduction",ko:"자기소개",group:"기본",qs:[
@@ -1314,7 +1329,7 @@ Explanations for the learner are in Korean (존댓말, 간결하게); example se
 async function evaluate(question,answer,secs,onText,pron,kind){
   const T=tgt();const up=LEVELS[Math.min(8,tgtIdx()+1)];
   // the model answers follow the same 4-step plan as the mock test's step answers (STEP_PLAN), for this question's type
-  const ty=stepType(kind||""),pl=STEP_PLAN[ty];
+  const ty=stepType(kind||""),pl=STEP_PLAN[ty],LT=lenFor(kind,T),LU=lenFor(kind,up);
   const prompt=`${RUBRIC()}
 
 Question: "${question}"
@@ -1333,12 +1348,13 @@ Model answers are built on this plan: the learner's own answer with its errors f
 - Keep the learner's sentences where they work (with the errors fixed), and put each into the step it belongs to.
 - Edit a sentence only to fit it into its step or to bring it back to the question, keeping the learner's words.
 - Add a sentence only for what a step lacks: a missing step, one concrete example for a point, a reason with "because", a short closing.
+- Length: the model answer is ${lenTxt(LT)} (${T} level) — never longer, because answers that run long hurt in the real test. When the learner's answer is longer, leave out what adds least (repeats, side details, a second example) and keep all 4 steps, about 2-3 sentences a step; when it is shorter, add only what a step lacks, never filler.
 - Every edited or added sentence is short and plain: one idea per sentence, at most one because/when/but/so clause, no stacked clauses or -ing phrases, no idioms or phrasal verbs the learner did not use; use words and patterns from the learner's answer. Facts come from the answer or the profile only; never invent an event.
 - If the answer missed the point of the question (its subject, the time frame, every part it asks), leave out what drifts away and add the part the question asks for; the learner's story stays.
 - No twist inside the answer.
 
 Reply with ONLY one JSON object:
-{"level":"IM2","score":62,"summary":"한국어 총평 2-3문장","strengths":["한국어로 잘한 점 2-3개"],"rehearsed":"none | some | heavy — how much sounds recited","rehearsed_note":"한국어 한 줄 (some/heavy일 때만, 아니면 빈 문자열)","fixes":[{"original":"learner's phrase","better":"improved phrase","why":"한국어 설명 한 줄"}],"model_target":"A model answer at ${T} level (${spec().words} words) on the 4-step plan above: ${spec().desc} First person, natural spoken English, keeping the learner's own story and details from the answer",${T==="AL"?"":`"model_up":"The same 4-step answer upgraded to ${up} level (${TARGET_SPEC[up].words} words)",`}"expressions":[{"en":"useful expression from the model answers","ko":"한국어 뜻","ex":"a new natural example sentence using it in a first-person OPIc answer","exko":"예문의 한국어 해석"}]}
+{"level":"IM2","score":62,"summary":"한국어 총평 2-3문장","strengths":["한국어로 잘한 점 2-3개"],"rehearsed":"none | some | heavy — how much sounds recited","rehearsed_note":"한국어 한 줄 (some/heavy일 때만, 아니면 빈 문자열)","fixes":[{"original":"learner's phrase","better":"improved phrase","why":"한국어 설명 한 줄"}],"model_target":"A model answer at ${T} level (${lenTxt(LT)}) on the 4-step plan above: ${spec().desc} First person, natural spoken English, keeping the learner's own story and details from the answer",${T==="AL"?"":`"model_up":"The same 4-step answer upgraded to ${up} level (${lenTxt(LU)})",`}"expressions":[{"en":"useful expression from the model answers","ko":"한국어 뜻","ex":"a new natural example sentence using it in a first-person OPIc answer","exko":"예문의 한국어 해석"}]}
 Give 3-5 fixes and 4-6 expressions. Model answers must sound spontaneous: no stock opener that repeats the question, no fixed closer. "score" is 0-100 within the overall scale (IM3 starts around 65, IH around 78, AL around 90).`;
   const r=await sample.json(prompt,{...(typeof onText==="function"?{onText}:{}),cache:false});if(r){r.model_target=r.model_target||r.model_im3;r.model_up=r.model_up||r.model_ih;r.target=T;r.up=T==="AL"?null:up}return r;
 }
@@ -1356,11 +1372,11 @@ async function genScript(topic,onText,only=null,depth=0){const want=only||topic.
   if(!arr.some(Boolean)){const e=new Error("invalid_json");e.code="invalid_json";throw e}
   return {...r,scripts:arr,expressions:(r.expressions||[]).filter(e=>e&&e.en&&e.ko)}}
 async function genScript1(topic,onText,only){
-  const qs=allQs(topic).map((q,i)=>(only?only.includes(i):i<topic.qs.length)?`${i+1}. [${QT[q.t]}] ${q.q}`:null).filter(Boolean).join("\n");
+  const qs=allQs(topic).map((q,i)=>(only?only.includes(i):i<topic.qs.length)?`${i+1}. [${QT[q.t]}] ${q.q} (length: ${lenTxt(lenFor(QT[q.t]))})`:null).filter(Boolean).join("\n");
   const prompt=`You write OPIc answer scripts for a Korean learner whose target level is ${tgt()} (aim for a solid ${tgt()}).
 Learner profile: ${profileText()}
 Topic: ${topic.en} (${topic.ko})
-Write one spoken-style answer for each question below. Each answer: ${spec().words} words, first person, natural conversational English. Level requirements for ${tgt()}: ${spec().desc} Use fillers and connectors that sound natural. Past-tense questions must be told as a story in past tense. Use the learner's profile details and invent plausible, specific details (names of places, numbers, feelings) the learner can retell in their own words. Do not start every answer by repeating the question or end with the same stock closer — each answer should open and close naturally, because recited templates are discounted in real ACTFL rating.
+Write one spoken-style answer for each question below. Each answer keeps to the length given after its question (sentences and words) — never longer, because answers that run long hurt in the real test — in short, plain sentences of about 10-12 words; first person, natural conversational English. Level requirements for ${tgt()}: ${spec().desc} Use fillers and connectors that sound natural. Past-tense questions must be told as a story in past tense. Use the learner's profile details and invent plausible, specific details (names of places, numbers, feelings) the learner can retell in their own words. Do not start every answer by repeating the question or end with the same stock closer — each answer should open and close naturally, because recited templates are discounted in real ACTFL rating.
 Questions:
 ${qs}
 
@@ -1370,11 +1386,11 @@ Reply with ONLY one JSON object: {"scripts":[{"n":1,"answer":"..."}],"expression
   return aiRetry(()=>sample.json(prompt,{...(typeof onText==="function"?{onText}:{}),cache:false}),"스크립트 생성");
 }
 async function genSample(topic){
-  const qs=topic.qs.map((q,i)=>`${i+1}. [${QT[q.t]}] ${q.q}`).join("\n");
+  const qs=topic.qs.map((q,i)=>`${i+1}. [${QT[q.t]}] ${q.q} (length: ${lenTxt(lenFor(QT[q.t]))})`).join("\n");
   const prompt=`You write example OPIc answers for a Korean learner to listen to repeatedly (shadowing / background listening). Target level: solid ${tgt()}.
 Learner profile: ${profileText()}
 Topic: ${topic.en} (${topic.ko})
-Write one spoken-style answer for each question below, ${spec().words} words, first person, natural conversational English. Level requirements for ${tgt()}: ${spec().desc} Use the learner's profile and invent plausible, specific, memorable details. Keep sentences short enough to repeat after (max ~18 words each).
+Write one spoken-style answer for each question below, keeping to the length given after its question (sentences and words; never longer), first person, natural conversational English. Level requirements for ${tgt()}: ${spec().desc} Use the learner's profile and invent plausible, specific, memorable details. Keep sentences short enough to repeat after (about 10-12 words each).
 Questions:
 ${qs}
 
@@ -2694,6 +2710,7 @@ Reply with ONLY JSON: {"title":"짧은 강의 제목","opening":{"title":"오프
 // MY ANSWER, POLISHED — each answer rewritten at the target level keeping the learner's own content, story and order (3 short saved steps of 5 questions)
 let POLJOB=null;
 async function polishMake(l0,btn){if(!sample)return;const live=()=>S.log.find(x=>x.kind===l0.kind&&x.ts===l0.ts)||l0;let L=live();const pq=(L.pq||[]);
+  const kindOf=i=>((L.perq||[]).find(p=>p&&+p.n===i+1)||{}).kind||"";
   const todo=pq.map((x,i)=>x&&x.a&&x.a.trim().length>20&&!x.pol?i:-1).filter(i=>i>=0);if(!todo.length)return 0;
   if(POLJOB&&POLJOB.ts===l0.ts){toast("이미 만들고 있어요");return}const job={ts:l0.ts};POLJOB=job;const groups=[];for(let i=0;i<todo.length;i+=5)groups.push(todo.slice(i,i+5));
   const upd=(k,re)=>{job.label="내 답변 다듬는 중 "+k+"/"+groups.length+(re?" · 빠진 문항 다시":"")+"…";if(btn){btn.disabled=true;btn.textContent="⏳ "+job.label}document.querySelectorAll('[data-lecprog="'+l0.ts+'"]').forEach(el=>{el.textContent=el.tagName==="BUTTON"?"⏳ "+job.label:job.label})};
@@ -2703,10 +2720,10 @@ async function polishMake(l0,btn){if(!sample)return;const live=()=>S.log.find(x=
 KEEP the learner's own content: the same story, facts, people, places, opinions and the same order of ideas. Do not invent new events; small natural details that connect the learner's ideas are fine.
 FIX: grammar, tense (past stories stay in past tense), articles and plurals, word choice; remove fillers (uh, um), restarts and repeated words; join short choppy sentences with connectors (so, but, because, when, after that, that's why).
 STRUCTURE: a clear first sentence that answers the question, the learner's details in their order, and a short closing line (add one if the learner had none).
-LENGTH: about the same as the original, at least 6 sentences and at most about 170 words. Spoken style, contractions OK.
+LENGTH: about the same as the original, but never longer than the target length given for each question (sentences and words) — answers that run long hurt in the real test. When the original is longer, leave out repeated, off-point or less important parts first (never the core of the story) rather than squeezing every sentence. Never pad a short answer; at least 6 sentences. Spoken style, contractions OK.
 For each answer also give a Korean translation and one short Korean line on the main changes.
 Write one item for each question below (${nums.map(x=>"Q"+x).join(", ")}), in this order. "n" is the question number as written (Q${nums[0]} → ${nums[0]}), not the position in this list.
-${qs.map(i=>{const x=pq[i];return `Q${i+1}: ${x.q||""}\nLearner's answer: ${(x.a||"").slice(0,2200)}${(x.fx||[]).length?"\nKnown corrections: "+x.fx.map(f=>f.o+" → "+f.b).join(" | "):""}`}).join("\n\n")}
+${qs.map(i=>{const x=pq[i];return `Q${i+1}: ${x.q||""}\nTarget length: ${lenTxt(lenFor(kindOf(i)))}\nLearner's answer: ${(x.a||"").slice(0,2200)}${(x.fx||[]).length?"\nKnown corrections: "+x.fx.map(f=>f.o+" → "+f.b).join(" | "):""}`}).join("\n\n")}
 
 Reply with ONLY JSON: {"answers":[{"n":${nums[0]},"en":"...","ko":"...","changes":"한국어 한 줄"}]} — no double quotes inside strings.`;
       const r=await aiRetry(()=>sample.json(p,{cache:false}),label);L=live();
@@ -2810,17 +2827,18 @@ async function stepMake(l0,btn){if(!sample)return 0;const live=()=>S.log.find(x=
   const redo=todo.filter(i=>pq[i].stp).length;
   if(STPJOB&&STPJOB.ts===l0.ts){toast("이미 만들고 있어요");return 0}const job={ts:l0.ts};STPJOB=job;
   const tyOf=i=>stepType(((L.perq||[]).find(p=>p&&+p.n===i+1)||{}).kind||"");
+  const kindOf=i=>((L.perq||[]).find(p=>p&&+p.n===i+1)||{}).kind||"";
   const groups=[];for(let i=0;i<todo.length;i+=4)groups.push(todo.slice(i,i+4));
   const upd=(k,re)=>{job.label="스텝 모범답안 만드는 중 "+k+"/"+groups.length+(re?" · 빠진 문항 다시":"")+"…";if(btn&&btn.isConnected){btn.disabled=true;btn.textContent="⏳ "+job.label}document.querySelectorAll('[data-lecprog="'+l0.ts+'"]').forEach(el=>{el.textContent=el.tagName==="BUTTON"?"⏳ "+job.label:job.label})};
   const ask=async(qs,label)=>{const nums=qs.map(i=>i+1);
       const p=`You are an OPIc speaking coach. For each question below you get the learner's answer and its POLISHED version (the learner's own answer with the errors fixed), split into numbered sentences. Turn the POLISHED answer into a step answer at ${tgt()} level, organized in exactly 4 steps (the plan is given for each question), changing as little as possible. The learner wants to say it in their own words, so most sentences stay theirs.
-- Keep: put each polished sentence that answers the question into the step it belongs to, word for word ("o": "k"). Reorder only where the steps need it. Leave out sentences that say nothing new (e.g. "So those are the pros and cons of each").
+- Keep: put each polished sentence that answers the question into the step it belongs to, word for word ("o": "k"), as far as the length allows. Reorder only where the steps need it. Leave out sentences that say nothing new (e.g. "So those are the pros and cons of each").
 - Edit a polished sentence only to fit it into its step or to bring it back to the question ("o": "e"), keeping the learner's words.
 - Add a sentence only for what the plan or the target level needs and the polished answer lacks: a missing step, one concrete example for a point, a reason with "because", a short closing ("o": "a"). Set "add": true on a step that had nothing from the answer.
 - Every edited or added sentence is short and plain: one idea per sentence, at most one because/when/but/so clause, no stacked clauses or -ing phrases, no idioms or phrasal verbs the learner did not use; use words and patterns from the learner's answers. Facts come from the answer or the learner profile only; never invent an event.
 - First check the fit: does the learner's answer answer exactly what the question asks — its subject, the specific thing asked, the time frame (one past experience vs. a usual habit vs. now; past vs. now in a comparison), and every part of a question that asks several things (role-plays: the task asked)? A "Rater's note on focus" under a question, when given, is a rater's finding about this. When it misses the point, leave out or edit the sentences that drift away and add the part the question asks for; the learner's story stays.
 - "fit": "" when the answer was on the point. Otherwise one Korean line: what the question asked, what the answer did instead, and how this step answer fixes it (e.g. "최근 경험을 물었는데 평소 이야기만 함 → 지난 주말에 간 이야기로 바꿈").
-- Length: about ${spec().words} words in total (role-plays: about 90-130 words) when the content allows — reach it with the missing step content and concrete details, never with filler.
+- Length: the length given for each question — the sentences of all 4 steps together, and the words — never more, because answers that run long hurt in the real test (about 2-3 sentences a step). When the polished answer is longer, leave out the polished sentences that add least (repeats, side details, a second example) instead of keeping them all; when it is shorter, reach it with the missing step content and concrete details, never with filler.
 - No twist inside the answer. "tws": only for questions marked "TWIST ok" and only when it would be natural for this learner's story: 1-2 short, plain sentences the learner could add in Step 3 — something that used to be bad or different, then what changed — each {"en","ko"}; otherwise [].
 - Each step: its sentences as {"en","ko","o"}; "ko" is a natural Korean translation of that one sentence; "o" is "k" (kept as polished), "e" (edited) or "a" (added).
 - "changes": one Korean line on what was added or changed from the polished answer.
@@ -2832,6 +2850,7 @@ Learner profile (only to fill gaps; never mention places or events that appear o
 
 ${qs.map(i=>{const x=pq[i],ty=tyOf(i),pl=STEP_PLAN[ty];return `Q${i+1} — ${STEP_TY[ty]}; ${pl.tw?"TWIST ok":"no twist"}
 Step plan: ${pl.en.map((e,k)=>(k+1)+") "+e).join(" · ")}
+Length: ${lenTxt(lenFor(kindOf(i)))}
 Question: ${x.q||""}
 Learner's answer: ${(x.a||"").slice(0,2200)}
 Polished answer: ${polSents(x).map((t,j)=>"("+(j+1)+") "+t).join(" ")}${(f=>f?"\nRater's note on focus: "+f.i+(f.s?" (could say: "+f.s+")":""):"")(stpFocus(x))}${raterNotes(x)}`}).join("\n\n")}
@@ -3198,11 +3217,12 @@ function modelKindOf(qt){for(const t of TOPICS)for(const q of allQs(t))if(q.q===
 async function models4Make(list,onStep,stop){let done=0;
   for(let k=0;k<list.length;k+=4){if(stop&&stop())break;const part=list.slice(k,k+4);if(onStep)onStep(done,list.length);
     const items=part.map((qt,i)=>{const ty=stepType(modelKindOf(qt)),pl=STEP_PLAN[ty];const l=S.log.slice().reverse().find(x=>x.kind==="practice"&&x.q===qt&&x.a&&String(x.a).trim().length>20);
-      return `Q${i+1} — ${STEP_TY[ty]}\n4-step plan: ${pl.en.map((e,j)=>(j+1)+") "+e).join(" · ")}\nQuestion: ${qt}\n${l?"Learner's answer: "+String(l.a).slice(0,2200)+"\n":""}Current model answer: ${S.models[qt]}`}).join("\n\n");
-    const p=`You are an OPIc speaking coach. Each question below has the learner's current model answer, made from the learner's own story, and — when it was kept — the learner's own answer. Rebuild each model answer at ${tgt()} level (about ${spec().words} words; role-plays about 90-130 words) on its 4-step plan, the same plan the mock test's step answers use, as one spoken paragraph in the order of the 4 steps (no step labels).
+      return `Q${i+1} — ${STEP_TY[ty]}\n4-step plan: ${pl.en.map((e,j)=>(j+1)+") "+e).join(" · ")}\nLength: ${lenTxt(lenFor(modelKindOf(qt)))}\nQuestion: ${qt}\n${l?"Learner's answer: "+String(l.a).slice(0,2200)+"\n":""}Current model answer: ${S.models[qt]}`}).join("\n\n");
+    const p=`You are an OPIc speaking coach. Each question below has the learner's current model answer, made from the learner's own story, and — when it was kept — the learner's own answer. Rebuild each model answer at ${tgt()} level, to the length given for its question, on its 4-step plan, the same plan the mock test's step answers use, as one spoken paragraph in the order of the 4 steps (no step labels).
 - Same story, same facts: keep the places, people, events and details of the current model answer and the learner's answer. Never invent an event; add a new detail only when a step needs one small concrete example.
 - Keep sentences that already work, word for word where possible, and put each into the step it belongs to. Edit a sentence only to fit it into its step or to bring it back to the question. Add a sentence only for what a step lacks: a missing step, one concrete example for a point, a reason with "because", a short closing. Leave out sentences that say nothing new.
 - Every edited or added sentence is short and plain: one idea per sentence, at most one because/when/but/so clause, no stacked clauses or -ing phrases, no idioms or phrasal verbs the learner did not use; use words and patterns from the learner's answers.
+- Length: each answer keeps to the length given for its question (sentences and words) — never longer, because answers that run long hurt in the real test. When the current answer is longer, leave out the sentences that add least (repeats, side details, a second example, a long opener or closer) and shorten a long sentence by cutting a clause; keep the story and all 4 steps, about 2-3 sentences a step. When it is shorter, add only what a step lacks, never filler.
 - If the answer drifts from what the question asks (its subject, the time frame, every part it asks), bring it back; the story stays.
 - No twist inside the answer. First person, natural spoken English. Never use double quotes (") inside an answer.
 
@@ -3217,16 +3237,20 @@ Reply with ONLY one JSON object: {"models":[{"n":1,"model":"..."}]} where "n" is
     save()}
   return done}
 // list page: the old ones, and a button (Claude mode) that rebuilds them — a second tap first, since it replaces them
-function m4Box(){if(!CLAUDE_ONLY())return null;const old=Object.keys(S.models||{}).filter(q=>m4Old(q)&&modelHome(q));if(!old.length)return null;
+// v371: a model answer longer than its question's length (more than 10% over in words, or 2+ sentences over) is offered again too
+const m4Long=qt=>{const m=String((S.models||{})[qt]||"").trim();if(!m)return false;const L=lenFor(modelKindOf(qt));return wCount(m)>L.w[1]*1.1||splitSent(m).length>L.s[1]+2};
+const m4Need=qt=>!!modelHome(qt)&&(m4Old(qt)||m4Long(qt));
+function m4Box(){if(!CLAUDE_ONLY())return null;const old=Object.keys(S.models||{}).filter(m4Need);if(!old.length)return null;
   const by=k=>old.filter(q=>modelHome(q)===k).length,parts=[["topic","주제 질문"],["rp","롤플레이"],["adv","고난도"]].filter(([k])=>by(k)).map(([k,l])=>l+" "+by(k)+"개");
-  const run=async b=>{if(!sample){toast(ERR.not_granted);return}if(!b.dataset.ok){b.dataset.ok="1";b.textContent="한 번 더 누르면 시작해요 (기존 "+old.length+"개가 새 답안으로 바뀌어요)";setTimeout(()=>{if(b.isConnected&&b.dataset.ok&&!b.disabled){delete b.dataset.ok;b.textContent="내 모범답안 4스텝으로 다시 만들기 ("+old.length+"개)"}},4000);return}
+  const nOld=old.filter(m4Old).length,nLong=old.length-nOld,lab="내 모범답안 4스텝·분량 맞춰 다시 만들기 ("+old.length+"개)";
+  const run=async b=>{if(!sample){toast(ERR.not_granted);return}if(!b.dataset.ok){b.dataset.ok="1";b.textContent="한 번 더 누르면 시작해요 (기존 "+old.length+"개가 새 답안으로 바뀌어요)";setTimeout(()=>{if(b.isConnected&&b.dataset.ok&&!b.disabled){delete b.dataset.ok;b.textContent=lab}},4000);return}
     let stop=false;b.disabled=true;const sb=h("button",{class:"btn sm",onclick:()=>{stop=true;sb.disabled=true;sb.textContent="이번 묶음까지 하고 멈춰요"}},"중지");b.after(sb);let made=0;
-    try{made=await models4Make(old,(d,n)=>{b.textContent="4스텝으로 다시 만드는 중 "+d+"/"+n},()=>stop);
+    try{made=await models4Make(old,(d,n)=>{b.textContent="4스텝·분량 맞춰 다시 만드는 중 "+d+"/"+n},()=>stop);
       if(made){b.textContent="해석 붙이는 중…";await fillTrans(left=>{b.textContent="해석 붙이는 중… 남은 문장 "+left})}
-      const left=Object.keys(S.models||{}).filter(q=>m4Old(q)&&modelHome(q)).length;toast(made?"모범답안 "+made+"개를 4스텝으로 다시 만들었어요"+(left?" · 남은 "+left+"개는 다시 눌러 주세요":""):"만들지 못했어요 — 잠시 후 다시 해 주세요")}
+      const left=Object.keys(S.models||{}).filter(m4Need).length;toast(made?"모범답안 "+made+"개를 4스텝·분량에 맞춰 다시 만들었어요"+(left?" · 아직 맞지 않는 "+left+"개는 다시 눌러 주세요":""):"만들지 못했어요 — 잠시 후 다시 해 주세요")}
     catch(e){toast(errMsg(e))}finally{render()}};
-  return h("div",{class:"note col"},h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},h("button",{class:"btn sm primary",onclick:e=>run(e.currentTarget)},"내 모범답안 4스텝으로 다시 만들기 ("+old.length+"개)")),
-    h("span",{},"예전 방식으로 만든 내 모범답안 "+old.length+"개("+parts.join(" · ")+")를 모의고사 스텝 모범답안과 같은 4스텝 구성으로 다시 만들어요. 내 이야기와 내용은 그대로 두고 구성만 맞추며, 기존 답안은 새 답안으로 바뀌어요."))}
+  return h("div",{class:"note col"},h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},h("button",{class:"btn sm primary",onclick:e=>run(e.currentTarget)},lab)),
+    h("span",{},[nOld?"예전 방식으로 만든 "+nOld+"개":"",nLong?"분량을 넘는 "+nLong+"개":""].filter(Boolean).join(" · ")+" — 내 모범답안 "+old.length+"개("+parts.join(" · ")+")를 모의고사 스텝 모범답안과 같은 4스텝 구성과 새 분량("+tgt()+" 기준 묘사·루틴 "+lenKo(lenFor("묘사"))+", 경험 "+lenKo(lenFor("경험"))+", 고난도 "+lenKo(lenFor("고난도"))+")으로 다시 만들어요. 내 이야기와 내용은 그대로 두고 구성과 길이만 맞추며, 기존 답안은 새 답안으로 바뀌어요."))}
 const modelCount=t=>allQs(t).filter(q=>myModel(q)).length;
 // scripts for the extra questions (추가 문제, t.more) live in sc.more[mi], so core indexes stay put when core questions are appended
 const scAll=sc=>[...((sc&&sc.scripts)||[]),...((sc&&sc.more)||[])];
