@@ -132,13 +132,20 @@
  {"t":"exp","q":"Tell me about a memorable badminton or tennis match you played. Did you win or lose, and what happened?","k":"기억에 남는 배드민턴이나 테니스 경기를 말해 주세요. 이겼나요 졌나요, 무슨 일이 있었나요?"},
  {"t":"compare","q":"How has your skill or the way you play badminton or tennis changed since you started?","k":"처음 시작했을 때와 비교해 배드민턴이나 테니스 실력이나 치는 방식은 어떻게 바뀌었나요?"},
  {"t":"exp","q":"Tell me about a time you got injured or had a problem while playing badminton or tennis. What did you do?","k":"배드민턴이나 테니스를 치다가 다치거나 문제가 생겼던 때를 말해 주세요. 어떻게 했나요?"}]},
-{"id":"soccer","en":"Soccer / Team sports","ko":"축구·팀 스포츠","sv":"운동","qs":[
- {"t":"desc","q":"You said you play soccer or another team sport. Where do you play, and who do you play with?","k":"축구나 다른 팀 스포츠를 한다고 했죠. 어디서, 누구와 하나요?"},
+{"id":"soccer","en":"Soccer","ko":"축구","sv":"운동","qs":[
+ {"t":"desc","q":"You indicated that you play soccer. Where do you usually play, and who do you play with?","k":"축구를 한다고 했죠. 보통 어디서, 누구와 하나요?"},
  {"t":"routine","q":"Describe a typical day when you play soccer. What do you do before, during, and after the game?","k":"평소 축구하는 날을 설명해 주세요. 경기 전, 중, 후에 무엇을 하나요?"},
  {"t":"exp","q":"Tell me about how you first started playing soccer.","k":"축구를 처음 시작하게 된 계기를 말해 주세요."},
  {"t":"exp","q":"Tell me about the most memorable soccer game you played with your team.","k":"팀과 함께한 가장 기억에 남는 축구 경기를 말해 주세요."},
- {"t":"compare","q":"How is playing a team sport different from exercising alone? Which do you prefer?","k":"팀 스포츠를 하는 것과 혼자 운동하는 것은 어떻게 다른가요? 어느 쪽을 더 좋아하나요?"},
+ {"t":"compare","q":"How is playing soccer different from exercising alone? Which do you prefer, and why?","k":"축구를 하는 것과 혼자 운동하는 것은 어떻게 다른가요? 어느 쪽을 더 좋아하고, 왜 그런가요?"},
  {"t":"exp","q":"Tell me about a time when there was a conflict or problem on your soccer team. How was it solved?","k":"축구 팀 안에서 갈등이나 문제가 있었던 때를 말해 주세요. 어떻게 해결됐나요?"}]},
+{"id":"teamsport","en":"Team sports (basketball, baseball, volleyball)","ko":"팀 스포츠 (농구·야구·배구 등)","sv":"운동","qs":[
+ {"t":"desc","q":"You indicated that you play a team sport such as basketball, baseball, or volleyball. Which sport do you play, and where and with whom do you play it?","k":"농구, 야구, 배구 같은 팀 스포츠를 한다고 했죠. 어떤 종목을 하고, 어디서 누구와 하나요?"},
+ {"t":"routine","q":"How often do you play your team sport, and how does a usual game go? Tell me what you do before, during, and after it.","k":"그 팀 스포츠를 얼마나 자주 하고, 보통 경기는 어떻게 진행되나요? 경기 전, 중, 후에 무엇을 하는지 말해 주세요."},
+ {"t":"exp","q":"Tell me how you first started playing your team sport. Who did you play with, and what was it like at first?","k":"그 팀 스포츠를 처음 시작하게 된 계기를 말해 주세요. 누구와 했고, 처음엔 어땠나요?"},
+ {"t":"exp","q":"Tell me about a memorable game you played with your team. What happened, and how did it end?","k":"팀과 함께한 기억에 남는 경기를 말해 주세요. 무슨 일이 있었고, 어떻게 끝났나요?"},
+ {"t":"compare","q":"How is playing a team sport different from exercising alone? Which do you prefer?","k":"팀 스포츠를 하는 것과 혼자 운동하는 것은 어떻게 다른가요? 어느 쪽을 더 좋아하나요?"},
+ {"t":"exp","q":"Tell me about a time when your team had a problem, such as a disagreement or not having enough players. How did you deal with it?","k":"의견 충돌이나 사람이 모자라는 것처럼 팀에 문제가 있었던 때를 말해 주세요. 어떻게 해결했나요?"}]},
 {"id":"dtrip","en":"Domestic business trips","ko":"국내 출장","sv":"휴가·출장","qs":[
  {"t":"desc","q":"You indicated that you go on business trips in your country. Where do you usually go, and what do you do there?","k":"국내 출장을 간다고 했죠. 보통 어디로 가고 거기서 무엇을 하나요?"},
  {"t":"routine","q":"How do you usually prepare for a business trip? Describe what you do from the day before until you arrive.","k":"출장 준비는 보통 어떻게 하나요? 전날부터 도착할 때까지 무엇을 하는지 설명해 주세요."},

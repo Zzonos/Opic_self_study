@@ -35,6 +35,12 @@
    {"t":"desc","q":"Describe the place where you usually play soccer. What does it look like, and what facilities are there?","k":"보통 축구하는 장소를 묘사해 주세요. 어떻게 생겼고 어떤 시설이 있나요?"},
    {"t":"exp","q":"Tell me about a time you got hurt or had a problem while playing soccer. What happened?","k":"축구하다가 다치거나 문제가 생겼던 때에 대해 말해 주세요. 무슨 일이 있었나요?"},
    {"t":"routine","q":"How do you and your teammates usually organize a soccer game? Tell me how you decide the time, place, and teams.","k":"팀원들과 보통 축구 경기를 어떻게 준비하나요? 시간, 장소, 팀을 어떻게 정하는지 말해 주세요."},
+   {"t":"compare","q":"How has the way people enjoy soccer in your country changed over the years?","k":"당신 나라에서 사람들이 축구를 즐기는 방식은 수년 동안 어떻게 바뀌었나요?"}
+  ],
+  "teamsport": [
+   {"t":"desc","q":"Describe the court or field where you usually play your team sport. What does it look like, and what facilities are there?","k":"그 팀 스포츠를 보통 하는 코트나 경기장을 묘사해 주세요. 어떻게 생겼고, 어떤 시설이 있나요?"},
+   {"t":"exp","q":"Tell me about a time you got hurt or something unexpected happened during a game. What happened, and what did you do?","k":"경기 중에 다치거나 예상치 못한 일이 생겼던 때를 말해 주세요. 무슨 일이 있었고, 어떻게 했나요?"},
+   {"t":"desc","q":"Explain how the team sport you play works. What are the basic rules, and what position do you usually play?","k":"하는 팀 스포츠가 어떻게 진행되는지 설명해 주세요. 기본 규칙은 무엇이고, 보통 어떤 포지션을 맡나요?"},
    {"t":"compare","q":"How has the way people enjoy team sports in your country changed over the years?","k":"당신 나라에서 사람들이 팀 스포츠를 즐기는 방식은 수년 동안 어떻게 바뀌었나요?"}
   ],
   "work": [
