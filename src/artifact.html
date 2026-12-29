@@ -505,7 +505,7 @@ let claudeBusy=Promise.resolve();
 // Claude-side saves replace the whole account copy: if another window/device saved since this one last read or wrote, merge that first so its new records (lectures, feedback) are not overwritten
 let claudeSeenT=0;
 async function claudeSave(col){try{const meta=await col.doc("meta").get();const t=meta.exists?(meta.data().t||0):0;
-    if(t&&t!==claudeSeenT){const remote=await claudeLoad(col);if(remote){const before=JSON.stringify(S.log.map(l=>[l.ts,!!l.lec,l.detAt||0]));mergeState(remote,true);dedupeLog();
+    if(t&&t!==claudeSeenT){const remote=await claudeLoad(col);if(remote){const before=JSON.stringify(S.log.map(l=>[l.ts,!!l.lec,l.detAt||0]));mergeState(remote,true);dedupeLog();syncStale();
       if(JSON.stringify(S.log.map(l=>[l.ts,!!l.lec,l.detAt||0]))!==before){audLog.push("Claude 저장 전 다른 창·기기의 기록을 합침");try{localStorage.setItem("opic30",JSON.stringify(S))}catch(e){}setTimeout(()=>{if(typeof syncRender==="function")syncRender("다른 기기의 기록을 반영했어요")},0)}}}}catch(e){audLog.push("Claude 저장 전 확인 실패: "+(e.code||e.message||e))}
   const str=JSON.stringify(claudeState());const n=Math.max(1,Math.ceil(str.length/CL_CHUNK));
   for(let i=0;i<n;i++)await col.doc("c"+i).set({s:str.slice(i*CL_CHUNK,(i+1)*CL_CHUNK)});
@@ -610,7 +610,7 @@ const b64u=b=>{const u=new Uint8Array(b);let bin="";for(let i=0;i<u.length;i+=0x
 const unb64u=t=>{t=t.replace(/-/g,"+").replace(/_/g,"/");t+="=".repeat((4-t.length%4)%4);const bin=atob(t);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u};
 // one-time: practice re-analyses made with v298 were skipped by the web merge; mark them changed so the next '웹으로 통합' carries them again
 function fixPracRegrade(){if(S.pracFix299)return;S.pracFix299=true;const now=Date.now();for(const l of S.log)if(l&&l.kind==="practice"&&l.regAt&&!l.detAt)l.detAt=now}
-function markSent(){const t=Date.now();if(S.rsFrom){delete S.rsFrom;delete S.rsN}if(S.rsPhr)delete S.rsPhr;S.syncHist=[...(S.syncHist||[]),S.syncedAt||t].filter(Boolean).slice(-3);S.syncedAt=t;S.syncFull=false;delete S.syncCleanAt;S.ck1=true;S.mk1=true;S.syncFp=syncFp(true)}
+function markSent(){const t=Date.now();if(S.rsFrom){delete S.rsFrom;delete S.rsN}if(S.rsPhr)delete S.rsPhr;S.syncHist=[...(S.syncHist||[]),S.syncedAt||t].filter(Boolean).slice(-3);S.syncedAt=t;S.syncFull=false;delete S.syncCleanAt;S.ck1=true;S.mk1=true;S.sd366=true;S.syncFp=syncFp(true)}
 /* has anything the web needs changed since the last completed send? One fingerprint of the learning data: records (with their feedback,
    lectures, model answers and notes), deletions, scripts, examples, model answers, cards, own expressions, profile, units, phrases,
    drill progress, the analysis. Routine ticks and usage time do not count. */
@@ -622,7 +622,7 @@ function syncFp(fresh){if(!fresh&&SYNCFP.v===stVer)return SYNCFP.fp;
     at(S.units),at(S.unitSt),at(S.phr),at((S.drill||{}).p).filter(x=>x[1]),S.analysis&&S.analysis.ts||0,S.transAllAt||0,(S.texts||[]).length]); // drill: opening a pattern adds an untouched entry (time 0)
   let h=2166136261;for(let i=0;i<j.length;i++){h^=j.charCodeAt(i);h=Math.imul(h,16777619)}
   SYNCFP={v:stVer,fp:(h>>>0).toString(36)+":"+j.length};return SYNCFP.fp}
-function syncDirty(){if(!S.syncedAt||S.syncFull||!S.ck1||!S.mk1)return true;
+function syncDirty(){if(!S.syncedAt||S.syncFull||!S.ck1||!S.mk1||(window.claude?.use&&!S.sd366))return true;
   // first look after this check came in: nothing changed since the last send → counted as sent
   if(S.syncFp===undefined){if((S.webImportedAt||0)>S.syncedAt)S.syncCleanAt=S.webImportedAt;S.syncFp=changedCount()?"":syncFp(true)}
   return S.syncFp!==syncFp()}
@@ -659,19 +659,36 @@ const SYNC_LIM=180000;
 async function packJSON(obj){const bytes=new TextEncoder().encode(JSON.stringify(obj));
   if("CompressionStream" in window){const cs=new CompressionStream("deflate-raw");const w=cs.writable.getWriter();w.write(bytes);w.close();const buf=await new Response(cs.readable).arrayBuffer();return "z"+b64u(buf)}
   return "r"+b64u(bytes.buffer)}
-// records too large for one link go in several links (each a self-contained part the web merges on its own)
+// data too large for one link goes in several links (each a self-contained part the web merges on its own). Not only records:
+// scripts, translations, model answers, examples, cards, own expressions, units, phrases, drill progress and the one-time fixes
+// are spread item by item too, so a big batch of anything new still fits (2026-12-29: 71 new scripts + their Korean = 224KB in one link)
 let syncParts=null;
-async function packParts(){const out=await packParts0(),mk=packParts0.mk;if(!mk)return out.map(x=>x.c);
-  // one-time mock data: fill the last part, then as many more parts as it needs
-  let last=out[out.length-1];
-  for(const [k,v] of Object.entries(mk)){const o=Object.assign({},last.o,{mockAll:Object.assign({},last.o.mockAll||{},{[k]:v})});const cc=await packJSON(o);
-    if(cc.length<=SYNC_LIM){last.o=o;last.c=cc}else{const n={delta:true,log:[],del:[],updatedAt:S.updatedAt,mockAll:{[k]:v}};last={o:n,c:await packJSON(n)};out.push(last)}}
-  return out.map(x=>x.c)}
-async function packParts0(){const p=syncPayload();packParts0.mk=p.mockAll||null;delete p.mockAll;const clean=l=>{if(!l||(!l.lecLog&&!l.lecDraft))return l;const x=Object.assign({},l);delete x.lecLog;delete x.lecDraft;return x};p.log=(p.log||[]).map(clean);
-  let c=await packJSON(p);if(c.length<=SYNC_LIM)return [{o:p,c}];const p0=Object.assign({},p,{analysis:null});c=await packJSON(p0);if(c.length<=SYNC_LIM)return [{o:p0,c}];
-  const out=[];let cur=[],curCode=null;const wrap=(logs,first)=>first?Object.assign({},p0,{log:logs}):{delta:true,log:logs,del:[],updatedAt:p.updatedAt};
-  for(const l of p0.log){const t=[...cur,l];const cc=await packJSON(wrap(t,!out.length));if(cc.length>SYNC_LIM&&cur.length){out.push({o:wrap(cur,out.length===0),c:curCode});cur=[l];curCode=await packJSON(wrap(cur,false))}else{cur=t;curCode=cc}}
-  if(curCode)out.push({o:wrap(cur,out.length===0),c:curCode});return out}
+const SPLIT_ARR=["log","custom","texts"],SPLIT_MAP=["scripts","samples","trans","units","unitSt","phr","mockAll","ckFix"],SPLIT_AT=["models","cards"];
+function splitItems(p){const items=[],base={};
+  for(const [k,v] of Object.entries(p)){
+    if(SPLIT_ARR.includes(k)&&Array.isArray(v)){for(const x of v)items.push({f:k,v:x});continue}
+    if((SPLIT_MAP.includes(k)||SPLIT_AT.includes(k))&&v&&typeof v==="object"&&!Array.isArray(v)){for(const [kk,vv] of Object.entries(v))items.push({f:k,k:kk,v:vv,at:SPLIT_AT.includes(k)?((p[k+"At"]||{})[kk]):undefined});continue}
+    if(SPLIT_AT.some(f=>k===f+"At"))continue;
+    if(k==="drill"&&v&&v.p&&typeof v.p==="object"){for(const [kk,vv] of Object.entries(v.p))items.push({f:"drill",k:kk,v:vv});continue}
+    base[k]=v}
+  return {base,items}}
+function partOf(base,items,first){const o=first?Object.assign({},base):{delta:true,log:[],del:[],updatedAt:base.updatedAt};if(first)for(const f of SPLIT_ARR)o[f]=[];
+  for(const it of items){if(SPLIT_ARR.includes(it.f))(o[it.f]=o[it.f]||[]).push(it.v);
+    else if(it.f==="drill"){o.drill=o.drill||{p:{}};o.drill.p[it.k]=it.v}
+    else{(o[it.f]=o[it.f]||{})[it.k]=it.v;if(it.at!=null)(o[it.f+"At"]=o[it.f+"At"]||{})[it.k]=it.at}}
+  return o}
+async function packParts(){const p=syncPayload();const clean=l=>{if(!l||(!l.lecLog&&!l.lecDraft))return l;const x=Object.assign({},l);delete x.lecLog;delete x.lecDraft;return x};p.log=(p.log||[]).map(clean);
+  const c=await packJSON(p);if(c.length<=SYNC_LIM)return [c];
+  const {base,items}=splitItems(p);const ratio=c.length/Math.max(1,JSON.stringify(p).length);const budget=SYNC_LIM*0.9/ratio;const size=it=>JSON.stringify(it.v===undefined?null:it.v).length+(it.k?it.k.length:0)+12;
+  // each link takes as many items as fit: a first guess from the raw sizes, then measured (grow while it fits, else narrow down)
+  const take=async(rest,first)=>{const fits=async k=>(await packJSON(partOf(base,rest.slice(0,k),first))).length<=SYNC_LIM;
+    let k=0,acc=first?JSON.stringify(partOf(base,[],true)).length:80;while(k<rest.length&&acc+size(rest[k])<=budget){acc+=size(rest[k]);k++}k=Math.max(1,k);
+    let lo=0,hi=k;if(await fits(k)){lo=k;hi=rest.length+1;let nx=k;while(nx<rest.length){nx=Math.min(rest.length,nx+Math.max(1,Math.ceil(nx*0.15)));if(await fits(nx))lo=nx;else{hi=nx;break}}if(lo===rest.length)return lo}
+    while(hi-lo>1){const m=(lo+hi)>>1;if(await fits(m))lo=m;else hi=m}return Math.max(1,lo)};
+  const out=[];let rest=items,first=true;
+  while(rest.length){const k=await take(rest,first);const code=await packJSON(partOf(base,rest.slice(0,k),first));if(code.length>SYNC_LIM)audLog.push("보낼 항목 하나가 링크 한도보다 커요 ("+Math.round(code.length/1024)+"KB)");out.push(code);rest=rest.slice(k);first=false}
+  if(!out.length)out.push(await packJSON(partOf(base,[],true)));
+  return out}
 async function packState(){
   /* web → Claude goes through the clipboard (no length limit): always one complete code, never split or shortened */
   if(!window.claude?.use){syncParts=null;const p=syncPayload();p.log=(p.log||[]).map(l=>{if(!l||(!l.lecLog&&!l.lecDraft))return l;const x=Object.assign({},l);delete x.lecLog;delete x.lecDraft;return x});return packJSON(p)}
@@ -696,10 +713,11 @@ const syncSig=()=>syncParts?syncParts.length+":"+syncParts.map(c=>c.length+c.sli
 const SYNC_DONE=new Set();function syncDoneLoad(){try{const o=JSON.parse(localStorage.getItem("oss_syncdone")||"null");SYNC_DONE.clear();if(o&&o.sig===syncSig())o.done.forEach(i=>SYNC_DONE.add(i))}catch(e){}}
 function syncDoneSave(){try{localStorage.setItem("oss_syncdone",JSON.stringify({sig:syncSig(),done:[...SYNC_DONE]}))}catch(e){}}
 function syncPartsHint(){return syncParts&&syncVer===stVer&&syncParts.length>1?h("p",{class:"muted small",style:"flex-basis:100%;margin:4px 0 0"},"기록이 커서 "+syncParts.length+"번에 나눠 보내요. 1번부터 차례대로 누르고, 웹에서 '통합 완료'가 뜨면 다음 번호를 눌러 주세요."):null}
-function webLink(label,cls,mode="s"){if(syncParts&&syncVer===stVer&&syncParts.length>1){const n=syncParts.length;syncDoneLoad();return h("span",{"data-syncparts":"1",style:"display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center"},...syncParts.map((c,i)=>h("a",{class:cls+(SYNC_DONE.has(i)?" ghost":""),href:WEB_URL+"#"+mode+"_"+c,target:"_blank",rel:"noopener",style:"text-decoration:none;white-space:nowrap",
-    onclick:e=>{SYNC_DONE.add(i);syncDoneSave();e.currentTarget.classList.add("ghost");if(SYNC_DONE.size>=n){markSent();SYNC_DONE.clear();try{localStorage.removeItem("oss_syncdone")}catch(e){}save();toast("마지막 부분이에요 · 웹에서 완료되면 끝이에요")}else toast((i+1)+"/"+n+" 보냄 · 웹에서 완료되면 Claude로 돌아와 나머지도 눌러 주세요")}},(SYNC_DONE.has(i)?"✓ ":"")+label+" "+(i+1)+"/"+n)))}
-  const url=webUrl(mode);if(!url){prepSyncCode();return h("a",{class:cls,href:"#","data-weblink":mode,style:"text-decoration:none;white-space:nowrap",target:"_blank",rel:"noopener",onclick:e=>{if(e.currentTarget.getAttribute("href")==="#"){e.preventDefault();toast("보낼 기록을 준비하는 중이에요. 1–2초 뒤 다시 눌러 주세요");prepSyncCode()}else{markSent();save()}}},label)}
-  return h("a",{class:cls,href:url,"data-weblink":mode,target:"_blank",rel:"noopener",style:"text-decoration:none;white-space:nowrap",onclick:()=>{markSent();save();setTimeout(()=>toast(mode==="x"?"통합이 끝나면 '완료' 화면이 떠요. 그다음 홈 화면 앱을 열면 반영돼 있어요":"웹 앱이 열리면 로그인 후 자동으로 통합돼요"),200)}},label)}
+const linkOld=e=>{const a=e.currentTarget;if(a&&a.dataset.v!=null&&+a.dataset.v===stVer)return false;e.preventDefault();toast("기록이 방금 바뀌어서 보낼 링크를 새로 만들고 있어요. 1–2초 뒤 다시 눌러 주세요");syncCode=null;prepSyncCode();setTimeout(render,600);return true};
+function webLink(label,cls,mode="s"){if(syncParts&&syncVer===stVer&&syncParts.length>1){const n=syncParts.length;syncDoneLoad();return h("span",{"data-syncparts":"1",style:"display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center"},...syncParts.map((c,i)=>h("a",{class:cls+(SYNC_DONE.has(i)?" ghost":""),href:WEB_URL+"#"+mode+"_"+c,"data-v":String(syncVer),target:"_blank",rel:"noopener",style:"text-decoration:none;white-space:nowrap",
+    onclick:e=>{if(linkOld(e))return;SYNC_DONE.add(i);syncDoneSave();e.currentTarget.classList.add("ghost");if(SYNC_DONE.size>=n){markSent();SYNC_DONE.clear();try{localStorage.removeItem("oss_syncdone")}catch(e){}save();toast("마지막 부분이에요 · 웹에서 완료되면 끝이에요")}else toast((i+1)+"/"+n+" 보냄 · 웹에서 완료되면 Claude로 돌아와 나머지도 눌러 주세요")}},(SYNC_DONE.has(i)?"✓ ":"")+label+" "+(i+1)+"/"+n)))}
+  const url=webUrl(mode);if(!url){prepSyncCode();return h("a",{class:cls,href:"#","data-weblink":mode,style:"text-decoration:none;white-space:nowrap",target:"_blank",rel:"noopener",onclick:e=>{if(e.currentTarget.getAttribute("href")==="#"){e.preventDefault();toast("보낼 기록을 준비하는 중이에요. 1–2초 뒤 다시 눌러 주세요");prepSyncCode()}else if(!linkOld(e)){markSent();save()}}},label)}
+  return h("a",{class:cls,href:url,"data-weblink":mode,"data-v":String(stVer),target:"_blank",rel:"noopener",style:"text-decoration:none;white-space:nowrap",onclick:e=>{if(linkOld(e))return;markSent();save();setTimeout(()=>toast(mode==="x"?"통합이 끝나면 '완료' 화면이 떠요. 그다음 홈 화면 앱을 열면 반영돼 있어요":"웹 앱이 열리면 로그인 후 자동으로 통합돼요"),200)}},label)}
 function syncToWeb(){try{const url=webUrl();if(!url){toast("기록이 너무 커서 링크로 못 보내요. 설정의 기록 코드를 사용해 주세요");return}
   const w=window.open(url,"_blank","noopener");markSent();save();toast(w?"웹 앱이 열리면 로그인 후 자동으로 통합돼요":"팝업이 차단됐어요. 브라우저에서 팝업을 허용해 주세요")}catch(e){toast("보내기에 실패했어요: "+(e.message||e))}}
 function changedCount(){const t=Math.max(S.syncedAt||0,S.syncCleanAt||0);return S.log.filter(l=>Math.max(l.ts||Date.parse(l.date)||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0)>t).length}
@@ -754,7 +772,9 @@ async function syncDone(n){syncUI("save",cloud.ref?"계정에 저장 중…":"�
 let syncCode=null,syncCodeAt=0,syncVer=-1;
 // the prepared code is used only while nothing has changed since (a save here, or records merged in from the account)
 function curSyncCode(){return (syncCode&&syncVer===stVer)?syncCode:packStateSync()}
-let prepT=null;function prepSyncCode(){clearTimeout(prepT);prepT=setTimeout(()=>{syncCodeAt=Date.now();const v=stVer;try{packState().then(c=>{if(v!==stVer)return;syncCode=c;syncVer=v;if(syncParts&&!document.querySelector("[data-syncparts]")&&document.querySelector("a[data-weblink]")){render();return}const u=webUrl();if(u)document.querySelectorAll("a[data-weblink]").forEach(a=>a.href=webUrl(a.dataset.weblink)||a.href)}).catch(()=>{})}catch(e){}},400)}
+// the data changed without a save (Claude copy loaded or merged in): links made before are out of date
+function syncStale(){stVer++;syncCode=null;syncParts=null;prepSyncCode()}
+let prepT=null;function prepSyncCode(){clearTimeout(prepT);prepT=setTimeout(()=>{syncCodeAt=Date.now();const v=stVer;try{packState().then(c=>{if(v!==stVer)return;syncCode=c;syncVer=v;if(syncParts&&!document.querySelector("[data-syncparts]")&&document.querySelector("a[data-weblink]")){render();return}const u=webUrl();if(u)document.querySelectorAll("a[data-weblink]").forEach(a=>{const w=webUrl(a.dataset.weblink);if(w){a.setAttribute("href",w);a.dataset.v=v}})}).catch(e=>{audLog.push("보낼 링크 준비 실패: "+(e&&e.message||e))})}catch(e){}},400)}
 function copyNow(text){let ok=false;try{const ta=document.createElement("textarea");ta.value=text;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px";document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,text.length);ok=document.execCommand("copy");ta.remove()}catch(e){}
   if(!ok){try{navigator.clipboard.writeText(text).catch(()=>{})}catch(e){}}return ok}
 // web → Claude: copy the latest code in the tap itself, then the link opens Claude
@@ -4370,6 +4390,6 @@ loadLocal();if(dedupeLog())save();cloudInit();render();setTimeout(prepSyncCode,5
       if((remote.updatedAt||0)>(S.updatedAt||0)){S=Object.assign(structuredClone(DEF),remote);profSnap=JSON.stringify(S.profile||{});try{localStorage.setItem("opic30",JSON.stringify(S))}catch(e){}}else if((S.updatedAt||0)>(remote.updatedAt||0)){mergeState(remote,true)}
       claudeSavedAt=remote.updatedAt||0}
     docRef=col;if(!m.exists&&S.updatedAt)claudePush();if(dedupeLog())save()}catch(e){docRef=null;toast("Claude 계정 저장소 연결 실패: "+(e.code||e.message||e))}}
-  render();setTimeout(applyPendingSync,300);setTimeout(()=>fillCardKo().then(fillCardEx).then(()=>fillTrans()),5000);
+  syncStale();render();setTimeout(applyPendingSync,300);setTimeout(()=>fillCardKo().then(fillCardEx).then(()=>fillTrans()),5000);
 })();
 </script>
