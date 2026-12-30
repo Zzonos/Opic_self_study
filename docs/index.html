@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261230-221008-019fc1" data-rel="379">
+<html lang="ko" data-build="20261230-232050-155ba4" data-rel="380">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -768,8 +768,6 @@ function webLink(label,cls,mode="s"){if(syncParts&&syncVer===stVer&&syncParts.le
     onclick:e=>{if(linkOld(e))return;SYNC_DONE.add(i);syncDoneSave();e.currentTarget.classList.add("ghost");if(SYNC_DONE.size>=n){markSent();SYNC_DONE.clear();try{localStorage.removeItem("oss_syncdone")}catch(e){}save();toast("마지막 부분이에요 · 웹에서 완료되면 끝이에요")}else toast((i+1)+"/"+n+" 보냄 · 웹에서 완료되면 Claude로 돌아와 나머지도 눌러 주세요")}},(SYNC_DONE.has(i)?"✓ ":"")+label+" "+(i+1)+"/"+n)))}
   const url=webUrl(mode);if(!url){prepSyncCode();return h("a",{class:cls,href:"#","data-weblink":mode,style:"text-decoration:none;white-space:nowrap",target:"_blank",rel:"noopener",onclick:e=>{if(e.currentTarget.getAttribute("href")==="#"){e.preventDefault();toast("보낼 기록을 준비하는 중이에요. 1–2초 뒤 다시 눌러 주세요");prepSyncCode()}else if(!linkOld(e)){markSent();save()}}},label)}
   return h("a",{class:cls,href:url,"data-weblink":mode,"data-v":String(stVer),target:"_blank",rel:"noopener",style:"text-decoration:none;white-space:nowrap",onclick:e=>{if(linkOld(e))return;markSent();save();setTimeout(()=>toast(mode==="x"?"통합이 끝나면 '완료' 화면이 떠요. 그다음 홈 화면 앱을 열면 반영돼 있어요":"웹 앱이 열리면 로그인 후 자동으로 통합돼요"),200)}},label)}
-function syncToWeb(){try{const url=webUrl();if(!url){toast("기록이 너무 커서 링크로 못 보내요. 설정의 기록 코드를 사용해 주세요");return}
-  const w=window.open(url,"_blank","noopener");markSent();save();toast(w?"웹 앱이 열리면 로그인 후 자동으로 통합돼요":"팝업이 차단됐어요. 브라우저에서 팝업을 허용해 주세요")}catch(e){toast("보내기에 실패했어요: "+(e.message||e))}}
 function changedCount(){const t=Math.max(S.syncedAt||0,S.syncCleanAt||0);return S.log.filter(l=>Math.max(l.ts||Date.parse(l.date)||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0)>t).length}
 function lastSyncLine(){let v="";try{v=localStorage.getItem("oss_lastsync")||""}catch(e){}if(!v)return null;const [t,...m]=v.split("|");return h("p",{class:"muted small"},"마지막 Claude 통합: "+new Date(+t).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+" · "+m.join("|"))}
 function syncCard(){if(window.claude?.use===undefined)return null;const n=changedCount();
@@ -1878,7 +1876,7 @@ function webNote(){if(!window.claude?.use)return null;
   if(!syncDirty()){const t=new Date(S.syncedAt).toLocaleString("ko-KR",{month:"long",day:"numeric",hour:"numeric",minute:"2-digit"});
     return h("div",{class:"note",style:"align-items:center;flex-wrap:wrap;gap:6px"},h("span",{class:"grow small",style:"min-width:200px"},"✓ 웹에 모두 보냈어요 · ",h("span",{style:"white-space:nowrap"},"마지막 통합 "+t)),
       h("button",{class:"btn sm ghost",onclick:()=>{resendLast();toast("마지막 통합을 다시 보낼 수 있게 했어요 · '웹으로 통합'을 눌러 주세요")}},"다시 보내기"))}
-  const n=changedCount();return h("div",{class:"note ai",style:"align-items:center;flex-wrap:wrap"},h("span",{class:"grow",style:"min-width:220px"},"여기(Claude)의 프로필·스크립트·예시·기록을 웹 계정에 보내요. '웹으로 통합'은 저장만 하고 완료 화면을 띄우니, 그 뒤 홈 화면의 OSS 앱을 열면 반영돼 있어요."+(n?" (바뀐 기록 "+n+"건)":"")+(!S.mk1?" · 이번 한 번은 모든 모의시험의 문항별 피드백·모범답안을 Claude 기준으로 맞춰요 (링크가 나뉘어요)":S.ck1?"":" · 이번 한 번은 웹에 빠진 모의시험 '부족한 부분'도 같이 보내요")),h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},webLink("웹으로 통합","btn sm primary","x"),webLink("열기 →","btn sm","s")),syncPartsHint())}
+  const n=changedCount();return h("div",{class:"note ai",style:"align-items:center;flex-wrap:wrap"},h("span",{class:"grow",style:"min-width:220px"},"여기(Claude)의 프로필·스크립트·예시·기록을 웹 계정에 보내요. '웹으로 통합'은 저장만 하고 완료 화면을 띄우니, 그 뒤 홈 화면의 OSS 앱을 열면 반영돼 있어요."+(n?" ":""),n?h("span",{class:"unsent",style:"white-space:nowrap"},"(안 보낸 "+n+"건)"):null,(!S.mk1?" · 이번 한 번은 모든 모의시험의 문항별 피드백·모범답안을 Claude 기준으로 맞춰요 (링크가 나뉘어요)":S.ck1?"":" · 이번 한 번은 웹에 빠진 모의시험 '부족한 부분'도 같이 보내요")),h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},webLink("웹으로 통합","btn sm primary","x"),webLink("열기 →","btn sm","s")),syncPartsHint())}
 
 /* ---- TODAY ---- */
 function vToday(m){if(sub&&sub.analysis)return vAnalysis(m);if(sub&&sub.history)return vHistory(m);
@@ -1900,7 +1898,6 @@ function vToday(m){if(sub&&sub.analysis)return vAnalysis(m);if(sub&&sub.history)
       planItem(done[1],"스크립트 1개 소리 내어 읽고 외우기",`${t.script}/1`,"10분",()=>go("scripts")),
       planItem(done[2],"질문 3개 말하기 + 피드백",`${t.practice}/3`,"15분",()=>go("practice")),
       (()=>{try{const due=dDue().length;const P=DRILL_PATS.find(x=>dP(x.id).st<=5);const n=t.drill||0;return planItem(n>0&&!due,due?"약점 훈련: 복습 "+due+"문장":P?"약점 훈련: "+P.name+" "+dP(P.id).st+"단계":"약점 훈련: 복습 완료",`${n}회`,"10분",()=>{drill=due?{pid:"_review",stage:3,round:null}:P?{pid:P.id,stage:Math.min(5,dP(P.id).st)}:null;view="drill";sub=null;render();window.scrollTo({top:0})})}catch(e){return null}})()),
-    (window.claude?.use&&syncDirty()&&changedCount()>=3)?h("div",{class:"note",style:"align-items:center"},h("span",{class:"grow"},"웹 계정으로 안 보낸 기록이 "+changedCount()+"건 있어요."),h("button",{class:"btn sm",onclick:syncToWeb},"웹으로 보내기")):null,
     h("div",{class:"card"},h("div",{class:"hdr"},h("h2",{},"레벨 추이"),h("button",{class:"btn sm",onclick:()=>go("today",{analysis:true})},"상세 분석 →")),(()=>{const it=logs.filter(l=>l.level).map(l=>({date:l.date,level:l.level,t:l.ts||Date.parse(l.date+"T12:00:00")})).sort((a,b)=>a.t-b.t);return it.length?trendChart(it,{id:"lv",def:12,min:5}):h("p",{class:"muted small"},"연습을 시작하면 평가 레벨이 여기에 쌓여요. 목표선은 IM3입니다.")})()),
     h("div",{class:"card"},h("div",{class:"hdr"},h("h2",{},"최근 기록"),logs.length?h("button",{class:"btn sm",onclick:()=>go("today",{history:true})},"전체 보기 →"):null),logs.length?h("div",{class:"list"},...logs.slice(-6).reverse().map(l=>h("div",{class:"li",role:"button",style:"cursor:pointer",onclick:()=>{const k=l.ts||l.date+l.title;go("today",{history:true,open:k});histJump(k)}},h("span",{class:"d"},l.date.slice(5)),h("span",{class:"grow"},l.title),lvChip(l.level)))):h("p",{class:"muted small"},"아직 기록이 없어요."),
       h("div",{class:"row"},h("button",{class:"btn",onclick:()=>go("mock")},"15문항 모의시험 보기"))),
