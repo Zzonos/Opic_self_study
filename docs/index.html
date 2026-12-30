@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261230-121619-c62f7b" data-rel="375">
+<html lang="ko" data-build="20261230-143310-dfd274" data-rel="376">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -2064,7 +2064,11 @@ function vAnswer(m,s){
   const {topic,q}=s;let secs=0;let fbBox=h("div",{class:"fb"});let ctl=null;
   const tEl=h("div",{class:"timer"},"0:00");const bar=h("div",{class:"bar"},h("i"));
   const ta=h("textarea",{id:"ans_"+topic.id,placeholder:"여기에 말한 내용을 받아쓰기로 입력하세요. (휴대폰: 키보드의 마이크 키 / Windows: Win+H / Mac: 🎤 키 또는 Fn 두 번)"});if(PDRAFT.q===q.q&&PDRAFT.text)ta.value=PDRAFT.text;ta.addEventListener("input",()=>{PDRAFT={q:q.q,text:ta.value}});
-  const startBtn=h("button",{class:"btn primary",onclick:async()=>{if(timer.on){secs=timerStop();startBtn.textContent="다시 시작";try{if(mic&&mic._isOn&&mic._isOn()&&mic._finish)mic._finish()}catch(e){}}else{if(startBtn.textContent==="다시 시작"){try{if(mic&&mic._abort)await mic._abort()}catch(e){}ta.value="";ta.dispatchEvent(new Event("input"));fbBox.replaceChildren();evalBtn.disabled=false;secs=0;try{mic&&mic._reset&&mic._reset()}catch(e){}}ta._timed=true;timerStart(tEl,bar.firstChild);startBtn.textContent="답변 끝";if(mic&&mic._az){mic._start()}else ta.focus()}
+  // a new attempt: the last answer, its feedback and its time go (다시 시작, or 🎤 after the answer ended)
+  const restart=()=>{ta.value="";ta.dispatchEvent(new Event("input"));fbBox.replaceChildren();evalBtn.disabled=false;secs=0;try{mic&&mic._reset&&mic._reset()}catch(e){}};
+  const startBtn=h("button",{class:"btn primary",onclick:async()=>{if(timer.on){secs=timerStop();startBtn.textContent="다시 시작";try{if(mic&&mic._isOn&&mic._isOn()&&mic._finish)mic._finish()}catch(e){}}else{if(startBtn.textContent==="다시 시작"){try{const ab=mic&&mic._abort&&mic._abort();if(ab&&ab.then)await ab}catch(e){}restart()}ta._timed=true;timerStart(tEl,bar.firstChild);startBtn.textContent="답변 끝";
+      // v376: the same tap starts the mic too (Claude dictation, or the browser's on the web), as in the mock test
+      if(mic){if(mic._az)mic._start();else if(!(mic._isOn&&mic._isOn()))mic.onclick()}else ta.focus()}
     if(!timer.on&&mic&&mic._az&&mic._isOn&&mic._isOn())mic._finish()}},"말하기 시작");
   startBtn._clock=()=>{if(!timer.on){ta._timed=true;timerStart(tEl,bar.firstChild)}else timerBind(tEl,bar.firstChild);startBtn.textContent="답변 끝"};
   autoTimer(ta,startBtn,()=>!!(mic&&!mic._az&&(mic._isOn&&mic._isOn()||mic._wanted&&mic._wanted())));
@@ -2087,7 +2091,7 @@ function vAnswer(m,s){
     finally{stopBtn.hidden=true}
   }},"AI 평가 받기");
   const stopBtn=h("button",{class:"btn",hidden:true,onclick:()=>ctl?.abort()},"중지");
-  const mic=(azOn()?azMicBtn:SR_OK?micBtn:cdictBtn)(ta,{resume:true,assess:()=>PRON_ON,onFinal:()=>{if(timer.on){secs=timerStop();startBtn.textContent="다시 시작"}},onStart:()=>{if(!timer.on){ta._timed=true;timerStart(tEl,bar.firstChild)}else timerBind(tEl,bar.firstChild);startBtn.textContent="답변 끝"}});ta.addEventListener("input",()=>{ta._lastInput=Date.now()});
+  const mic=(azOn()?azMicBtn:SR_OK?micBtn:cdictBtn)(ta,{resume:true,assess:()=>PRON_ON,fresh:()=>{if(timer.on||startBtn.textContent!=="다시 시작")return false;restart();return true},onFinal:()=>{if(timer.on){secs=timerStop();startBtn.textContent="다시 시작"}},onStart:()=>{if(!timer.on){ta._timed=true;timerStart(tEl,bar.firstChild)}else timerBind(tEl,bar.firstChild);startBtn.textContent="답변 끝"}});ta.addEventListener("input",()=>{ta._lastInput=Date.now()});
   if(mic)mic._onStopTap=()=>{if(timer.on){secs=timerStop();startBtn.textContent="다시 시작"}};
   if(timerBind(tEl,bar.firstChild)){ta._timed=true;startBtn.textContent="답변 끝"}
   const myScript=topic.qs?(scFor(topic,q)||{}).answer||null:null;
@@ -2589,13 +2593,16 @@ function vMock(m){
   const micOn=()=>!!(mic&&mic._isOn&&mic._isOn());
   const stopAll=async()=>{if(timer.on){it.secs=timerStop();sb.textContent="다시 시작"}if(micOn())await mic._finish()};
   const sb=h("button",{class:"btn primary",onclick:async()=>{if(timer.on||micOn()){stopAll();return}
-    if(sb.textContent==="다시 시작"){try{if(mic&&mic._abort)await mic._abort()}catch(e){}ta.value="";it.a="";it.secs=0;try{mic&&mic._reset&&mic._reset()}catch(e){}}ta._timed=true;timerStart(tEl,bar.firstChild);sb.textContent="답변 끝";
+    if(sb.textContent==="다시 시작"){try{const ab=mic&&mic._abort&&mic._abort();if(ab&&ab.then)await ab}catch(e){}mockFresh0()}ta._timed=true;timerStart(tEl,bar.firstChild);sb.textContent="답변 끝";
     if(mic){if(mic._az)mic._start();else if(!micOn())mic.onclick()}else ta.focus()}},"말하기 시작");
   sb._clock=()=>{if(!timer.on){ta._timed=true;timerStart(tEl,bar.firstChild)}else timerBind(tEl,bar.firstChild);sb.textContent="답변 끝"};
+  // v376: a new attempt at this question (다시 시작, or 🎤 after the answer ended): the last answer and its time go
+  const mockFresh0=()=>{ta.value="";it.a="";it.secs=0;try{mic&&mic._reset&&mic._reset()}catch(e){}ta.dispatchEvent(new Event("input"))};
+  const mockFresh=()=>{if(timer.on||sb.textContent!=="다시 시작")return false;mockFresh0();return true};
   autoTimer(ta,sb,()=>micOn()||!!(mic&&mic._wanted&&mic._wanted()));
   const mic=azOn()?azMicBtn(ta,{label:"🎙 마이크로 답하기 (Azure)",assess:true,onStart:()=>{if(!timer.on){ta._timed=true;timerStart(tEl,bar.firstChild)}else timerBind(tEl,bar.firstChild);sb.textContent="답변 끝"},onFinal:()=>{if(timer.on){it.secs=timerStop();sb.textContent="다시 시작"}}})
-    :SR_OK?micBtn(ta,{label:"🎤 마이크로 답하기",resume:true,onFinal:()=>{if(timer.on){it.secs=timerStop();sb.textContent="다시 시작"}}})
-    :cdictBtn(ta,{label:"🎤 마이크로 답하기",onStart:()=>sb._clock(),onFinal:()=>{if(timer.on){it.secs=timerStop();sb.textContent="다시 시작"}}});
+    :SR_OK?micBtn(ta,{label:"🎤 마이크로 답하기",resume:true,fresh:mockFresh,onFinal:()=>{if(timer.on){it.secs=timerStop();sb.textContent="다시 시작"}}})
+    :cdictBtn(ta,{label:"🎤 마이크로 답하기",fresh:mockFresh,onStart:()=>sb._clock(),onFinal:()=>{if(timer.on){it.secs=timerStop();sb.textContent="다시 시작"}}});
   reb();if(mic&&!mic._az){const oc=mic.onclick;mic.onclick=()=>{const was=micOn();oc();if(!was&&micOn()){if(!timer.on){ta._timed=true;timerStart(tEl,bar.firstChild)}else timerBind(tEl,bar.firstChild);sb.textContent="답변 끝"}else if(was&&!micOn()&&timer.on){it.secs=timerStop();sb.textContent="다시 시작"}}}
   put(m,h("div",{},h("p",{class:"eyebrow"},"Question "+(mock.i+1)+" / "+n+" · 난이도 "+mockDiffLabel()+" · "+it.kind),nav,qText,hid,h("div",{class:"row",style:"margin-top:8px"},replay,reveal)),
     h("div",{class:"card"},h("div",{class:"row"},tEl,h("div",{class:"grow"},bar),sb),ta,mic?h("div",{class:"row"},mic,mic._partial?h("span",{class:"muted small"},"Claude 받아쓰기 · 영어"):null):SR_OK?null:h("div",{class:"row"},micLink("🎤 마이크로 답하기")),
@@ -4539,7 +4546,7 @@ let CDICT=null,CDICT_ON=null;
 setTimeout(async()=>{if(WEB||!window.claude?.use)return;try{const d=await claude.use("dictation");if(!d)return;CDICT=d;
   d.onPartial(({text})=>{CDICT_ON&&CDICT_ON._partial(text)});d.onFinal(({text})=>{CDICT_ON&&CDICT_ON._final(text)});d.onState(({state,reason})=>{CDICT_ON&&CDICT_ON._state(state,reason)});
   if(view==="mock"&&mock&&!timer.on&&!(mock.items[mock.i]||{}).a)render();else if(view==="practice"&&!timer.on)render()}catch(e){}},0);
-function cdictBtn(ta,{onFinal=null,onStart=null,label="🎤 말하기"}={}){if(!CDICT)return null;const b=h("button",{class:"btn primary"},label);let on=false,want=false,base="",fin="",waiters=[];
+function cdictBtn(ta,{onFinal=null,onStart=null,label="🎤 말하기",fresh=null}={}){if(!CDICT)return null;const b=h("button",{class:"btn primary"},label);let on=false,want=false,base="",fin="",waiters=[];
   const show=p=>{ta.value=(base+fin+(p?(fin||base?" ":"")+p:"")).replace(/^\s+/,"");ta.dispatchEvent(new Event("input"))};
   const off=()=>{on=false;b.textContent=label;b.classList.remove("rec");if(CDICT_ON===b)CDICT_ON=null;const w=waiters;waiters=[];w.forEach(f=>f())};
   b._partial=t=>show(t);b._final=t=>{fin+=(fin||base?t:t.replace(/^\s+/,""));show("")};
@@ -4553,10 +4560,10 @@ function cdictBtn(ta,{onFinal=null,onStart=null,label="🎤 말하기"}={}){if(!
   b._abort=()=>{want=false;if(b._isOn())CDICT.stop().catch(()=>{});base="";fin="";off()};b._kill=b._abort;b._bg=()=>{want=false;if(b._isOn())CDICT.stop().catch(()=>{})};
   b._cut=()=>{base="";fin=""};b._rebase=t=>{base=t?t.trim()+" ":"";fin="";show("")};b._fresh=()=>{};b._flush=()=>Promise.resolve();b._reset=()=>{base="";fin=""};
   b.onclick=()=>{if(b._isOn()){want=false;b._finish().then(()=>{onFinal&&onFinal()});return}
-    want=true;base=ta.value.trim()?ta.value.trim()+" ":"";fin="";CDICT_ON=b;b.textContent="… 마이크 여는 중";try{onStart&&onStart()}catch(e){}
+    want=true;try{fresh&&fresh()}catch(e){}base=ta.value.trim()?ta.value.trim()+" ":"";fin="";CDICT_ON=b;b.textContent="… 마이크 여는 중";try{onStart&&onStart()}catch(e){}
     CDICT.start({language:"en-US"}).catch(e=>{off();want=false;const c=e&&e.code;if(c!=="stopped")toast({not_granted:"마이크 사용이 허용되지 않았어요 · 아티팩트 권한 메뉴에서 받아쓰기를 허용해 주세요",dismissed:"허용 창이 닫혔어요 · 다시 눌러 주세요",no_gesture:"버튼을 직접 눌러 주세요",rate_limited:"받아쓰기 요청이 많아요 · 잠시 뒤 다시 눌러 주세요"}[c]||"받아쓰기를 시작하지 못했어요 ("+(c||e)+")")})};
   return b}
-function micBtn(ta,{onFinal=null,label="🎤 말하기",keepAlive=false,gate=null,onHeard=null,resume=false}={}){if(!SR_OK)return null;const b=h("button",{class:"btn primary"},label);MIC_BTNS.add(b);let on=false;let waitEnd=null;let t0s=0,retried=false,wdN=0,wdInt=false;
+function micBtn(ta,{onFinal=null,label="🎤 말하기",keepAlive=false,gate=null,onHeard=null,resume=false,fresh=null}={}){if(!SR_OK)return null;const b=h("button",{class:"btn primary"},label);MIC_BTNS.add(b);let on=false;let waitEnd=null;let t0s=0,retried=false,wdN=0,wdInt=false;
   b._isOn=()=>on;b._finish=()=>new Promise(res=>{if(!on){res();return}waitEnd=res;try{rec?.stop()}catch(e){}setTimeout(()=>{if(waitEnd===res){waitEnd=null;if(on)stop();res()}},2500)});
   const stop=()=>{on=false;b.textContent=label;b.classList.remove("rec");try{rec?.stop()}catch(e){}rec=null};
   let base="",fin="",from=0,seen=0;
@@ -4570,7 +4577,7 @@ function micBtn(ta,{onFinal=null,label="🎤 말하기",keepAlive=false,gate=nul
   // make the words still being recognised final before the text is sent: ask the browser to close the
   // session (it then finalises them); keepAlive starts listening again right after
   b._flush=()=>new Promise(res=>{if(!on||!rec||!pend.trim())return res();settled=res;try{rec.stop()}catch(e){}setTimeout(()=>{if(settled===res){settled=null;res()}},1800)});
-  b.onclick=()=>{const busy=!!tts.cur;ttsStop();if(on){try{b._onStopTap&&b._onStopTap()}catch(e){}want=false;if(rec&&rec._st)rec._st.by="사용자";stop();return}if(!wdInt)wdN=0;
+  b.onclick=()=>{const busy=!!tts.cur;ttsStop();if(on){try{b._onStopTap&&b._onStopTap()}catch(e){}want=false;if(rec&&rec._st)rec._st.by="사용자";stop();return}if(!wdInt)wdN=0;try{fresh&&fresh()}catch(e){}
     // iPhone: a second recogniser object often hears sound but never returns words, so keep one and start it again;
     // after a session that heard sound but returned nothing, try a brand-new one instead
     let r0=SR_ONE&&!SR_ONE._live&&!SR_FRESH?SR_ONE:null;const prev=[...SR_ALL].filter(r=>r!==r0&&r._live).length;
