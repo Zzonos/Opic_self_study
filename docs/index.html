@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20261230-154042-84c6b8" data-rel="377">
+<html lang="ko" data-build="20261230-215455-54ef43" data-rel="378">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -2040,18 +2040,32 @@ function trendChart(items,{id,def=12,min=5,unit="회",week=false,label="레벨 �
 }
 
 /* ---- PRACTICE ---- */
+// marks on the question lists (v378): how many times each question was practiced (rated question practice: same topic and
+// question) and answered in mock tests (same question), each with the latest level; old records without a question are skipped
+const qNorm=s=>String(s||"").replace(/\s+/g," ").trim();
+function qMarkIdx(){const p=new Map(),m=new Map();
+  const put=(M,k,lv,ts)=>{const o=M.get(k)||{n:0,lv:"",ts:-1};o.n++;if(ts>=o.ts){o.ts=ts;o.lv=lvNorm(lv)||String(lv||"")}M.set(k,o)};
+  for(const l of S.log||[]){if(!l)continue;const ts=l.ts||Date.parse(l.date)||0;
+    if(l.kind==="practice"&&qNorm(l.q))put(p,(l.tid||"")+"\n"+qNorm(l.q),l.level,ts);
+    else if(l.kind==="mock")for(const x of l.pq||[])if(x&&!x.sk&&qNorm(x.q))put(m,qNorm(x.q),x.l,ts)}
+  return {p,m}}
+const qPrac=(ix,tid,q)=>ix.p.get(tid+"\n"+qNorm(q));
+// the chip row of a question card: its type chip (if any), then 연습 and 모의 — null when there is nothing to show
+function qMarks(ix,tid,q,lead){const a=qPrac(ix,tid,q),b=ix.m.get(qNorm(q));if(!lead&&!a&&!b)return null;
+  return h("div",{class:"row qmarks",style:"gap:6px"},lead||null,a?h("span",{class:"chip good"},"연습 "+a.n+"회"+(a.lv?" · "+a.lv:"")):null,b?h("span",{class:"chip"},"모의 "+b.n+"회"+(b.lv?" · "+b.lv:"")):null)}
 function vPractice(m){
   if(sub&&sub.q)return vAnswer(m,sub);
   const mine=TOPICS.filter(t=>t.group==="기본"||mySurvey().includes(t.id));
   const other=TOPICS.filter(t=>t.group==="서베이"&&!mySurvey().includes(t.id));
   const sudden=TOPICS.filter(t=>t.group==="돌발");
   const randomQ=()=>{const t=pick(mine.filter(t=>t.id!=="intro"),1)[0];const q=pick(t.qs,1)[0];go("practice",{topic:t,q,kind:QT[q.t]})};
-  const section=(title,list)=>[h("p",{class:"eyebrow"},title),h("div",{class:"grid2"},...list.map(t=>h("button",{class:"topic",onclick:()=>go("practice",{topic:t,q:null})},h("span",{class:"en"},t.en),h("span",{class:"ko"},t.ko+" · "+t.qs.length+"문항"))))];
+  const ix=qMarkIdx(),pracN=t=>{const n=allQs(t).filter(q=>qPrac(ix,t.id,q.q)).length;return n?" · "+n+"개 연습":""};
+  const section=(title,list)=>[h("p",{class:"eyebrow"},title),h("div",{class:"grid2"},...list.map(t=>h("button",{class:"topic",onclick:()=>go("practice",{topic:t,q:null})},h("span",{class:"en"},t.en),h("span",{class:"ko"},t.ko+" · "+allQs(t).length+"문항"+pracN(t)))))];
   if(sub&&sub.topic&&!sub.q){const t=sub.topic;put(m,
     h("div",{},h("button",{class:"btn sm ghost",onclick:()=>go("practice")},"← 주제 목록"),h("p",{class:"eyebrow",style:"margin-top:10px"},t.ko),h("h1",{},t.en)),
-    h("div",{class:"list"},...t.qs.map((q,i)=>h("button",{class:"topic",onclick:()=>go("practice",{topic:t,q,kind:QT[q.t]})},h("span",{class:"chip neutral",style:"align-self:flex-start"},QT[q.t]+(q.hot?" · 🔥 최근":"")),h("span",{},q.q)))),
+    h("div",{class:"list"},...t.qs.map((q,i)=>h("button",{class:"topic",onclick:()=>go("practice",{topic:t,q,kind:QT[q.t]})},qMarks(ix,t.id,q.q,h("span",{class:"chip neutral"},QT[q.t]+(q.hot?" · 🔥 최근":""))),h("span",{},q.q)))),
     (t.more||[]).length?h("p",{class:"eyebrow"},"추가 문제 · 모의시험에도 나와요"):null,
-    (t.more||[]).length?h("div",{class:"list"},...t.more.map(q=>h("button",{class:"topic",onclick:()=>go("practice",{topic:t,q,kind:QT[q.t]})},h("span",{class:"chip neutral",style:"align-self:flex-start"},QT[q.t]+(q.hot?" · 🔥 최근":"")),h("span",{},q.q)))):null,
+    (t.more||[]).length?h("div",{class:"list"},...t.more.map(q=>h("button",{class:"topic",onclick:()=>go("practice",{topic:t,q,kind:QT[q.t]})},qMarks(ix,t.id,q.q,h("span",{class:"chip neutral"},QT[q.t]+(q.hot?" · 🔥 최근":""))),h("span",{},q.q)))):null,
     h("div",{class:"row"},h("button",{class:"btn",onclick:()=>go("scripts",{topic:t})},"이 주제 스크립트 보기")));return}
   put(m,
     h("p",{class:"eyebrow"},"Question bank · "+TOPICS.reduce((a,t)=>a+allQs(t).length,0)+"문항"),
@@ -2059,12 +2073,12 @@ function vPractice(m){
     aiNote(),
     h("div",{class:"note"},"질문을 고르고 타이머를 켠 뒤 소리 내어 말하세요. 말한 내용은 키보드의 받아쓰기(마이크 키)로 입력하면 AI가 레벨을 평가하고 IM3·IH 모범답안을 만들어 줍니다."),
     ...section("내 서베이 주제",mine),
-    h("details",{},h("summary",{},"다른 서베이 주제 ("+other.length+")"),h("div",{class:"grid2",style:"margin-top:10px"},...other.map(t=>h("button",{class:"topic",onclick:()=>go("practice",{topic:t,q:null})},h("span",{class:"en"},t.en),h("span",{class:"ko"},t.ko))))),
+    h("details",{},h("summary",{},"다른 서베이 주제 ("+other.length+")"),h("div",{class:"grid2",style:"margin-top:10px"},...other.map(t=>h("button",{class:"topic",onclick:()=>go("practice",{topic:t,q:null})},h("span",{class:"en"},t.en),h("span",{class:"ko"},t.ko+pracN(t)))))),
     ...section("돌발 주제",sudden),
     h("p",{class:"eyebrow"},"롤플레이 세트"),
     h("div",{class:"grid2"},...ROLEPLAYS.map(r=>h("button",{class:"topic",onclick:()=>go("practice",{topic:{id:r.id,en:"Role-play",ko:r.ko},q:{t:"rp",q:r.q11},kind:"롤플레이 11번 · 질문하기",rp:r,step:11})},h("span",{class:"en"},r.ko),h("span",{class:"ko"},"11 질문 → 12 문제해결 → 13 경험")))),
     h("p",{class:"eyebrow"},"14–15번 고난도"),
-    h("div",{class:"list"},...ADVANCED.map(q=>h("button",{class:"topic",onclick:()=>go("practice",{topic:{id:"adv",en:"Advanced",ko:"고난도"},q:{t:"adv",q},kind:"비교·의견"})},h("span",{},q)))),
+    h("div",{class:"list"},...ADVANCED.map(q=>h("button",{class:"topic",onclick:()=>go("practice",{topic:{id:"adv",en:"Advanced",ko:"고난도"},q:{t:"adv",q},kind:"비교·의견"})},qMarks(ix,"adv",q),h("span",{},q)))),
   );
 }
 function qKey(topic,q,s){if(s&&s.rp)return s.rp.id+"_"+s.step;if(topic.id==="adv")return "adv_"+ADVANCED.indexOf(q.q);if(q&&q.mi!=null)return "q_"+topic.id+"_m"+q.mi;const i=topic.qs?topic.qs.indexOf(q):-1;return i>=0?"q_"+topic.id+"_"+i:null}
