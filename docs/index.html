@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20270101-215655-2b2dc0" data-rel="386">
+<html lang="ko" data-build="20270101-233641-1ee898" data-rel="387">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -1939,17 +1939,16 @@ function webNote(){if(!window.claude?.use)return null;
 /* ---- TODAY ---- */
 function vToday(m){if(sub&&sub.analysis)return vAnalysis(m);if(sub&&sub.history)return vHistory(m);
   const p=S.practice;const logs=S.log.filter(l=>l.kind!=="card");
-  const recent=logs.slice(-5);const avg=recent.length?Math.round(recent.reduce((a,l)=>a+lvIdx(l.level),0)/recent.length):null;
-  const streak=calcStreak();const todayMin=S.log.filter(l=>l.date===todayStr()).reduce((a,l)=>a+(l.secs||0),0)/60;
+  const ra=recentAvg();const todayMin=S.log.filter(l=>l.date===todayStr()).reduce((a,l)=>a+(l.secs||0),0)/60;
   const t=S.today;const done=[t.cards>=10,t.script>=1,t.practice>=3];
   put(m,
     h("div",{class:"hdr",style:"flex-wrap:nowrap"},h("div",{style:"min-width:0;word-break:keep-all"},h("p",{class:"eyebrow"},todayStr()+" · 목표 "+tgt()),h("h1",{},S.profile.name?`${S.profile.name}님, 오늘의 30분`:"오늘의 30분")),
       h("div",{class:"hdrR"},claudeMini(),h("span",{class:"chip "+(done.every(Boolean)?"good":"neutral")},done.filter(Boolean).length+"/3 완료"))),
     webPasteNote(),aiNote(),webNote(),
     h("div",{class:"stats"},
-      h("div",{class:"stat"},h("b",{class:"mono"},streak),h("span",{},"연속 학습일")),
       h("div",{class:"stat"},h("b",{class:"mono"},Math.round(todayMin)),h("span",{},"오늘 말한 시간(분)")),
-      h("div",{class:"stat"},h("b",{},avg==null?"—":LEVELS[avg]),h("span",{},"최근 5회 평균 레벨"))),
+      h("div",{class:"stat"},h("b",{class:"mono"},ra.wpm==null?"—":Math.round(ra.wpm)),h("span",{},"분당 단어 수")),
+      h("div",{class:"stat"},h("b",{},ra.lv==null?"—":LEVELS[ra.lv]),h("span",{},"최근 평균 레벨"))),
     h("section",{class:"plan"},
       h("p",{class:"eyebrow"},"오늘의 루틴"),
       planItem(done[0],"워밍업: 표현카드 10장",`${t.cards}/10`,"5분",()=>go("cards")),
@@ -2019,8 +2018,23 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
     window.claude?.use?h("p",{class:"muted small"},"Claude에서는 최근 40개 기록의 세부 내용만 보관돼요. 웹 앱(웹으로 통합 후)에서는 모든 기록의 세부 내용을 볼 수 있어요."):null,
     all.length?h("div",{class:"list"},...all.slice(0,sub.n||40).map(row),all.length>(sub.n||40)?h("button",{class:"btn",onclick:()=>{sub=Object.assign({},sub,{n:(sub.n||40)+40});render()}},"더 보기"):null):h("p",{class:"muted small"},"아직 기록이 없어요."))}
 function planItem(done,title,progress,min,onclick){return h("div",{class:"item"+(done?" done":""),onclick,role:"button",tabindex:"0"},h("span",{class:"box",html:done?'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-11"/></svg>':""}),h("span",{class:"t grow"},title," ",h("span",{class:"muted small mono"},progress)),h("span",{class:"min"},min))}
-function calcStreak(){const days=[...new Set(S.log.map(l=>l.date))].sort().reverse();if(!days.length)return 0;let s=0;let d=new Date();if(days[0]!==todayStr()){d.setDate(d.getDate()-1);const y=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");if(days[0]!==y)return 0}
-  for(const day of days){const ds=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");if(day===ds){s++;d.setDate(d.getDate()-1)}else break}return s}
+// v387: the recent average level on the home screen — a mock counts as 5 practice answers, 25 in all (5 mocks' worth). From the newest
+// back, practice answers count only in full groups of 5; a mock met while a group is still open goes in first, and a group still open
+// when the 25 are full is left out. Words per minute: the same records in the same weights, without um/uh and broken words.
+const AVG_UNITS=25,MOCK_UNITS=5,FILLER_RE=/^(um+|uh+|er+|ah+|hmm+|mm+|uhm|erm|eh)$/i;
+function recentWin(){const L=S.log.map((l,i)=>[l,i]).filter(([l])=>l&&(l.kind==="mock"||l.kind==="practice")&&LEVELS.includes(lvNorm(l.level)))
+    .sort((a,b)=>((a[0].ts||0)-(b[0].ts||0))||(a[1]-b[1])).map(x=>x[0]);
+  const win=[];let units=0,open=[];
+  for(let i=L.length-1;i>=0&&units<AVG_UNITS;i--){const l=L[i];if(l.kind==="mock"){win.push(l);units+=MOCK_UNITS}else{open.push(l);if(open.length===MOCK_UNITS){win.push(...open);open=[];units+=MOCK_UNITS}}}
+  return win}
+function spokenWords(a){let n=0;for(const t of String(a||"").split(/\s+/)){if(!/[A-Za-z0-9]/.test(t)||/-[,.!?]?$/.test(t)||FILLER_RE.test(t.replace(/[^A-Za-z]/g,"")))continue;n++}return n}
+// one answer's words and seconds, or null: too short, cut at 600 characters by an old version, or too slow to be speech (typed)
+function ansRate(a,secs){secs=+secs||0;a=String(a||"");if(secs<15||!a.trim()||a.length===600)return null;const w=spokenWords(a),r=w/secs*60;return r>=30&&r<=250?{w,s:secs}:null}
+function recentAvg(){const win=recentWin();if(!win.length)return {lv:null,wpm:null,mocks:0,prac:0};const wt=l=>l.kind==="mock"?MOCK_UNITS:1;let a=0,b=0,c=0,d=0;
+  for(const l of win){a+=wt(l)*LEVELS.indexOf(lvNorm(l.level));b+=wt(l);let w=0,s=0;
+    if(l.kind==="mock"){for(const x of l.pq||[]){if(!x||x.sk)continue;const r=ansRate(x.a,x.s);if(r){w+=r.w;s+=r.s}}}else{const r=ansRate(l.a,l.secs);if(r){w=r.w;s=r.s}}
+    if(s){c+=wt(l)*w/s*60;d+=wt(l)}}
+  return {lv:Math.round(a/b),wpm:d?c/d:null,mocks:win.filter(l=>l.kind==="mock").length,prac:win.filter(l=>l.kind!=="mock").length}}
 // Trend chart that scrolls and zooms (레벨 추이 · 주간 추세): every record on one line, a screen at a time.
 // Opens on the latest; swipe or ‹ › for older ones; pinch, ctrl+wheel (trackpad pinch) or − + to see more or fewer per
 // screen. The level labels stay put on the left. items: [{date:"YYYY-MM-DD", level}], oldest first.
