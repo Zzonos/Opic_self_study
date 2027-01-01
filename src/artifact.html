@@ -2911,8 +2911,8 @@ const STEP_PLAN={
 const stepType=k=>{k=String(k||"");if(/자기소개/.test(k))return "intro";if(/롤플레이/.test(k))return /질문/.test(k)?"rpq":/문제|해결/.test(k)?"rps":"exp";
   if(/이슈|의견/.test(k))return "issue";if(/비교|변화/.test(k))return "cmp";if(/고난도/.test(k))return "issue";if(/습관|루틴/.test(k))return "routine";if(/경험/.test(k))return "exp";if(/묘사/.test(k))return "desc";return "gen"};
 const STEP_TY={intro:"self-introduction",desc:"description",routine:"routine / habit",exp:"experience (a story in the past)",cmp:"comparison (past vs now, or A vs B)",issue:"social issue / opinion",rpq:"role-play: asking questions",rps:"role-play: solving a problem",gen:"general"};
-/* v384: what the practice 4-step check never counts as missing unless the question asks for it — the rating guide's rule
-   (Question types) that a twist, a reason, a preference, exceptions or an argument the question does not ask for is a plus */
+/* v384: what the 4-step check (practice; v385 the mock's too) never counts as missing unless the question asks for it — the rating
+   guide's rule (Question types) that a twist, a reason, a preference, exceptions or an argument the question does not ask for is a plus */
 const STEP_FREE={exp:'a problem or unexpected turn that the question does not ask for (something unexpected, a problem, a difficulty) is a plus, never "part" or "none"',
   cmp:'a reason for the change, or which side is better or preferred and why, that the question does not ask for is a plus, never "part" or "none"',
   routine:'exceptions or a reason that the question does not ask for are a plus, never "part" or "none"',
@@ -2999,13 +2999,13 @@ async function stepMake(l0,btn){if(!sample)return 0;const live=()=>S.log.find(x=
 - Each step: its sentences as {"en","ko","o"}; "ko" is a natural Korean translation of that one sentence; "o" is "k" (kept as polished), "e" (edited) or "a" (added).
 - "changes": one Korean line on what was added or changed from the polished answer.
 - "xp": the expressions in your answer ${XP_RULE}. [] when there are none.
-- "chk": the learner's ORIGINAL answer checked against the 4-step plan, exactly 4 items in step order. "st": "ok" when the answer already does that step well, "part" when only partly (vague, no concrete example, no reason), "none" when it is missing. "d": one Korean line — for "ok", what the answer did, quoting a few of the learner's own words; for "part"/"none", what is there and what is missing. "f": for "part"/"none", the numbers (1, 2, …) of the sentences in THAT step of your step answer, edited or added, that supply what was missing; [] for "ok". Judge content and structure only, not grammar or word choice. A step marked "add": true is "part" or "none"; every "part"/"none" step is filled in that same step.
+- "chk": the learner's ORIGINAL answer checked against the 4-step plan, exactly 4 items in step order. "st": "ok" when the answer already does that step well, "part" when only partly (vague, no concrete example, no reason), "none" when it is missing. "d": one Korean line — for "ok", what the answer did, quoting a few of the learner's own words; for "part"/"none", what is there and what is missing. "f": for "part"/"none", the numbers (1, 2, …) of the sentences in THAT step of your step answer, edited or added, that supply what was missing; [] for "ok". Judge content and structure only, not grammar or word choice. A step marked "add": true is "part" or "none" — unless all it adds is what its question's "Judge each step" line calls a plus, which leaves it "ok"; every "part"/"none" step is filled in that same step.
 - "Rater's other notes" under a question, when given, are a rater's findings on that answer: the check and the step answer agree with them.
 
 Learner profile (only to fill gaps; never mention places or events that appear only here unless a step needs them): ${profileText()}
 
 ${qs.map(i=>{const x=pq[i],ty=tyOf(i),pl=STEP_PLAN[ty];return `Q${i+1} — ${STEP_TY[ty]}; ${pl.tw?"TWIST ok":"no twist"}
-Step plan: ${pl.en.map((e,k)=>(k+1)+") "+e).join(" · ")}
+Step plan: ${pl.en.map((e,k)=>(k+1)+") "+e).join(" · ")}${STEP_FREE[ty]?"\nJudge each step by what the question asks: "+STEP_FREE[ty]+".":""}
 Length: ${lenTxt(lenFor(kindOf(i)))}
 Question: ${x.q||""}
 Learner's answer: ${(x.a||"").slice(0,2200)}
@@ -3064,12 +3064,12 @@ async function stepChkMake(l0,btn){if(!sample)return 0;const live=()=>S.log.find
   const upd=(k,re)=>{job.label="4스텝 점검 만드는 중 "+k+"/"+groups.length+(re?" · 빠진 문항 다시":"")+"…";if(btn&&btn.isConnected){btn.disabled=true;btn.textContent="⏳ "+job.label}document.querySelectorAll('[data-lecprog="'+l0.ts+'"]').forEach(el=>{el.textContent=el.tagName==="BUTTON"?"⏳ "+job.label:job.label})};
   const ask=async(qs,label)=>{const nums=qs.map(i=>i+1);
       const p=`You are an OPIc speaking coach for a Korean learner (target ${tgt()}). For each question below you get the learner's answer and the model answer already written for it in 4 steps (sentences numbered within each step). Check the learner's ORIGINAL answer against the 4-step plan of its question type.
-- "chk": the learner's ORIGINAL answer checked against the 4-step plan, exactly 4 items in step order. "st": "ok" when the answer already does that step well, "part" when only partly (vague, no concrete example, no reason), "none" when it is missing. "d": one Korean line — for "ok", what the answer did, quoting a few of the learner's own words; for "part"/"none", what is there and what is missing. "f": for "part"/"none", the numbers (1, 2, …) of the sentences in THAT step of the model answer that supply what was missing; [] for "ok". Judge content and structure only, not grammar or word choice. A step marked "add": true is "part" or "none"; every "part"/"none" step is filled in that same step of the model answer.
+- "chk": the learner's ORIGINAL answer checked against the 4-step plan, exactly 4 items in step order. "st": "ok" when the answer already does that step well, "part" when only partly (vague, no concrete example, no reason), "none" when it is missing. "d": one Korean line — for "ok", what the answer did, quoting a few of the learner's own words; for "part"/"none", what is there and what is missing. "f": for "part"/"none", the numbers (1, 2, …) of the sentences in THAT step of the model answer that supply what was missing; [] for "ok". Judge content and structure only, not grammar or word choice. A step marked "add": true is "part" or "none" — unless all it adds is what its question's "Judge each step" line calls a plus, which leaves it "ok"; every "part"/"none" step is filled in that same step of the model answer.
 - "twd": when "tw" is true, one Korean line on the twist in Step 3 (before → after); otherwise "".
 - "Rater's notes" under a question, when given, are a rater's findings on that answer: the check agrees with them.
 
 ${qs.map(i=>{const x=pq[i],p=x.stp,ty=STEP_PLAN[p.ty]?p.ty:"gen",pl=STEP_PLAN[ty];return `Q${i+1} — ${STEP_TY[ty]}
-Step plan: ${pl.en.map((e,k)=>(k+1)+") "+(k===2&&p.tw&&pl.tw?pl.tw:e)).join(" · ")}
+Step plan: ${pl.en.map((e,k)=>(k+1)+") "+(k===2&&p.tw&&pl.tw?pl.tw:e)).join(" · ")}${STEP_FREE[ty]?"\nJudge each step by what the question asks: "+STEP_FREE[ty]+".":""}
 Question: ${x.q||""}
 Learner's answer: ${(x.a||"").slice(0,2000)}${(f=>f?"\nRater's note on focus: "+f.i:"")(stpFocus(x))}${raterNotes(x).replace("other notes","notes")}
 Model answer:${p.tw?" (Step 3 has the twist)":""}
