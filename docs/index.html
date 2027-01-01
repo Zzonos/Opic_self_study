@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20270101-154738-fe16ca" data-rel="381">
+<html lang="ko" data-build="20270101-160957-22be1c" data-rel="382">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -1423,10 +1423,15 @@ Model answers are built on this plan: the learner's own answer with its errors f
 - If the answer missed the point of the question (its subject, the time frame, every part it asks), leave out what drifts away and add the part the question asks for; the learner's story stays.
 - No twist inside the answer.
 
+4-step check (shown to the learner as 4스텝 점검, the same as the mock test's):
+- "chk": the learner's ORIGINAL answer checked against the 4-step plan above, exactly 4 items in step order. "st": "ok" when the answer already does that step well, "part" when only partly (vague, no concrete example, no reason), "none" when it is missing. "d": one Korean line — for "ok", what the answer did, quoting a few of the learner's own words; for "part"/"none", what is there and what is missing. "en": for "part"/"none", one English sentence that supplies what was missing, fitted to the learner's story — your model answer's sentence for that step when it has one; "" for "ok". "ko": its Korean translation. Judge content and structure only, not grammar or word choice.
+- "fit": "" when the answer was on the point; otherwise one Korean line: what the question asked (its subject, the time frame, every part it asks, the role-play task) and what the answer did instead.
+- "tws": ${pl.tw?`only when it would be natural for this learner's story, 1-2 short, plain sentences the learner could add in Step 3 — ${pl.tw} — each {"en","ko"}; otherwise []`:"[] (no twist in this question type)"}.
+
 Reply with ONLY one JSON object:
-{"level":"IM2","score":62,"summary":"한국어 총평 2-3문장","strengths":["한국어로 잘한 점 2-3개"],"rehearsed":"none | some | heavy — how much sounds recited","rehearsed_note":"한국어 한 줄 (some/heavy일 때만, 아니면 빈 문자열)","fixes":[{"original":"learner's phrase","better":"improved phrase","why":"한국어 설명 한 줄"}],"model_target":"A model answer at ${T} level (${lenTxt(LT)}) on the 4-step plan above: ${spec().desc} First person, natural spoken English, keeping the learner's own story and details from the answer",${T==="AL"?"":`"model_up":"The same 4-step answer upgraded to ${up} level (${lenTxt(LU)})",`}"expressions":[{"en":"useful expression from the model answers","ko":"한국어 뜻","ex":"a new natural example sentence using it in a first-person OPIc answer","exko":"예문의 한국어 해석"}]}
-Give 3-5 fixes and 4-6 expressions. Model answers must sound spontaneous: no stock opener that repeats the question, no fixed closer. "score" is 0-100 on the score scale above, inside the range of the level you give.`;
-  const r=await sample.json(prompt,{...(typeof onText==="function"?{onText}:{}),cache:false});if(r){r.model_target=r.model_target||r.model_im3;r.model_up=r.model_up||r.model_ih;r.target=T;r.up=T==="AL"?null:up}return r;
+{"level":"IM2","score":62,"summary":"한국어 총평 2-3문장","strengths":["한국어로 잘한 점 2-3개"],"rehearsed":"none | some | heavy — how much sounds recited","rehearsed_note":"한국어 한 줄 (some/heavy일 때만, 아니면 빈 문자열)","fixes":[{"original":"learner's phrase","better":"improved phrase","why":"한국어 설명 한 줄"}],"model_target":"A model answer at ${T} level (${lenTxt(LT)}) on the 4-step plan above: ${spec().desc} First person, natural spoken English, keeping the learner's own story and details from the answer",${T==="AL"?"":`"model_up":"The same 4-step answer upgraded to ${up} level (${lenTxt(LU)})",`}"expressions":[{"en":"useful expression from the model answers","ko":"한국어 뜻","ex":"a new natural example sentence using it in a first-person OPIc answer","exko":"예문의 한국어 해석"}],"fit":"","chk":[{"st":"ok | part | none","d":"한국어 한 줄","en":"part/none: one English sentence that fills the step; ok: \"\"","ko":"그 문장의 한국어 해석"}],"tws":[{"en":"...","ko":"..."}]}
+Give 3-5 fixes and 4-6 expressions; "chk" has exactly 4 items. Model answers must sound spontaneous: no stock opener that repeats the question, no fixed closer. "score" is 0-100 on the score scale above, inside the range of the level you give.`;
+  const r=await sample.json(prompt,{...(typeof onText==="function"?{onText}:{}),cache:false});if(r){r.model_target=r.model_target||r.model_im3;r.model_up=r.model_up||r.model_ih;r.target=T;r.up=T==="AL"?null:up;r.c4=pracChk(r,kind)}return r;
 }
 // long AI jobs (scripts): a busy/limited API, a cut-off answer or broken JSON usually works on the next try —
 // retry twice by itself, waiting what the API asks (rate limit) or a few seconds; every failure is written to the log
@@ -1974,6 +1979,7 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
       l.sum?h("div",{},h("p",{class:"eyebrow"},"총평"),h("p",{class:"small"},l.sum)):null,
       (l.str||[]).length?h("div",{},h("p",{class:"eyebrow"},"잘한 점"),...l.str.map(x=>h("p",{class:"small"},"✓ "+x))):null,
       fx.length?h("div",{},h("p",{class:"eyebrow"},l.kind==="mock"?"개선 포인트":"고칠 부분"),...fx.map(x=>x.o||x.b?h("div",{class:"fix"},x.o?h("span",{class:"o"},x.o):null,x.b?h("span",{class:"b"},x.b):null,x.w?h("span",{class:"w"},x.w):null):h("p",{class:"small"},"• "+x.w))):null,
+      l.kind==="practice"?pracChkBox(l.c4||l0.c4,false):null,
       l.model?h("div",{},h("p",{class:"eyebrow"},"모범답안"+(l.modelLatest?" · 이 질문의 최근 모범답안":"")),h("div",{class:"model"},l.model),h("div",{class:"row",style:"margin-top:6px"},spkBtn(l.model),h("button",{class:"btn sm",onclick:()=>go("listen",{text:l.model,title:l.title})},"쉐도잉"))):null,
       l.kind==="practice"&&(l.kx||[]).length?h("div",{class:"card",style:"margin-top:10px"},h("h3",{},"챙겨갈 표현"),h("div",{class:"kx"},...l.kx.map(kxRow)),h("button",{class:"btn sm",onclick:()=>addCards(l.kx,l.q)},"표현카드에 추가")):null,
       l.kind==="mock"&&(l.pq||[]).length?lectureBox(l0):null,
@@ -2136,7 +2142,7 @@ function vAnswer(m,s){
     try{const prog=fbBox.querySelector(".thinking span");const pron=mic&&mic._pron?mic._pron():null;const r=await evaluate(q.q,a,secs||Math.round(a.split(/\s+/).length/2.3),({text})=>{if(prog)prog.textContent="Claude가 평가 작성 중… "+(text||"").length+"자"},pron,s.kind||QT[q.t]||"");
       const nf=fixNames(a,r.name_fixes);const a2=nf.text;if(nf.applied.length){ta.value=a2;audLog.push("이름 교정: "+nf.applied.join(", "))}
       renderFeedback(fbBox,r,q.q,a2);{const nn=nameNote(nf.applied);if(nn)fbBox.prepend(nn)}if(pron){const pc=pronCard(pron);const first=fbBox.firstChild;if(pc)first?first.after(pc):fbBox.append(pc)}if(r.model_target)modelPut(q.q,r.model_target)
-      S.log.push({date:todayStr(),ts:Date.now(),kind:"practice",tier:r._tier,...(pron?{pron}:{}),qt:q.t,tid:topic.id,q:q.q,a:a2,...(nf.applied.length?{nfix:nf.applied}:{}),sum:r.summary||"",str:(r.strengths||[]).slice(0,3),model:r.model_target||"",title:topic.en+" · "+(s.kind||""),level:(lvNorm(r.level)||r.level),lvRaw:r.level,score:r.score,secs:secs||0,fixes:(r.fixes||[]).slice(0,5).map(f=>({o:f.original,b:f.better,w:f.why})),...((r.expressions||[]).length?{kx:(r.expressions||[]).slice(0,8).map(x=>({en:x.en||"",ko:x.ko||"",...(x.ex?{ex:x.ex}:{}),...(x.exko?{exko:x.exko}:{})})).filter(x=>x.en)}:{})});S.today.practice++;save();phrTrackLog(S.log[S.log.length-1]);PDRAFT={q:"",text:""};
+      S.log.push({date:todayStr(),ts:Date.now(),kind:"practice",tier:r._tier,...(pron?{pron}:{}),qt:q.t,tid:topic.id,q:q.q,a:a2,...(nf.applied.length?{nfix:nf.applied}:{}),sum:r.summary||"",str:(r.strengths||[]).slice(0,3),model:r.model_target||"",title:topic.en+" · "+(s.kind||""),level:(lvNorm(r.level)||r.level),lvRaw:r.level,score:r.score,secs:secs||0,fixes:(r.fixes||[]).slice(0,5).map(f=>({o:f.original,b:f.better,w:f.why})),...(r.c4?{c4:r.c4}:{}),...((r.expressions||[]).length?{kx:(r.expressions||[]).slice(0,8).map(x=>({en:x.en||"",ko:x.ko||"",...(x.ex?{ex:x.ex}:{}),...(x.exko?{exko:x.exko}:{})})).filter(x=>x.en)}:{})});S.today.practice++;save();phrTrackLog(S.log[S.log.length-1]);PDRAFT={q:"",text:""};
       const nextRp=s.rp&&s.step<13?h("button",{class:"btn primary",onclick:()=>{const st=s.step+1;go("practice",{topic,q:{t:"rp",q:s.rp["q"+st]},kind:"롤플레이 "+st+"번 · "+(st===12?"문제 해결":"관련 경험"),rp:s.rp,step:st})}},"다음: "+(s.step+1)+"번 →"):null;
       put(fbBox,h("div",{class:"row"},nextRp,h("button",{class:"btn",onclick:()=>{ta.value="";ta._timed=false;startBtn.textContent="말하기 시작";fbBox.replaceChildren();secs=0;tEl.textContent="0:00";bar.firstChild.style.width="0";evalBtn.disabled=false}},"같은 질문 다시"),h("button",{class:"btn",onclick:()=>go("practice")},"다른 질문")));
     }catch(e){console.warn("evaluate failed",e);fbBox.replaceChildren(h("p",{class:"small",style:"color:var(--bad)"},errMsg(e)),e?.message?h("p",{class:"muted small mono",style:"word-break:break-all"},String(e.message).slice(0,200)):null,(e.code!=="not_granted"&&e.code!=="sampling_disabled")?h("button",{class:"btn sm",onclick:()=>{evalBtn.disabled=false;evalBtn.click()}},"다시 시도"):null);if(e.code!=="not_granted"&&e.code!=="sampling_disabled")evalBtn.disabled=false}
@@ -2156,11 +2162,27 @@ function vAnswer(m,s){
 }
 // recited-sounding answers are discounted in real ACTFL rating: show the AI's warning
 const rehWarn=r=>(r&&(r.rehearsed==="some"||r.rehearsed==="heavy"))?h("p",{class:"small",style:"color:var(--warn)"},"⚠ 외운 티: "+(r.rehearsed==="heavy"?"많음":"조금")+(r.rehearsed_note?" — "+r.rehearsed_note:"")+" (실제 시험에서는 외운 답이 평가에서 빠져요)"):null;
+/* 4-step check on a practice answer (v382): the mock test's 4스텝 점검 for one answer — the question's type, the fit, each step
+   ok / part / none with one Korean line and, for part / none, the sentence that fills it, and a Step 3 twist idea (not in role-plays) */
+function pracChk(r,kind){const c=Array.isArray(r&&r.chk)?r.chk:[];if(c.length!==4)return null;
+  const M={ok:"ok",good:"ok",full:"ok","✅":"ok",part:"part",partial:"part",weak:"part","⚠️":"part","⚠":"part",none:"none",missing:"none","❌":"none"};
+  const ty=stepType(kind||""),T=x=>String(x||"").trim();
+  return {ty,fit:T(r.fit),chk:c.map(x=>{const st=M[T(x&&x.st).toLowerCase()]||"part";return {st,d:T(x&&x.d),en:st==="ok"?"":T(x&&x.en),ko:st==="ok"?"":T(x&&x.ko)}}),
+    tws:STEP_PLAN[ty]&&STEP_PLAN[ty].tw?(Array.isArray(r.tws)?r.tws:[]).filter(y=>y&&T(y.en)).slice(0,2).map(y=>({en:T(y.en),ko:T(y.ko)})):[]}}
+function pracChkBox(c,open){if(!c||!Array.isArray(c.chk)||c.chk.length!==4)return null;const pl=STEP_PLAN[c.ty]||STEP_PLAN.gen;
+  const sum=["ok","part","none"].map(k=>[k,c.chk.filter(x=>x.st===k).length]).filter(([,n])=>n).map(([k,n])=>CHK_IC[k]+n).join(" ");
+  return h("details",{class:"card chkbox pchk",...(open?{open:true}:{})},h("summary",{style:"font-weight:600"},"🧭 4스텝 점검 ("+(STEP_TY_KO[c.ty]||"그 밖")+") · "+sum),
+    h("p",{class:"small",style:"margin:8px 0 0"},h("b",{},"🎯 핀트 "),c.fit||"맞음"),
+    ...c.chk.map((x,k)=>h("div",{class:"chk-st",style:"margin:6px 0 0"},h("p",{class:"small",style:"margin:0"},h("b",{},"Step "+(k+1)+" "+(pl.ko[k]||"")+" "),(CHK_IC[x.st]||"")+" "+x.d),
+      x.en?h("p",{class:"small chk-fill",style:"margin:2px 0 0 12px;color:var(--accent)"},"→ "+x.en):null,x.en&&x.ko?h("p",{class:"muted small",style:"margin:0 0 0 24px"},x.ko):null)),
+    (c.tws||[]).length?h("div",{class:"chk-tws",style:"margin:6px 0 0"},h("p",{class:"small",style:"margin:0"},h("b",{},"🔄 스텝 3 반전 제안 "),h("span",{class:"muted"},"Step 3에 이렇게 넣어 말해 볼 수 있어요")),
+      h("p",{class:"small",style:"margin:2px 0 0 12px;color:var(--accent)"},c.tws.map(y=>y.en).join(" ")),c.tws.some(y=>y.ko)?h("p",{class:"muted small",style:"margin:0 0 0 24px"},c.tws.map(y=>y.ko).filter(Boolean).join(" ")):null):null)}
 function renderFeedback(box0,r,q,a){const box={replaceChildren:(...k)=>box0.replaceChildren(...k.filter(x=>x!=null&&x!==false))};
   box.replaceChildren(
     h("div",{class:"card"},h("div",{class:"lvl"},h("b",{},r.level||"?"),h("span",{class:"muted mono"},(r.score??"")+" / 100"),lvIdx(r.level)>=tgtIdx()?h("span",{class:"chip good"},"목표 달성"):h("span",{class:"chip warn"},"목표 "+tgt()+"까지 "+(tgtIdx()-lvIdx(r.level))+"단계")),h("p",{},r.summary||""),rehWarn(r),tierLine(r._tier),
       r.strengths?.length?h("div",{},h("p",{class:"eyebrow"},"잘한 점"),h("ul",{style:"margin:4px 0 0;padding-left:18px"},...r.strengths.map(s=>h("li",{},s)))):null),
     r.fixes?.length?h("div",{class:"card"},h("h3",{},"고칠 표현"),...r.fixes.map(f=>h("div",{class:"fix"},h("span",{class:"o"},f.original),h("span",{class:"b"},f.better),h("span",{class:"w"},f.why)))):null,
+    pracChkBox(r.c4,true),
     (()=>{const mt=r.model_target||r.model_im3||"";const T=r.target||"IM3";return h("div",{class:"card"},h("h3",{},"모범답안 · "+T),h("div",{class:"model"},mt),h("div",{class:"row"},h("button",{class:"btn sm",onclick:()=>copy(mt)},"복사"),h("button",{class:"btn sm",onclick:()=>go("listen",{text:mt,title:"모범답안 · "+T})},"쉐도잉"),spkBtn(mt)))})(),
     (()=>{const mu=r.model_up||r.model_ih;if(!mu)return null;const U=r.up||"IH";return h("details",{class:"card"},h("summary",{},"한 단계 위 · "+U+" 버전"),h("div",{class:"model",style:"margin-top:8px"},mu),h("div",{class:"row",style:"margin-top:8px"},h("button",{class:"btn sm",onclick:()=>go("listen",{text:mu,title:"모범답안 · "+U})},"쉐도잉"),spkBtn(mu)))})(),
     r.expressions?.length?h("div",{class:"card"},h("h3",{},"챙겨갈 표현"),h("div",{class:"kx"},...r.expressions.map(kxRow)),h("button",{class:"btn sm",onclick:()=>{addCards(r.expressions,q);}},"표현카드에 추가")):null);
@@ -2768,7 +2790,7 @@ async function practiceRegrade(l0,l,btn){if(!sample){toast(ERR.not_granted);retu
   try{const r=await aiRetry(()=>evaluate(l.q,a,l.secs||Math.round(a.split(/\s+/).length/2.3),({text})=>{btn.textContent="다시 분석 중… "+(text||"").length+"자"},l.pron||null,(l.tid==="adv"&&l.q?advKind(l.q):"")||String(l.title||"").split(" · ").slice(1).join(" · ")||QT[l.qt]||""),"질문연습 분석");
     if(!r||!r.level)throw new Error("빈 응답");
     l0.lvPrev=l0.lvPrev||(l.lvRaw||l.level);l0.level=lvNorm(r.level)||r.level;l0.lvRaw=r.level;l0.score=r.score;l0.sum=r.summary||"";l0.str=(r.strengths||[]).slice(0,3);
-    l0.model=r.model_target||l0.model||"";l0.fixes=(r.fixes||[]).slice(0,5).map(f=>({o:f.original,b:f.better,w:f.why}));if((r.expressions||[]).length)l0.kx=(r.expressions||[]).slice(0,8).map(x=>({en:x.en||"",ko:x.ko||"",...(x.ex?{ex:x.ex}:{}),...(x.exko?{exko:x.exko}:{})})).filter(x=>x.en);l0.tier=r._tier;l0.regAt=Date.now();l0.detAt=Date.now();
+    l0.model=r.model_target||l0.model||"";l0.fixes=(r.fixes||[]).slice(0,5).map(f=>({o:f.original,b:f.better,w:f.why}));if(r.c4)l0.c4=r.c4;if((r.expressions||[]).length)l0.kx=(r.expressions||[]).slice(0,8).map(x=>({en:x.en||"",ko:x.ko||"",...(x.ex?{ex:x.ex}:{}),...(x.exko?{exko:x.exko}:{})})).filter(x=>x.en);l0.tier=r._tier;l0.regAt=Date.now();l0.detAt=Date.now();
     if(r.model_target)modelPut(l.q,r.model_target)
     l0.a=a;if(l.secs&&!l0.secs)l0.secs=l.secs;if(l.pron&&!l0.pron)l0.pron=l.pron;if(HIST[l0.ts])Object.assign(HIST[l0.ts],l0);save();toast("다시 분석했어요: "+(l0.lvPrev&&l0.lvPrev!==r.level?l0.lvPrev+" → ":"")+r.level);render()}
   catch(e){btn.disabled=false;btn.textContent=t0;toast("분석하지 못했어요: "+errMsg(e))}}
