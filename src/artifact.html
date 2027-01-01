@@ -1959,8 +1959,8 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
           l.lvPrev?h("p",{class:"muted small",style:"margin-top:2px"},"다시 분석됨 · 처음 판정 "+l.lvPrev):null)})(),l.kind==="mock"?mockDiffLine(mockRecRows(l),l.level):null,tierLine(l.tier),l.pron?h("p",{class:"muted small"},"🎙 발음(Azure) 종합 "+l.pron.pron+" · 정확도 "+l.pron.acc+" · 유창성 "+l.pron.flu+(l.pron.pros!=null?" · 억양 "+l.pron.pros:"")+(l.pron.low&&l.pron.low.length?" · 연습 단어: "+l.pron.low.slice(0,6).map(x=>x.w).join(", "):"")):null,
       l.sum?h("div",{},h("p",{class:"eyebrow"},"총평"),h("p",{class:"small"},l.sum)):null,
       (l.str||[]).length?h("div",{},h("p",{class:"eyebrow"},"잘한 점"),...l.str.map(x=>h("p",{class:"small"},"✓ "+x))):null,
-      fx.length?h("div",{},h("p",{class:"eyebrow"},l.kind==="mock"?"개선 포인트":"고칠 부분"),...fx.map(x=>x.o||x.b?h("div",{class:"fix"},x.o?h("span",{class:"o"},x.o):null,x.b?h("span",{class:"b"},x.b):null,x.w?h("span",{class:"w"},x.w):null):h("p",{class:"small"},"• "+x.w))):null,
       l.kind==="practice"?pracChkBox(l.c4||l0.c4,false):null,
+      fx.length?h("div",{},h("p",{class:"eyebrow"},l.kind==="mock"?"개선 포인트":"고칠 부분"),...fx.map(x=>x.o||x.b?h("div",{class:"fix"},x.o?h("span",{class:"o"},x.o):null,x.b?h("span",{class:"b"},x.b):null,x.w?h("span",{class:"w"},x.w):null):h("p",{class:"small"},"• "+x.w))):null,
       l.model?h("div",{},h("p",{class:"eyebrow"},"모범답안"+(l.modelLatest?" · 이 질문의 최근 모범답안":"")),h("div",{class:"model"},l.model),h("div",{class:"row",style:"margin-top:6px"},spkBtn(l.model),h("button",{class:"btn sm",onclick:()=>go("listen",{text:l.model,title:l.title})},"쉐도잉"))):null,
       l.kind==="practice"&&(l.kx||[]).length?h("div",{class:"card",style:"margin-top:10px"},h("h3",{},"챙겨갈 표현"),h("div",{class:"kx"},...l.kx.map(kxRow)),h("button",{class:"btn sm",onclick:()=>addCards(l.kx,l.q)},"표현카드에 추가")):null,
       l.kind==="mock"&&(l.pq||[]).length?lectureBox(l0):null,
@@ -2162,8 +2162,8 @@ function renderFeedback(box0,r,q,a){const box={replaceChildren:(...k)=>box0.repl
   box.replaceChildren(
     h("div",{class:"card"},h("div",{class:"lvl"},h("b",{},r.level||"?"),h("span",{class:"muted mono"},(r.score??"")+" / 100"),lvIdx(r.level)>=tgtIdx()?h("span",{class:"chip good"},"목표 달성"):h("span",{class:"chip warn"},"목표 "+tgt()+"까지 "+(tgtIdx()-lvIdx(r.level))+"단계")),h("p",{},r.summary||""),rehWarn(r),tierLine(r._tier),
       r.strengths?.length?h("div",{},h("p",{class:"eyebrow"},"잘한 점"),h("ul",{style:"margin:4px 0 0;padding-left:18px"},...r.strengths.map(s=>h("li",{},s)))):null),
-    r.fixes?.length?h("div",{class:"card"},h("h3",{},"고칠 표현"),...r.fixes.map(f=>h("div",{class:"fix"},h("span",{class:"o"},f.original),h("span",{class:"b"},f.better),h("span",{class:"w"},f.why)))):null,
     pracChkBox(r.c4,true),
+    r.fixes?.length?h("div",{class:"card"},h("h3",{},"고칠 표현"),...r.fixes.map(f=>h("div",{class:"fix"},h("span",{class:"o"},f.original),h("span",{class:"b"},f.better),h("span",{class:"w"},f.why)))):null,
     (()=>{const mt=r.model_target||r.model_im3||"";const T=r.target||"IM3";return h("div",{class:"card"},h("h3",{},"모범답안 · "+T),h("div",{class:"model"},mt),h("div",{class:"row"},h("button",{class:"btn sm",onclick:()=>copy(mt)},"복사"),h("button",{class:"btn sm",onclick:()=>go("listen",{text:mt,title:"모범답안 · "+T})},"쉐도잉"),spkBtn(mt)))})(),
     (()=>{const mu=r.model_up||r.model_ih;if(!mu)return null;const U=r.up||"IH";return h("details",{class:"card"},h("summary",{},"한 단계 위 · "+U+" 버전"),h("div",{class:"model",style:"margin-top:8px"},mu),h("div",{class:"row",style:"margin-top:8px"},h("button",{class:"btn sm",onclick:()=>go("listen",{text:mu,title:"모범답안 · "+U})},"쉐도잉"),spkBtn(mu)))})(),
     r.expressions?.length?h("div",{class:"card"},h("h3",{},"챙겨갈 표현"),h("div",{class:"kx"},...r.expressions.map(kxRow)),h("button",{class:"btn sm",onclick:()=>{addCards(r.expressions,q);}},"표현카드에 추가")):null);
@@ -4560,15 +4560,16 @@ function parseReply(t){const tryP=x=>{try{return {ok:true,v:JSON.parse(x)}}catch
   const e=new Error("invalid_json");e.code="invalid_json";e.text=t;throw e}
 const TIER_KO={default:"기본 모델(균형형)",quick:"빠른 모델",complex:"최고 성능 모델"};
 function tierCard(){if(!window.claude?.use)return null;const cur=S.profile.aiTier==="complex"?"complex":"default";
-  const opt=(v,t,d)=>h("label",{class:"row",style:"cursor:pointer;gap:8px;align-items:flex-start"},h("input",{type:"radio",name:"aitier",checked:cur===v,onchange:()=>{S.profile.aiTier=v;save();toast(v==="complex"?"채점·분석을 최고 성능 모델로 해요":"채점·분석을 기본 모델로 해요");render()}}),h("span",{},h("b",{},t),h("br"),h("span",{class:"muted small"},d)));
+  const opt=(v,t,d)=>h("label",{class:"row",style:"cursor:pointer;gap:8px;align-items:flex-start"},h("input",{type:"radio",name:"aitier",checked:cur===v,onchange:()=>{S.profile.aiTier=v;save();toast(v==="complex"?"모든 AI 작업을 최고 성능 모델로 해요":"AI 작업을 기본 모델로 해요");render()}}),h("span",{},h("b",{},t),h("br"),h("span",{class:"muted small"},d)));
   return h("div",{class:"card"},h("h3",{},"채점·분석 모델"),
     opt("default","기본 모델 (균형형)","빠르고 사용량을 적게 써요."),
-    opt("complex","최고 성능 모델","Claude 앱의 가장 높은 모델로 요청해요. 요금제에 따라 다른 모델로 바뀔 수 있고, 결과 아래 '분석 모델' 줄에 실제로 쓴 모델이 나와요. 느리고 사용량을 더 써요."),
-    h("p",{class:"muted small"},"연습 평가, 모의시험 채점, 모의시험 자세한 피드백, AI 코치에 적용돼요. 대화·스크립트·해석은 그대로예요."))}
+    opt("complex","최고 성능 모델","Claude에서 하는 모든 AI 작업을 Claude 앱의 가장 높은 모델로 요청해요. 요금제에 따라 다른 모델로 바뀔 수 있고, 결과 아래 '분석 모델' 줄에 실제로 쓴 모델이 나와요. 느리고 사용량을 더 써요."),
+    h("p",{class:"muted small"},"연습 평가, 모의시험 채점·자세한 피드백, AI 코치, 모범답안·스텝 모범답안, 스크립트, 해석, 음성 강의 등 Claude에서 하는 모든 AI 작업에 적용돼요."))}
 function tierLine(t){if(!t||!t.applied)return null;if(/^api:/.test(t.applied)){const m=t.applied.slice(4);return h("p",{class:"muted small",style:"margin:6px 0 0"},"🤖 분석 모델: "+(API_MODEL_KO[m]||m)+" (API)")}const low=t.req&&t.applied!==t.req;return h("p",{class:"muted small",style:"margin:6px 0 0"},"🤖 분석 모델: "+(TIER_KO[t.applied]||t.applied)+(low?" — 요청한 "+(TIER_KO[t.req]||t.req)+" 대신 요금제에 맞춰 대체됨":""))}
 function tierCount(req,applied){try{if(/^api:/.test(applied||""))req=applied;S.usage=S.usage||{};const m=S.usage.tier=S.usage.tier||{};const k=(req||"default")+">"+(applied||req||"default");m[k]=(m[k]||0)+1}catch(e){}}
-const BEST_KINDS=["eval","mock","coach"];
-const bestTier=(input,opt)=>!(WEB&&API.on)&&(!opt||!opt.modelTier)&&S.profile&&S.profile.aiTier==="complex"&&BEST_KINDS.includes(aiKind(input))?Object.assign({},opt||{},{modelTier:"complex"}):opt;
+// v383: with 최고 성능 모델 chosen, every AI job in Claude asks for the best model — ratings, feedback, the coach, model and step answers,
+// scripts, translations, lectures, units, drills, chat — even one that names a lighter model itself
+const bestTier=(input,opt)=>!(WEB&&API.on)&&S.profile&&S.profile.aiTier==="complex"?Object.assign({},opt||{},{modelTier:"complex"}):opt;
 function wrapSample(s){const w=(...a)=>awakeDuring(s(...a));const json0=async(input,opt)=>{opt=bestTier(input,opt);aiCount(input);
     // use the plain call so we learn which model tier actually answered (json() does not report it)
     const want=(opt&&opt.modelTier)||"default";
