@@ -515,7 +515,7 @@ const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMo
 const dateStr=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 function loadLocal(){try{const r=localStorage.getItem("opic30");if(r)S=Object.assign(structuredClone(DEF),JSON.parse(r))}catch(e){}try{profSnap=JSON.stringify(S.profile||{})}catch(e){}}
 let stVer=0;let profSnap=null;
-function save(){stVer++;S.updatedAt=Date.now();try{const j=JSON.stringify(S.profile||{});if(profSnap!==null&&j!==profSnap)S.profileAt=Date.now();profSnap=j}catch(e){}setTimeout(prepSyncCode,50);try{localStorage.setItem("opic30",JSON.stringify(S))}catch(e){}
+function save(){try{spokenFill(false)}catch(e){}stVer++;S.updatedAt=Date.now();try{const j=JSON.stringify(S.profile||{});if(profSnap!==null&&j!==profSnap)S.profileAt=Date.now();profSnap=j}catch(e){}setTimeout(prepSyncCode,50);try{localStorage.setItem("opic30",JSON.stringify(S))}catch(e){}
   if(docRef)claudePush();
   if(cloud.ref)cloudPush(false)}
 // Claude account store: three documents (256 KiB cap per document) under the viewer's private path
@@ -618,14 +618,15 @@ function mergeState(o,fromCloud){if(!o||typeof o!=="object")return;mergeUsage(o.
     if(o.mockAll&&typeof o.mockAll==="object")for(const [ts,q] of Object.entries(o.mockAll))P[ts]=Object.assign(P[ts]||{},{pq:q})}
   if(Array.isArray(o.del)&&o.del.length){const d=new Set(S.del||[]);o.del.forEach(k=>d.add(k));S.del=[...d].slice(-3000)}const dead=new Set(S.del||[]);if(dead.size)S.log=S.log.filter(l=>!logDead(dead,l));
   const seen=new Set([...S.log.map(key),...dead]);const byKey=new Map(S.log.map(l=>[key(l),l]));
-  for(const l of (o.log||[])){if(logDead(dead,l))continue;const k=key(l);if(!seen.has(k)){if(l.pqCut||l.lecCut)l.arFix=1;delete l.pqCut;delete l.lecCut;S.log.push(l);seen.add(k);continue}const cur=byKey.get(k);const prevV=cur?Math.max(cur.detAt||0,cur.regAt||0,cur.lec&&cur.lec.ts||0,cur.ckAt||0,cur.fixAt||0,1):0;const hasDet2=x=>!!(x&&(x.pq||[]).some(q=>q&&(q.fx||q.t)));if(cur&&((l.detAt||0)>(cur.detAt||0)||hasDet2(l)&&!hasDet2(cur)||l.lec&&!cur.lec||l.pq&&((l.fixAt||0)>(cur.fixAt||0)||(l.ckAt||0)>(cur.ckAt||0)))){const keepRate=(cur.regAt||0)>(l.regAt||0)?RATING_F.reduce((o,f)=>(o[f]=cur[f],o),{}):null;const oldPq=cur.pq;for(const f of ["pq","pat","fixes","detAt","level","lvRaw","lvPrev","score","sum","tier","perq","regAt","gh","bd","lec","str","model","kx","ckAt","fixAt"])if(l[f]!=null)cur[f]=l[f];if(l.pq&&cur.pq!==oldPq){if(oldPq)cur.pq=pqKeep(cur.pq,oldPq);else if(cur.ar&&(l.pqCut||l.lecCut))cur.arFix=1}if(keepRate){Object.assign(cur,keepRate);if(cur.pq&&keepRate.perq)cur.pq=cur.pq.map((q,i)=>keepRate.perq[i]?Object.assign({},q,{l:keepRate.perq[i].level||q.l}):q)}if(l.a&&(!cur.a||l.a.length>cur.a.length))cur.a=l.a}
+  for(const l of (o.log||[])){if(logDead(dead,l))continue;const k=key(l);if(!seen.has(k)){if(l.pqCut||l.lecCut)l.arFix=1;delete l.pqCut;delete l.lecCut;S.log.push(l);seen.add(k);continue}const cur=byKey.get(k);swTake(cur,l.sw,l.ss,l.swAt);const prevV=cur?Math.max(cur.detAt||0,cur.regAt||0,cur.lec&&cur.lec.ts||0,cur.ckAt||0,cur.fixAt||0,1):0;const hasDet2=x=>!!(x&&(x.pq||[]).some(q=>q&&(q.fx||q.t)));if(cur&&((l.detAt||0)>(cur.detAt||0)||hasDet2(l)&&!hasDet2(cur)||l.lec&&!cur.lec||l.pq&&((l.fixAt||0)>(cur.fixAt||0)||(l.ckAt||0)>(cur.ckAt||0)))){const keepRate=(cur.regAt||0)>(l.regAt||0)?RATING_F.reduce((o,f)=>(o[f]=cur[f],o),{}):null;const oldPq=cur.pq;for(const f of ["pq","pat","fixes","detAt","level","lvRaw","lvPrev","score","sum","tier","perq","regAt","gh","bd","lec","str","model","kx","ckAt","fixAt"])if(l[f]!=null)cur[f]=l[f];if(l.pq&&cur.pq!==oldPq){if(oldPq)cur.pq=pqKeep(cur.pq,oldPq);else if(cur.ar&&(l.pqCut||l.lecCut))cur.arFix=1}if(keepRate){Object.assign(cur,keepRate);if(cur.pq&&keepRate.perq)cur.pq=cur.pq.map((q,i)=>keepRate.perq[i]?Object.assign({},q,{l:keepRate.perq[i].level||q.l}):q)}if(l.a&&(!cur.a||l.a.length>cur.a.length))cur.a=l.a}
     // a newer re-grade / re-analysis (regAt) wins for the rating fields even when the details did not change
     else if(cur&&(l.regAt||0)>(cur.regAt||0)){for(const f of [...RATING_F,"str","model","fixes","kx"])if(l[f]!=null)cur[f]=l[f];if(cur.pq&&l.pq)cur.pq=cur.pq.map((q,i)=>l.pq[i]?Object.assign({},q,{l:l.pq[i].l||q.l,c:l.pq[i].c||q.c,b:l.pq[i].b||q.b}):q);if(l.a&&(!cur.a||l.a.length>cur.a.length))cur.a=l.a}
     // the account keeps this record's per-question data only in its stored copy: when that copy is newer than this device's
     // (feedback, model answers or weak points added later), drop the old copy here so the record shows the stored one
     if(fromCloud&&cloud.ref&&cur&&!l.pq&&l.ar&&(cur.pq||cur.a||cur.model)&&(l.arV||0)>prevV){for(const f of ["a","model","pq","str","gh"])delete cur[f];cur.ar=true;cur.arV=l.arV;if(l.ckAt)cur.ckAt=l.ckAt;if(l.fixAt)cur.fixAt=l.fixAt;delete HIST[cur.ts];delete HIST["_"+cur.ts]}
     // the phrases of a re-made feedback ride along even when the record's other details are already here
-    if(cur&&Array.isArray(l.phr)&&l.phr.length&&(!cur.phr||(l.detAt||0)>=(cur.detAt||0)))cur.phr=l.phr}S.log.sort((a,b)=>a.date<b.date?-1:1);if(!window.claude?.use)fixApply();
+    if(cur&&Array.isArray(l.phr)&&l.phr.length&&(!cur.phr||(l.detAt||0)>=(cur.detAt||0)))cur.phr=l.phr}if(o.swMap&&typeof o.swMap==="object"){const bk=new Map(S.log.map(l=>[key(l),l]));for(const [k,v] of Object.entries(o.swMap))if(Array.isArray(v))swTake(bk.get(k),v[0],v[1],v[2])}
+    S.log.sort((a,b)=>a.date<b.date?-1:1);if(!window.claude?.use)fixApply();
   // newer wins (exact time when known); a record sent from Claude also wins a tie, since scripts are made there
   const stamp=x=>x?(x.ts||(x.date?Date.parse(x.date):0)||0):0;const newer=(v,cur)=>!cur||stamp(v)>stamp(cur)||(!fromCloud&&stamp(v)===stamp(cur)&&JSON.stringify(v)!==JSON.stringify(cur));
   for(const [k,v] of Object.entries(o.scripts||{}))if(newer(v,S.scripts[k]))S.scripts[k]=v;
@@ -651,7 +652,7 @@ function markSent(){const t=Date.now();if(S.rsFrom){delete S.rsFrom;delete S.rsN
    drill progress, the analysis. Routine ticks and usage time do not count. */
 let SYNCFP={v:-1,fp:""};
 function syncFp(fresh){if(!fresh&&SYNCFP.v===stVer)return SYNCFP.fp;
-  const lg=S.log.map(l=>[logKey(l),l.ts||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0,(l.pq||[]).map(x=>x?[x.pol&&x.pol.at||0,x.stp&&x.stp.at||0]:0)]);
+  const cl=!!window.claude?.use,lg=S.log.map(l=>[logKey(l),l.ts||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0,(l.pq||[]).map(x=>x?[x.pol&&x.pol.at||0,x.stp&&x.stp.at||0]:0),cl?l.swAt||0:0]); // swAt (v388): Claude's new word counts go to the web too
   const at=o=>Object.entries(o||{}).map(([k,v])=>[k,v&&typeof v==="object"?Math.max(v.ts||0,v.at||0,v.u||0,v.pick||0):v]);
   const j=JSON.stringify([lg,S.del||[],at(S.scripts),at(S.samples),S.modelsAt||{},S.cards||{},S.cardsAt||{},(S.custom||[]).map(c=>[c.en,c.ko||"",c.ex||""]),S.delC||[],S.profile||{},S.profileAt||0,
     at(S.units),at(S.unitSt),at(S.phr),at((S.drill||{}).p).filter(x=>x[1]),S.analysis&&S.analysis.ts||0,S.transAllAt||0,(S.texts||[]).length]); // drill: opening a pattern adds an untouched entry (time 0)
@@ -672,7 +673,7 @@ function ckFixMap(){return Object.fromEntries(S.log.filter(l=>l.kind==="mock"&&l
 // once: every mock test's per-question feedback, model answers and step answers as Claude has them (answers and pronunciation stay)
 function mockAllMap(){return Object.fromEntries(S.log.filter(l=>l.kind==="mock"&&l.ts&&(l.pq||[]).length).map(l=>[l.ts,l.pq.map(q=>{if(!q)return q;const x=Object.assign({},q);delete x.a;delete x.pr;return x})]))}
 function syncPayload(){const p=syncPayload0();if(p&&window.claude?.use){if(!S.mk1)p.mockAll=mockAllMap();else if(!S.ck1)p.ckFix=ckFixMap()}return p}
-function syncPayload0(){fixPracRegrade();resync309();resync342();if(!window.claude?.use&&!S.webFull283){S.webFull283=true;S.syncFull=true;try{localStorage.setItem("opic30",JSON.stringify(S))}catch(e){}}
+function syncPayload0(){fixPracRegrade();resync309();resync342();try{spokenFill(false)}catch(e){}if(!window.claude?.use&&!S.webFull283){S.webFull283=true;S.syncFull=true;try{localStorage.setItem("opic30",JSON.stringify(S))}catch(e){}}
   if(!S.syncedAt||S.syncFull)return fullPayload();
   /* only what changed since the last completed send (2 minute margin); a record counts as changed when feedback, a lecture or polished answers were added */
   const hist=(S.syncHist||[]).filter(Boolean);const real=Math.min(S.syncedAt,...(hist.length?[hist[0]]:[]))-120e3;const since=Math.min(real,S.rsFrom||Infinity);const st=x=>x?(x.ts||(x.date?Date.parse(x.date):0)||0):0;
@@ -687,7 +688,10 @@ function syncPayload0(){fixPracRegrade();resync309();resync342();if(!window.clau
      go again for the last three sends; the one-time 14-day resend
      carries the ratings, levels, answers and feedback — keeps the link short (a long link opens slowly in the Claude app) */
   const big=(S.syncedAt||0)-120e3,slim=l=>{const x=Object.assign({},l);if(x.lec&&(x.lec.ts||0)<=big){delete x.lec;x.lecCut=1}if(x.pq){let cut=0;x.pq=x.pq.map(q=>{if(!q)return q;let r=q;for(const f of ["pol","stp"])if(r[f]&&(r[f].at||0)<=big){if(r===q)r=Object.assign({},q);r[f]=undefined;cut=1}return r});if(cut)x.pqCut=1}return x};
-  return {delta:true,del:S.del||[],log:S.log.filter(l=>Math.max(l.ts||Date.parse(l.date)||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0)>real||(S.rsFrom&&(l.regAt||0)>S.rsFrom)||(S.rsPhr&&(l.phr||[]).length&&(l.detAt||0)>S.rsPhr)).map(slim),scripts,samples,models,modelsAt:Object.fromEntries(Object.entries(S.modelsAt||{}).filter(([q])=>q in models)),trans,custom:S.custom,delC:S.delC||[],texts:S.texts||[],cards:cardsNew,cardsAt:Object.fromEntries(Object.keys(cardsNew).map(k=>[k,S.cardsAt[k]])),profile:S.profile,profileAt:S.profileAt||0,today:S.today,analysis:S.analysis&&(S.analysis.ts||0)>since?S.analysis:null,usage:S.usage||{},transVer:S.transVer||1,transAllAt:S.transAllAt||0,drill:{p:changed((S.drill||{}).p)},units:changed(S.units),unitSt:changed(S.unitSt),phr:changed(S.phr),updatedAt:S.updatedAt}}
+  const lg=S.log.filter(l=>Math.max(l.ts||Date.parse(l.date)||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0)>real||(S.rsFrom&&(l.regAt||0)>S.rsFrom)||(S.rsPhr&&(l.phr||[]).length&&(l.detAt||0)>S.rsPhr)),lgSet=new Set(lg);
+  /* v388: words and seconds worked out since the last sends, for records that do not go again in full */
+  const swMap=Object.fromEntries(S.log.filter(l=>l.sw!=null&&(l.swAt||0)>real&&!lgSet.has(l)).map(l=>[logKey(l),[l.sw,l.ss,l.swAt]]));
+  return {delta:true,del:S.del||[],log:lg.map(slim),swMap,scripts,samples,models,modelsAt:Object.fromEntries(Object.entries(S.modelsAt||{}).filter(([q])=>q in models)),trans,custom:S.custom,delC:S.delC||[],texts:S.texts||[],cards:cardsNew,cardsAt:Object.fromEntries(Object.keys(cardsNew).map(k=>[k,S.cardsAt[k]])),profile:S.profile,profileAt:S.profileAt||0,today:S.today,analysis:S.analysis&&(S.analysis.ts||0)>since?S.analysis:null,usage:S.usage||{},transVer:S.transVer||1,transAllAt:S.transAllAt||0,drill:{p:changed((S.drill||{}).p)},units:changed(S.units),unitSt:changed(S.unitSt),phr:changed(S.phr),updatedAt:S.updatedAt}}
 function fullPayload(){return {del:S.del||[],log:S.log,scripts:S.scripts,samples:S.samples||{},models:S.models||{},modelsAt:S.modelsAt||{},trans:S.trans||{},custom:S.custom,delC:S.delC||[],texts:S.texts||[],cards:S.cards,cardsAt:S.cardsAt||{},profile:S.profile,profileAt:S.profileAt||0,today:S.today,analysis:S.analysis||null,usage:S.usage||{},transVer:S.transVer||1,transAllAt:S.transAllAt||0,drill:S.drill||{p:{}},units:S.units||{},unitSt:S.unitSt||{},phr:S.phr||{},updatedAt:S.updatedAt}}
 function packStateSync(){return "r"+b64u(new TextEncoder().encode(JSON.stringify(syncPayload())).buffer)}
 const SYNC_LIM=180000;
@@ -753,7 +757,7 @@ function webLink(label,cls,mode="s"){if(syncParts&&syncVer===stVer&&syncParts.le
     onclick:e=>{if(linkOld(e))return;SYNC_DONE.add(i);syncDoneSave();e.currentTarget.classList.add("ghost");if(SYNC_DONE.size>=n){markSent();SYNC_DONE.clear();try{localStorage.removeItem("oss_syncdone")}catch(e){}save();toast("마지막 부분이에요 · 웹에서 완료되면 끝이에요")}else toast((i+1)+"/"+n+" 보냄 · 웹에서 완료되면 Claude로 돌아와 나머지도 눌러 주세요")}},(SYNC_DONE.has(i)?"✓ ":"")+label+" "+(i+1)+"/"+n)))}
   const url=webUrl(mode);if(!url){prepSyncCode();return h("a",{class:cls,href:"#","data-weblink":mode,style:"text-decoration:none;white-space:nowrap",target:"_blank",rel:"noopener",onclick:e=>{if(e.currentTarget.getAttribute("href")==="#"){e.preventDefault();toast("보낼 기록을 준비하는 중이에요. 1–2초 뒤 다시 눌러 주세요");prepSyncCode()}else if(!linkOld(e)){markSent();save()}}},label)}
   return h("a",{class:cls,href:url,"data-weblink":mode,"data-v":String(stVer),target:"_blank",rel:"noopener",style:"text-decoration:none;white-space:nowrap",onclick:e=>{if(linkOld(e))return;markSent();save();setTimeout(()=>toast(mode==="x"?"통합이 끝나면 '완료' 화면이 떠요. 그다음 홈 화면 앱을 열면 반영돼 있어요":"웹 앱이 열리면 로그인 후 자동으로 통합돼요"),200)}},label)}
-function changedCount(){const t=Math.max(S.syncedAt||0,S.syncCleanAt||0);return S.log.filter(l=>Math.max(l.ts||Date.parse(l.date)||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0)>t).length}
+function changedCount(){const t=Math.max(S.syncedAt||0,S.syncCleanAt||0),cl=!!window.claude?.use;return S.log.filter(l=>Math.max(l.ts||Date.parse(l.date)||0,l.detAt||0,l.regAt||0,l.lec&&l.lec.ts||0,cl?l.swAt||0:0)>t).length}
 function lastSyncLine(){let v="";try{v=localStorage.getItem("oss_lastsync")||""}catch(e){}if(!v)return null;const [t,...m]=v.split("|");return h("p",{class:"muted small"},"마지막 Claude 통합: "+new Date(+t).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+" · "+m.join("|"))}
 function syncCard(){if(window.claude?.use===undefined)return null;const n=changedCount();
   return h("div",{class:"card"},h("h3",{},"웹으로 통합"),h("p",{class:"muted small"},"여기(Claude)가 기본 저장소예요. '웹으로 통합'은 웹 계정에 저장만 하고 완료 화면을 띄우고(처음 한 번은 로그인 필요), '통합하고 웹 열기'는 저장 후 웹 앱에 머물러요. 웹 → Claude 방향은 Claude가 링크 데이터를 전달하지 않아 아래 '기록 코드'로만 가능해요."),
@@ -2011,10 +2015,20 @@ function recentWin(){const L=S.log.map((l,i)=>[l,i]).filter(([l])=>l&&(l.kind===
 function spokenWords(a){let n=0;for(const t of String(a||"").split(/\s+/)){if(!/[A-Za-z0-9]/.test(t)||/-[,.!?]?$/.test(t)||FILLER_RE.test(t.replace(/[^A-Za-z]/g,"")))continue;n++}return n}
 // one answer's words and seconds, or null: too short, cut at 600 characters by an old version, or too slow to be speech (typed)
 function ansRate(a,secs){secs=+secs||0;a=String(a||"");if(secs<15||!a.trim()||a.length===600)return null;const w=spokenWords(a),r=w/secs*60;return r>=30&&r<=250?{w,s:secs}:null}
-function recentAvg(){const win=recentWin();if(!win.length)return {lv:null,wpm:null,mocks:0,prac:0};const wt=l=>l.kind==="mock"?MOCK_UNITS:1;let a=0,b=0,c=0,d=0;
-  for(const l of win){a+=wt(l)*LEVELS.indexOf(lvNorm(l.level));b+=wt(l);let w=0,s=0;
-    if(l.kind==="mock"){for(const x of l.pq||[]){if(!x||x.sk)continue;const r=ansRate(x.a,x.s);if(r){w+=r.w;s+=r.s}}}else{const r=ansRate(l.a,l.secs);if(r){w=r.w;s=r.s}}
-    if(s){c+=wt(l)*w/s*60;d+=wt(l)}}
+// v388: a record's words and seconds (a mock adds up its answered questions), or null when its answer text is not here. Claude works them
+// out and keeps them on the record (sw, ss, swAt): the numbers stay when the answer text is stored apart (the web account keeps only a
+// summary of each record), go to the web with '웹으로 통합', and the words per minute is counted from them alone — so Claude and the web
+// show the same. The web never counts from text itself (it may hold text Claude no longer has). Only records with a level (the only
+// ones the average uses) get them, so a record brought in from the web does not turn into something to send back.
+function spokenOf(l){let w=0,s=0;if(l.kind==="mock"){if(!Array.isArray(l.pq)||!l.pq.some(x=>x&&typeof x.a==="string"))return null;for(const x of l.pq){if(!x||x.sk)continue;const r=ansRate(x.a,x.s);if(r){w+=r.w;s+=r.s}}}
+  else{if(typeof l.a!=="string"||!l.a.trim())return null;const r=ansRate(l.a,l.secs);if(r){w=r.w;s=r.s}}return {w,s}}
+// v388: a record's words and seconds from another copy, when that copy worked them out later (a re-send or the compact map of a send)
+function swTake(cur,sw,ss,at){if(cur&&sw!=null&&(cur.swAt||0)<(at||0)){cur.sw=sw;cur.ss=ss;cur.swAt=at;return 1}return 0}
+function spokenFill(stale){if(!window.claude?.use)return 0;let n=0;const now=Date.now();
+  for(const l of S.log){if(!l||(l.kind!=="mock"&&l.kind!=="practice")||l.sw!=null||!LEVELS.includes(lvNorm(l.level)))continue;const r=spokenOf(l);if(!r)continue;l.sw=r.w;l.ss=r.s;l.swAt=now;n++}
+  if(n&&stale){try{syncStale()}catch(e){}}return n}
+function recentAvg(){spokenFill(true);const win=recentWin();if(!win.length)return {lv:null,wpm:null,mocks:0,prac:0};const wt=l=>l.kind==="mock"?MOCK_UNITS:1;let a=0,b=0,c=0,d=0;
+  for(const l of win){a+=wt(l)*LEVELS.indexOf(lvNorm(l.level));b+=wt(l);if(l.sw>0&&l.ss>0){c+=wt(l)*l.sw/l.ss*60;d+=wt(l)}}
   return {lv:Math.round(a/b),wpm:d?c/d:null,mocks:win.filter(l=>l.kind==="mock").length,prac:win.filter(l=>l.kind!=="mock").length}}
 // Trend chart that scrolls and zooms (레벨 추이 · 주간 추세): every record on one line, a screen at a time.
 // Opens on the latest; swipe or ‹ › for older ones; pinch, ctrl+wheel (trackpad pinch) or − + to see more or fewer per
