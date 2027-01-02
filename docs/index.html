@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20270102-231234-e5070e" data-rel="393">
+<html lang="ko" data-build="20270102-234523-d8f1ca" data-rel="394">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -540,8 +540,24 @@ function save(){try{spokenFill(false)}catch(e){}stVer++;S.updatedAt=Date.now();t
   if(cloud.ref)cloudPush(false)}
 // Claude account store: three documents (256 KiB cap per document) under the viewer's private path
 let claudePushT=null,claudeErr=false;
+/* v394: answers and feedback (a, model, pq, str) stay in the Claude copy for the newest 10 mock tests and the newest 50 practice
+   answers (before: the newest 40 records of any kind, so a run of practice pushed every mock review out); other kinds: the newest
+   40 records. About 64K characters a mock, 1.6K a practice answer: the copy stays near 3 MB of the store's 100 MB. */
+const DET_MOCKS=10,DET_PRACTICE=50;
+function detKeep(log){const n=log.length,keep=new Array(n);let m=0,p=0;
+  for(let i=n-1;i>=0;i--){const l=log[i];keep[i]=l&&l.kind==="mock"?++m<=DET_MOCKS:l&&l.kind==="practice"?++p<=DET_PRACTICE:i>=n-40}return keep}
 function claudeState(){const o=JSON.parse(JSON.stringify(S));if(o.log&&o.log.length>400)o.log=o.log.slice(-400);
-  if(o.log){const keep=o.log.length-40;o.log=o.log.map((l,i)=>i<keep&&(l.a||l.model||l.pq)?(()=>{const c=Object.assign({},l);delete c.a;delete c.model;delete c.pq;delete c.str;return c})():l)}return o}
+  if(o.log){const keep=detKeep(o.log);o.log=o.log.map((l,i)=>!keep[i]&&(l.a||l.model||l.pq)?(()=>{const c=Object.assign({},l);delete c.a;delete c.model;delete c.pq;delete c.str;return c})():l)}return o}
+/* v394: details written back beside the account copy (dfix: an index of records with their grade stamps; dfix_c<i>: the details,
+   in pieces), e.g. the December mock reviews the 40-record rule had dropped. At each opening a record that should keep its
+   details (detKeep) but has none gets them back, when its grade has not changed since — so one stripped again by an older page
+   comes back too. */
+async function detFixApply(col){try{const ix=await col.doc("dfix").get();if(!ix.exists)return;const d=ix.data()||{};const items=Array.isArray(d.items)?d.items:[];if(!items.length)return;
+  const keep=detKeep(S.log),pos=new Map(S.log.map((l,i)=>[l.ts,i]));const same=(l,st)=>["level","score","detAt","regAt","fixAt","ckAt"].every(f=>(l[f]??null)===((st||{})[f]??null));
+  const need=items.filter(it=>{const i=pos.get(it.ts);const l=i==null?null:S.log[i];return l&&l.kind===it.kind&&keep[i]&&!hasDet(l)&&same(l,it.st)});if(!need.length)return;
+  const parts=await Promise.all(Array.from({length:d.n||0},(_,i)=>col.doc("dfix_c"+i).get()));const all=JSON.parse(parts.map(p=>p.exists?(p.data().s||""):"").join(""));
+  let n=0;for(const it of need){const src=all[it.ts],l=S.log[pos.get(it.ts)];if(!src||!l||hasDet(l))continue;for(const f of ["a","model","pq","str"])if(src[f]!=null)l[f]=src[f];n++}
+  if(n){audLog.push("세부 내용 되살림 "+n+"건");save();render()}}catch(e){audLog.push("세부 내용 되살리기 실패: "+(e.code||e.message||e))}}
 const CL_CHUNK=60000;// characters per document (worst case ~180 KB of UTF-8, under the 256 KiB cap)
 async function claudeLoad(col){const meta=await col.doc("meta").get();if(meta.exists&&meta.data().t&&!claudeSeenT)claudeSeenT=meta.data().t;
   /* v375: chunks that do not join into the data (another device saving right now): read once more after a moment; still broken →
@@ -2060,7 +2076,7 @@ function vHistory(m){const KIND={practice:"연습",mock:"모의시험",chat:"대
     return h("div",{},head,det)};
   put(m,h("div",{},h("button",{class:"btn sm ghost",onclick:()=>go("today")},"← 오늘"),h("p",{class:"eyebrow",style:"margin-top:10px"},"History"),h("h1",{},"내 기록")),tabs,
     h("div",{class:"row"},sub.sel?h("span",{class:"small"},sub.sel.size+"개 선택"):null,sub.sel?(()=>{const b=h("button",{class:"btn sm",style:"color:var(--bad)",disabled:!sub.sel.size,onclick:()=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent="정말 "+sub.sel.size+"개 삭제?";return}const ids=sub.sel;histDelete(S.log.filter(l=>ids.has(id(l))));sub=Object.assign({},sub,{sel:null})}},"선택한 기록 삭제");return b})():null,h("button",{class:"btn sm ghost",onclick:()=>{sub=Object.assign({},sub,{sel:sub.sel?null:new Set(),open:null});render()}},sub.sel?"선택 취소":"여러 개 선택해서 삭제")),
-    window.claude?.use?h("p",{class:"muted small"},"Claude에서는 최근 40개 기록의 세부 내용만 보관돼요. 웹 앱(웹으로 통합 후)에서는 모든 기록의 세부 내용을 볼 수 있어요."):null,
+    window.claude?.use?h("p",{class:"muted small"},"Claude에서는 최근 모의고사 10회와 연습 50회의 세부 내용만 보관돼요. 웹 앱(웹으로 통합 후)에서는 모든 기록의 세부 내용을 볼 수 있어요."):null,
     all.length?h("div",{class:"list"},...all.slice(0,sub.n||40).map(row),all.length>(sub.n||40)?h("button",{class:"btn",onclick:()=>{sub=Object.assign({},sub,{n:(sub.n||40)+40});render()}},"더 보기"):null):h("p",{class:"muted small"},"아직 기록이 없어요."))}
 function planItem(done,title,progress,min,onclick){return h("div",{class:"item"+(done?" done":""),onclick,role:"button",tabindex:"0"},h("span",{class:"box",html:done?'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-11"/></svg>':""}),h("span",{class:"t grow"},title," ",h("span",{class:"muted small mono"},progress)),h("span",{class:"min"},min))}
 // v387: the recent average level on the home screen — a mock counts as 5 practice answers, 25 in all (5 mocks' worth). From the newest
@@ -4877,7 +4893,7 @@ loadLocal();if(dedupeLog())save();cloudInit();render();setTimeout(prepSyncCode,5
     // with none here, save nothing over it and wait for the next opening
     if(loadFail&&!S.updatedAt){docRef=null;toast("Claude 기록을 읽지 못했어요 — 잠시 후 앱을 다시 열어 주세요")}
     else{if(loadFail)toast("Claude 기록을 읽지 못해 이 기기에 저장된 기록으로 열었어요 — 이 기록으로 다시 저장해요");docRef=col;if(!m.exists&&S.updatedAt)claudePush()}
-    if(dedupeLog())save()}catch(e){docRef=null;toast("Claude 계정 저장소 연결 실패: "+(e.code||e.message||e))}}
+    if(dedupeLog())save();if(docRef)detFixApply(docRef)}catch(e){docRef=null;toast("Claude 계정 저장소 연결 실패: "+(e.code||e.message||e))}}
   syncStale();render();setTimeout(applyPendingSync,300);setTimeout(()=>fillCardKo().then(fillCardEx).then(()=>fillTrans()),5000);
 })();
 </script>
