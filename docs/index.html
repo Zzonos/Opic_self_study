@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-build="20270102-210657-9c4263" data-rel="392">
+<html lang="ko" data-build="20270102-231234-e5070e" data-rel="393">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -106,7 +106,8 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mu
 .bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .5s linear}
 .fb{display:flex;flex-direction:column;gap:14px}
-.fb .lvl{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
+.lvl{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
+.lvl .sep{color:var(--mute)}
 .fb .lvl b{font-family:var(--display);font-size:40px;line-height:1}
 .fix{border-left:3px solid var(--bad);padding:6px 12px;display:flex;flex-direction:column;gap:3px;background:var(--bg);border-radius:0 10px 10px 0}
 .fix .o{text-decoration:line-through;color:var(--mute)}
@@ -2275,7 +2276,7 @@ function pracChkBox(c,open){if(!c||!Array.isArray(c.chk)||c.chk.length!==4)retur
       h("p",{class:"small",style:"margin:2px 0 0 12px;color:var(--accent)"},c.tws.map(y=>y.en).join(" ")),c.tws.some(y=>y.ko)?h("p",{class:"muted small",style:"margin:0 0 0 24px"},c.tws.map(y=>y.ko).filter(Boolean).join(" ")):null):null)}
 function renderFeedback(box0,r,q,a,wpm){const box={replaceChildren:(...k)=>box0.replaceChildren(...k.filter(x=>x!=null&&x!==false))};
   box.replaceChildren(
-    h("div",{class:"card"},h("div",{class:"lvl"},h("b",{},r.level||"?"),h("span",{class:"muted mono"},(r.score??"")+" / 100"),wpm?h("span",{class:"muted mono"},wpmTxt(wpm)):null,lvIdx(r.level)>=tgtIdx()?h("span",{class:"chip good"},"목표 달성"):h("span",{class:"chip warn"},"목표 "+tgt()+"까지 "+(tgtIdx()-lvIdx(r.level))+"단계")),h("p",{},r.summary||""),rehWarn(r),tierLine(r._tier),
+    h("div",{class:"card"},h("div",{class:"lvl"},h("b",{},r.level||"?"),h("span",{class:"muted mono"},(r.score??"")+" / 100"),wpm?h("span",{class:"sep"},"·"):null,wpm?h("span",{class:"muted mono"},wpmTxt(wpm)):null,lvIdx(r.level)>=tgtIdx()?h("span",{class:"chip good"},"목표 달성"):h("span",{class:"chip warn"},"목표 "+tgt()+"까지 "+(tgtIdx()-lvIdx(r.level))+"단계")),h("p",{},r.summary||""),rehWarn(r),tierLine(r._tier),
       r.strengths?.length?h("div",{},h("p",{class:"eyebrow"},"잘한 점"),h("ul",{style:"margin:4px 0 0;padding-left:18px"},...r.strengths.map(s=>h("li",{},s)))):null),
     pracChkBox(r.c4,true),
     r.fixes?.length?h("div",{class:"card"},h("h3",{},"고칠 표현"),...r.fixes.map(f=>h("div",{class:"fix"},h("span",{class:"o"},f.original),h("span",{class:"b"},f.better),h("span",{class:"w"},f.why)))):null,
@@ -2377,25 +2378,29 @@ function addCards(list,src){let n=0;for(const x of list){if(!x?.en)continue;if(S
 const QTN={desc:"묘사",routine:"습관·루틴",exp:"경험",compare:"비교·변화",rp:"롤플레이",adv:"고난도",intro:"자기소개",chat:"AI 대화",mock:"모의시험"};
 function analyze(){const es=S.log.filter(l=>l.level&&l.kind!=="card").map(l=>({...l,i:lvIdx(l.level),t:l.ts||Date.parse(l.date+"T12:00:00")}));es.sort((a,b)=>a.t-b.t);
   const n=es.length;if(n<5)return {n};
-  const now=Date.now();const w=e=>Math.pow(0.5,(now-e.t)/(7*864e5))*(e.kind==="mock"?2:1);
-  const recent=es.slice(-20);const W=recent.reduce((a,e)=>a+w(e),0);const mean=recent.reduce((a,e)=>a+w(e)*e.i,0)/W;
-  const sd=Math.sqrt(recent.reduce((a,e)=>a+w(e)*(e.i-mean)**2,0)/W);
+  /* v393: 예상 등급·범위·추세·목표 비율·유형별(최근) on the 최근 평균 레벨 basis: recentWin(), the home card's records (each mock 5 units,
+     practice in whole groups of 5, 25 units), weighted mock 5 : practice 1 — so 예상 등급 is the home card's level. 주간 추세 and
+     유형별(전체) stay over every record. */
+  const wt=e=>e.kind==="mock"?MOCK_UNITS:1;
+  const win=recentWin().map(l=>({...l,i:LEVELS.indexOf(lvNorm(l.level)),t:l.ts||Date.parse(l.date+"T12:00:00")})).sort((a,b)=>a.t-b.t);if(!win.length)return {n:0};
+  const W=win.reduce((s,e)=>s+wt(e),0);const mean=win.reduce((s,e)=>s+wt(e)*e.i,0)/W;
+  const sd=Math.sqrt(win.reduce((s,e)=>s+wt(e)*(e.i-mean)**2,0)/W);
   const lo=Math.max(0,Math.round(mean-sd)),hi=Math.min(8,Math.round(mean+sd));
-  const last10=es.slice(-10);const pIM3=last10.filter(e=>e.i>=tgtIdx()).length/last10.length;
-  const mocks=es.filter(e=>e.kind==="mock");const mockHit=mocks.slice(-5).filter(e=>e.i>=tgtIdx()).length;
-  // trend: slope over last 20 entries (levels per entry)
-  const xs=recent.map((e,k)=>k),ys=recent.map(e=>e.i);const mx=xs.reduce((a,b)=>a+b,0)/xs.length,my=ys.reduce((a,b)=>a+b,0)/ys.length;
-  const slope=xs.reduce((a,x,k)=>a+(x-mx)*(ys[k]-my),0)/Math.max(1,xs.reduce((a,x)=>a+(x-mx)**2,0));
-  const trend=recent.length<6?"데이터 부족":slope>0.04?"상승":slope<-0.04?"하락":"정체";
+  const pIM3=win.reduce((s,e)=>s+(e.i>=tgtIdx()?wt(e):0),0)/W;
+  const wm=win.filter(e=>e.kind==="mock");const mockHit=wm.filter(e=>e.i>=tgtIdx()).length;
+  // trend: weighted slope over the window in time order (levels per record)
+  const mx=win.reduce((s,e,k)=>s+wt(e)*k,0)/W,my=mean;
+  const slope=win.reduce((s,e,k)=>s+wt(e)*(k-mx)*(e.i-my),0)/Math.max(1e-9,win.reduce((s,e,k)=>s+wt(e)*(k-mx)**2,0));
+  const trend=win.length<6?"데이터 부족":slope>0.04?"상승":slope<-0.04?"하락":"정체";
   // weekly
   const wk=e=>{const d=new Date(e.t);const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);return dateStr(d)};   // the Monday of its week, local date
   const weeks={};for(const e of es){const k=wk(e);(weeks[k]=weeks[k]||{k,sum:0,n:0,min:0}).sum+=e.i;weeks[k].n++;weeks[k].min+=(e.secs||0)/60}
   const weeklyAll=Object.values(weeks).sort((a,b)=>a.k<b.k?-1:1).map(x=>({...x,avg:x.sum/x.n}));const weekly=weeklyAll.slice(-8);
-  // by type
-  const by={};for(const e of es){const k=e.qt||e.kind;(by[k]=by[k]||{k,sum:0,n:0}).sum+=e.i;by[k].n++}
-  const byType=Object.values(by).map(x=>({...x,avg:x.sum/x.n})).sort((a,b)=>a.avg-b.avg);
+  // by type: the window's records, and every record
+  const grp=list=>{const by={};for(const e of list){const k=e.qt||e.kind;(by[k]=by[k]||{k,sum:0,n:0}).sum+=e.i;by[k].n++}return Object.values(by).map(x=>({...x,avg:x.sum/x.n})).sort((a,b)=>a.avg-b.avg)};
+  const byType=grp(win),byTypeAll=grp(es);
   const fixes=es.flatMap(e=>(e.fixes||[]).map(f=>({...f,date:e.date,kind:e.kind}))).slice(-40);
-  return {n,mean,sd,lo,hi,pIM3,mocks:mocks.length,mockHit,mockN:Math.min(5,mocks.length),trend,slope,weekly,weeklyAll,byType,fixes,last:es[n-1]}}
+  return {n,mean,sd,lo,hi,pIM3,mocks:wm.length,mockHit,mockN:wm.length,trend,slope,weekly,weeklyAll,byType,byTypeAll,fixes,last:es[n-1],win,winM:wm.length,winP:win.length-wm.length}}
 function barChart(rows,label){const W=600,rh=26,L=110,R=40,H=rows.length*rh+10;const x=v=>L+v*(W-L-R)/8;
   const g=rows.map((r,k)=>{const y=5+k*rh;return `<text x="${L-8}" y="${y+17}" text-anchor="end" font-size="12" fill="var(--ink)">${label(r)}</text><rect x="${L}" y="${y+5}" width="${Math.max(2,x(r.avg)-L)}" height="16" rx="4" fill="${r.avg>=6?"var(--good)":r.avg>=4?"var(--warn)":"var(--bad)"}"/><text x="${x(r.avg)+6}" y="${y+17}" font-size="11" font-family="var(--mono)" fill="var(--mute)">${LEVELS[Math.round(r.avg)]} · ${r.n}회</text>`}).join("");
   const tgt=`<line x1="${x(tgtIdx())}" x2="${x(tgtIdx())}" y1="0" y2="${H}" stroke="var(--good)" stroke-dasharray="4 4"/>`;
@@ -2405,16 +2410,17 @@ function vAnalysis(m){const a=analyze();
   if(a.n<5){put(m,h("div",{class:"card"},h("h3",{},"아직 데이터가 적어요"),h("p",{},"AI 평가·모의시험 기록이 5건 이상 쌓이면 예상 등급과 추세가 열려요. 지금 "+a.n+"건."),h("div",{class:"row"},h("button",{class:"btn primary",onclick:()=>go("practice")},"질문 연습하기"))));return}
   const trendChip=h("span",{class:"chip "+(a.trend==="상승"?"good":a.trend==="하락"?"bad":"neutral")},a.trend);
   put(m,
-    h("div",{class:"card"},h("p",{class:"eyebrow"},"예상 등급 · 최근 20회 가중 평균 (최근·모의시험 가중)"),h("div",{class:"lvl"},h("b",{},LEVELS[Math.round(a.mean)]),h("span",{class:"muted"},"범위 "+LEVELS[a.lo]+" ~ "+LEVELS[a.hi]),trendChip),
-      h("p",{class:"small"},"최근 10회 중 "+tgt()+" 이상 "+Math.round(a.pIM3*100)+"%"+(a.mocks?" · 모의시험 최근 "+a.mockN+"회 중 "+tgt()+" 이상 "+a.mockHit+"회":" · 모의시험 기록 없음")),
-      h("p",{class:"muted small"},a.pIM3>=0.7&&a.mockHit>=2?"실전에서도 "+tgt()+"가 안정적으로 나오는 구간이에요. 시험 접수를 고려해도 좋아요.":a.pIM3>=0.4?tgt()+"가 절반쯤 나와요. 약한 유형을 집중하면 안정권에 들어갑니다.":"아직 목표("+tgt()+") 아래가 많아요. "+(tgt()==="IM3"?"답변 구조(되받기 → 디테일 2–3개 → 마무리)와 과거시제부터 잡아 보세요.":tgt()==="IH"?"돌발 질문 대응과 과거·현재 비교, 시제 전환을 집중하세요.":"의견을 이유와 반론으로 뒷받침하는 연습과 가정법·관용 표현을 늘리세요.")),
+    h("div",{class:"card"},h("p",{class:"eyebrow"},"예상 등급 · 최근 평균 레벨 기준 (모의고사 "+a.winM+"회 · 연습 "+a.winP+"회)"),h("div",{class:"lvl"},h("b",{},LEVELS[Math.round(a.mean)]),h("span",{class:"sep"},"·"),h("span",{class:"muted"},"범위 "+LEVELS[a.lo]+" ~ "+LEVELS[a.hi]),trendChip),
+      h("p",{class:"small"},"기준 기록 중 "+tgt()+" 이상 "+Math.round(a.pIM3*100)+"% (모의고사 1회 = 연습 5회)"+(a.mocks?" · 모의고사 "+a.mockN+"회 중 "+tgt()+" 이상 "+a.mockHit+"회":" · 기준 안에 모의고사 없음")),
+      h("p",{class:"muted small"},a.pIM3>=0.7&&a.mockHit>=2?"실전에서도 "+tgt()+"가 안정적으로 나오는 구간이에요. 시험 접수를 고려해도 좋아요.":a.pIM3>=0.7?"연습에서는 "+tgt()+"가 안정적으로 나와요. 모의고사로 실전에서도 확인해 보세요.":a.pIM3>=0.4?tgt()+"가 절반쯤 나와요. 약한 유형을 집중하면 안정권에 들어갑니다.":"아직 목표("+tgt()+") 아래가 많아요. "+(tgt()==="IM3"?"답변 구조(되받기 → 디테일 2–3개 → 마무리)와 과거시제부터 잡아 보세요.":tgt()==="IH"?"돌발 질문 대응과 과거·현재 비교, 시제 전환을 집중하세요.":"의견을 이유와 반론으로 뒷받침하는 연습과 가정법·관용 표현을 늘리세요.")),
       h("p",{class:"muted small"},"AI 판정은 추정치라 실제 등급과 ±1단계 차이가 날 수 있어요. 범위로 보세요.")),
     missCard(),
     coachCard(a),
     h("div",{class:"card"},h("h3",{},"주간 추세"),(a.weeklyAll||[]).length>1?trendChart(a.weeklyAll.map(w=>({date:w.k,level:LEVELS[Math.round(w.avg)]})),{id:"wk",def:8,min:4,unit:"주",week:true,label:"주간 추세"}):h("p",{class:"muted small"},"2주 이상 기록되면 추세가 보여요."),
       h("div",{class:"list"},...a.weekly.slice(-4).reverse().map(w=>h("div",{class:"li"},h("span",{class:"d"},w.k.slice(5)+"주"),h("span",{class:"grow small"},w.n+"회 · "+Math.round(w.min)+"분"),lvChip(LEVELS[Math.round(w.avg)]))))),
-    h("div",{class:"card"},h("h3",{},"유형별 평균 레벨"),h("p",{class:"muted small"},"아래쪽일수록 약한 유형. 점선이 "+tgt()+" 목표."),barChart(a.byType,r=>QTN[r.k]||r.k),
+    h("div",{class:"card"},h("h3",{},"유형별 평균 레벨 · 최근 평균 레벨 기준"),h("p",{class:"muted small"},"위쪽일수록 약한 유형. 점선이 "+tgt()+" 목표."),barChart(a.byType,r=>QTN[r.k]||r.k),
       a.byType.length?h("p",{class:"small"},h("b",{},"가장 약한 유형: "),QTN[a.byType[0].k]||a.byType[0].k," (",LEVELS[Math.round(a.byType[0].avg)],") → 이번 주엔 이 유형을 하루 1개 더 연습해 보세요."):null),
+    h("div",{class:"card"},h("h3",{},"유형별 평균 레벨 · 전체"),h("p",{class:"muted small"},"위쪽일수록 약한 유형. 점선이 "+tgt()+" 목표."),barChart(a.byTypeAll,r=>QTN[r.k]||r.k)),
   );
 }
 // weak-type tip: each skeleton line right above the same line filled from the learner's background (by lines, else by
@@ -2448,16 +2454,16 @@ function coachCard(a){const cached=S.analysis;const fresh=cached&&(Date.now()-(c
   const prog=h("span",{class:"muted small"});
   const btn=h("button",{class:"btn primary",disabled:!sample,onclick:async()=>{btn.disabled=true;btn.textContent="분석 중…";try{
     const recent=S.log.filter(l=>l.kind==="practice"&&l.a).slice(-8).map(l=>({q:l.q||l.title,level:l.level,answer:String(l.a).slice(0,600),summary:l.sum||""}));
-    const data={target:tgt(),expected:LEVELS[Math.round(a.mean)],range:[LEVELS[a.lo],LEVELS[a.hi]],trend:a.trend,targetRate:a.pIM3,byType:a.byType.map(x=>({type:QTN[x.k]||x.k,avg:LEVELS[Math.round(x.avg)],n:x.n})),weekly:a.weekly.map(w=>({week:w.k,avg:LEVELS[Math.round(w.avg)],n:w.n,minutes:Math.round(w.min)})),fixes:a.fixes.slice(-40).map(f=>f.o?f.o+" → "+f.b+" ("+f.w+")":f.w),recentAnswers:recent};
+    const data={target:tgt(),basis:"recent-average window: "+a.winM+" mock test(s) + "+a.winP+" practice answer(s) (a mock test counts as 5 practice answers)",expected:LEVELS[Math.round(a.mean)],range:[LEVELS[a.lo],LEVELS[a.hi]],trend:a.trend,targetRate:a.pIM3,byType:a.byType.map(x=>({type:QTN[x.k]||x.k,avg:LEVELS[Math.round(x.avg)],n:x.n})),byTypeAll:a.byTypeAll.map(x=>({type:QTN[x.k]||x.k,avg:LEVELS[Math.round(x.avg)],n:x.n})),weekly:a.weekly.map(w=>({week:w.k,avg:LEVELS[Math.round(w.avg)],n:w.n,minutes:Math.round(w.min)})),fixes:a.fixes.slice(-40).map(f=>f.o?f.o+" → "+f.b+" ("+f.w+")":f.w),recentAnswers:recent};
     // mock tests too: the latest one's answers, the repeated patterns of the last three, the app-counted missed patterns, and the phrases already suggested
-    const ms=missStats(),hasMiss=ms.top.length>0;const lm=S.log.filter(l=>l.kind==="mock"&&(l.pq||[]).some(x=>x&&x.a)).slice(-1)[0];
+    const ms=missStats(),hasMiss=ms.top.length>0;const wts=new Set(a.win.map(e=>e.ts));const lm=S.log.filter(l=>l.kind==="mock"&&wts.has(l.ts)&&(l.pq||[]).some(x=>x&&x.a)).slice(-1)[0];
     if(lm)data.lastMock={date:lm.date,level:lm.level,answers:(lm.pq||[]).map((x,i)=>x&&!x.sk&&x.a?{n:i+1,kind:((lm.perq||[]).find(p=>p&&+p.n===i+1)||{}).kind||"",answer:String(x.a).slice(0,400)}:null).filter(Boolean)};
-    const mp=S.log.filter(l=>l.kind==="mock"&&(l.pat||[]).length).slice(-3).flatMap(l=>l.pat.map(p=>p.issue+(p.ex?" — "+p.ex:"")));if(mp.length)data.mockPatterns=mp;
+    const mp=S.log.filter(l=>l.kind==="mock"&&wts.has(l.ts)&&(l.pat||[]).length).slice(-3).flatMap(l=>l.pat.map(p=>p.issue+(p.ex?" — "+p.ex:"")));if(mp.length)data.mockPatterns=mp;
     if(hasMiss)data.missTop=ms.top.map(c=>({key:c.key,label:c.label,answers:c.n,tests:c.t+"/"+ms.tests,trend:c.trend,examples:c.exs.map(missExStr)}));
     const pb=Object.values(S.phr||{});if(pb.length)data.phrasesAlready=pb.slice(-40).map(e=>e.p+" ("+({new:"새로",used:"써 봄",learned:"익힘"})[phrSt(e)]+")");
     const r=await sample.json(`You are an experienced OPIc rater and personal speaking coach for a Korean learner. Target level: ${tgt()} (${spec().desc}).
 Learner profile: ${profileText()}
-Progress data (JSON):
+Progress data (JSON) — expected, range, trend, targetRate, byType, recentAnswers, lastMock and mockPatterns cover the recent-average window (see basis); byTypeAll covers every record, for reference only:
 ${JSON.stringify(data)}
 
 Write detailed, specific coaching in Korean, grounded ONLY in this data — quote the learner's own phrases from fixes/recentAnswers/lastMock as evidence. No generic advice.
@@ -2792,7 +2798,7 @@ function mockPatterns(ps){ps=(ps||[]).filter(x=>x&&x.issue);if(!ps.length)return
     ...ps.map(x=>h("div",{class:"fix",style:"border-left-color:var(--warn)"},h("span",{class:"b"},x.issue+(x.qs&&x.qs.length?" · Q"+x.qs.join("·Q"):"")),x.ex?h("span",{class:"small mono"},x.ex):null,x.fix?h("span",{class:"w"},"→ "+x.fix):null)))}
 function mockQCard(p,it){if(p&&p.skip)return h("div",{class:"card"},h("p",{class:"eyebrow"},"Q"+p.n+(it&&it.kind?" · "+it.kind:"")),h("p",{class:"muted small"},"건너뜀 · 종합평가에 반영 안 함"));const fx=(p.fixes||[]).filter(f=>f&&f.original&&f.better);
   const save=fx.length||p.better||p.closing||(p.checks||[]).some(c=>c&&c.s)?h("button",{class:"btn sm",onclick:e=>{addCards([...(p.checks||[]).filter(c=>c&&c.s).map(c=>({en:c.s,ko:c.h||"",why:"모의시험 Q"+p.n+" "+(CK_AREA[c.a]||"")})),...fx.map(f=>({en:f.better,ko:f.why||"",why:"모의시험 Q"+p.n+": "+f.original})),...(p.better?[{en:p.better,ko:"",why:"모의시험 Q"+p.n+" 모범 문장"}]:[]),...(p.closing?[{en:p.closing.en,ko:p.closing.ko,why:"모의시험 Q"+p.n+" 마무리"}]:[])],"mock");e.currentTarget.disabled=true}},"고친 표현 카드로 저장"):null;
-  return h("div",{class:"card"},h("div",{class:"row"},h("span",{class:"mono small muted"},"Q"+p.n),h("span",{class:"grow small"},it.kind||""),p.warm||(!lvNorm(p.level)&&qTier(it.kind)==="warm")?h("span",{class:"chip neutral"},"워밍업 · 채점 제외"):lvChip(p.level),(()=>{const w=wpmOf(it.a,it.secs);return w?h("span",{class:"muted small mono"},wpmTxt(w)):null})()),
+  return h("div",{class:"card"},h("div",{class:"row"},h("span",{class:"mono small muted"},"Q"+p.n),h("span",{class:"grow small"},it.kind||""),p.warm||(!lvNorm(p.level)&&qTier(it.kind)==="warm")?h("span",{class:"chip neutral"},"워밍업 · 채점 제외"):lvChip(p.level),(()=>{const w=wpmOf(it.a,it.secs);return w?[h("span",{class:"muted small"},"·"),h("span",{class:"muted small mono"},wpmTxt(w))]:null})()),
     it.q?h("p",{class:"small",style:"font-weight:600"},it.q):null,
     it.a?h("details",{},h("summary",{class:"small"},"내 답변 보기"+(it.secs?" · "+fmt(it.secs):"")),h("p",{class:"muted small",style:"margin-top:6px"},it.a)):h("p",{class:"muted small"},"(답변 없음)"),
     p.comment?h("p",{class:"small"},p.comment):null,p.good?h("p",{class:"small",style:"color:var(--good)"},"👍 "+p.good):null,
@@ -3426,7 +3432,7 @@ async function vMockResult(m){
     return}
   const r=mock.result;
   put(m,h("div",{},h("p",{class:"eyebrow"},"Mock result"),h("h1",{},"모의시험 결과")),
-    h("div",{class:"card"},h("div",{class:"lvl",style:"display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap"},h("b",{},r.level),r.border?h("span",{class:"muted"},"("+r.border+" 경계)"):null,h("span",{class:"muted mono"},(r.score??"")+" / 100"),(()=>{const w=recWpm(S.log.find(x=>x.kind==="mock"&&x.ts===r._ts),{kind:"mock",pq:mock.items.map(it=>({a:it.a||"",s:it.secs||0,...(it.skip?{sk:1}:{})}))});return w?h("span",{class:"muted mono"},wpmTxt(w,"평균 ")):null})(),lvIdx(r.level)>=tgtIdx()?h("span",{class:"chip good"},"목표 달성"):h("span",{class:"chip warn"},"목표 "+tgt())),lvDist(r.per_question)?h("p",{class:"muted small",style:"margin:0"},"문항별 판정: "+lvDist(r.per_question)):null,mockDiffLine(mock.items.map((it,i)=>({kind:it.kind,level:((r.per_question||[])[i]||{}).level,skip:it.skip})),r.level),h("p",{},r.summary||""),rehWarn(r),tierLine(r._tier),nameNote(r._nfix),
+    h("div",{class:"card"},h("div",{class:"lvl"},h("b",{},r.level),r.border?h("span",{class:"muted"},"("+r.border+" 경계)"):null,h("span",{class:"muted mono"},(r.score??"")+" / 100"),(()=>{const w=recWpm(S.log.find(x=>x.kind==="mock"&&x.ts===r._ts),{kind:"mock",pq:mock.items.map(it=>({a:it.a||"",s:it.secs||0,...(it.skip?{sk:1}:{})}))});return w?[h("span",{class:"sep"},"·"),h("span",{class:"muted mono"},wpmTxt(w,"평균 "))]:null})(),lvIdx(r.level)>=tgtIdx()?h("span",{class:"chip good"},"목표 달성"):h("span",{class:"chip warn"},"목표 "+tgt())),lvDist(r.per_question)?h("p",{class:"muted small",style:"margin:0"},"문항별 판정: "+lvDist(r.per_question)):null,mockDiffLine(mock.items.map((it,i)=>({kind:it.kind,level:((r.per_question||[])[i]||{}).level,skip:it.skip})),r.level),h("p",{},r.summary||""),rehWarn(r),tierLine(r._tier),nameNote(r._nfix),
       r.top_fixes?.length?h("div",{},h("p",{class:"eyebrow"},"가장 먼저 고칠 것"),h("ol",{style:"margin:4px 0 0;padding-left:18px"},...r.top_fixes.map(s=>h("li",{},s)))):null),
     r._detail?mockPatterns(r.patterns):h("div",{class:"card"},h("h3",{},"자세한 피드백 + 음성 강의"),h("p",{class:"muted small"},"문항마다 부족한 부분(질문 초점·구성·시제·흐름·디테일)과 고쳐 말할 문장, 틀린 표현 → 고친 표현과 이유, 잘한 점, 마무리, 반복된 실수와 교정법을 정리하고, 이어서 그 내용으로 일하면서 들을 음성 강의를 만들어요. (3–4분)"),CLAUDE_ONLY()?h("button",{class:"btn primary",onclick:e=>mockDetailNow(r,e.currentTarget)},"자세한 피드백 + 음성 강의 받기"):claudeOnlyNote()),
     r._detail?mockPhrases(r.phrases):null,
