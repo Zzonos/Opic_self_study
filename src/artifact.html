@@ -1620,17 +1620,25 @@ async function loadManifests(){
   // and the voice-pack maker kept remaking clips that were already in); drop those copies so this start reads the current lists
   if(WEB&&window.caches&&navigator.onLine)try{if(!localStorage.getItem("oss_vlist1")){const c=await caches.open("opic30-audio");
     for(const q of await c.keys())if(/\/audio\/.*\.json$/.test(new URL(q.url).pathname))await c.delete(q);localStorage.setItem("oss_vlist1","1")}}catch(e){}
-  for(const t of [...Object.keys(AUD.tags),"ko"]){try{const r=await fetch("audio/"+t+"/manifest.json");if(r.ok)AUD.man[t]=await r.json()}catch(e){}
+  for(const t of [...Object.keys(AUD.tags),"ko"]){try{const r=await fetch("audio/"+t+"/manifest.json");if(r.ok){AUD.man[t]=await r.json();AUD.mf[t]=Object.keys(AUD.man[t])}}catch(e){}
     try{const r=await fetch("audio/"+t+"/pack.json");if(r.ok)AUD.pk[t]=await r.json()}catch(e){}}
   AUD.ready=true;if(!AUD.man[AUD.tag]){AUD.tag=Object.keys(AUD.man).find(t=>t!=="ko")||"off"}
-  if(!WEB)setTimeout(loadPacks,0)}
+  setTimeout(()=>loadPacks(WEB?[AUD.tag]:null),0)}
 /* voice packs: question clips shipped as a few joined mp3 files (the artifact holds at most 512 files) with an index of
-   [offset,length]; Claude mode loads them and plays each clip from a blob. The web app uses the voice server instead. */
-AUD.pk={};AUD.pb={};
-async function loadPacks(){const tags=[AUD.tag,...Object.keys(AUD.pk).filter(t=>t!==AUD.tag)];
-  for(const t of tags){const P=AUD.pk[t];if(!P||!P.packs)continue;for(const pk of P.packs){try{const r=await fetch("audio/"+t+"/"+pk.f);if(!r.ok)continue;const blob=await r.blob();
+   [offset,length]; both modes load them and play each clip from a blob (v390: the web too, so a question sounds the same in
+   both; the web loads the voice in use, and the other one when it is chosen; the offline worker keeps the files after the
+   first time). AUD.mf: the single files each voice has (the manifest), before the pack clips are added to AUD.man. */
+AUD.pk={};AUD.pb={};AUD.mf={};AUD.pl={};AUD.pd={};
+async function loadPacks(only){const tags=only||[AUD.tag,...Object.keys(AUD.pk).filter(t=>t!==AUD.tag)];
+  for(const t of tags){const P=AUD.pk[t];if(!P||!P.packs)continue;
+    if(!AUD.pl[t])AUD.pl[t]=(async()=>{for(const pk of P.packs){const id=t+"/"+pk.f;if(AUD.pd[id])continue;try{const r=await fetch("audio/"+t+"/"+pk.f);if(!r.ok)continue;const blob=await r.blob();
       const pb=AUD.pb[t]=AUD.pb[t]||{};const man=AUD.man[t]=AUD.man[t]||{};
-      for(const [k,[o,n]] of Object.entries(pk.items)){pb[k]=URL.createObjectURL(blob.slice(o,o+n,"audio/mpeg"));man[k]=man[k]||Math.round(n/1000)}}catch(e){}}}}
+      for(const [k,[o,n]] of Object.entries(pk.items)){pb[k]=URL.createObjectURL(blob.slice(o,o+n,"audio/mpeg"));man[k]=man[k]||Math.round(n/1000)}AUD.pd[id]=1}catch(e){}}
+      if(WEB)await packClean(t)})().finally(()=>{AUD.pl[t]=null});
+    await AUD.pl[t]}}
+// web: pack files of a voice that its index no longer lists (a slot made again) leave the offline store
+async function packClean(t){try{if(!self.caches)return;const keep=new Set(((AUD.pk[t]||{}).packs||[]).map(p=>p.f));if(!keep.size)return;const c=await caches.open("opic30-audio");
+  for(const q of await c.keys()){const m=/\/audio\/([a-z]+)\/(pack_[^/]+\.mp3)$/.exec(new URL(q.url).pathname);if(m&&m[1]===t&&!keep.has(m[2]))await c.delete(q)}}catch(e){}}
 const hasVoice=(t,k)=>!!((AUD.man[t]||{})[k]||(AUD.pk[t]&&AUD.pk[t].packs||[]).some(p=>p.items[k]));
 const audSrc=key=>(AUD.tag!=="off"&&key&&AUD.man[AUD.tag]&&AUD.man[AUD.tag][key])?((AUD.pb[AUD.tag]||{})[key]||"audio/"+AUD.tag+"/"+key+".mp3"):null;
 const koSrc=key=>(key&&AUD.man.ko&&AUD.man.ko[key])?"audio/ko/"+key+".mp3":null;
@@ -1770,7 +1778,7 @@ function voiceCard(){
     ios:"iPhone은 설정 → 손쉬운 사용 → 콘텐츠 말하기 → 음성 → 영어에서 '프리미엄'(가장 자연스러움) 또는 '향상됨' 음성을 내려받으세요. 추천: 여성 Ava·Zoe·Samantha, 남성 Evan·Tom·Daniel. 내려받은 뒤 Claude 앱을 완전히 닫았다 다시 열어야 목록에 나타나요.",
     android:"Android는 설정 → 일반 → 텍스트 음성 변환(TTS) → Google 음성 서비스 → 음성 데이터 설치에서 영어(미국) 고품질 음성을 추가하세요. Chrome에서 Google 음성(★)이 보여야 해요.",
     other:"브라우저가 제공하는 기기 음성을 사용합니다. ★ 표시가 자연스러운 음성이에요."};
-  const recSel=h("select",{id:"aud_sel",onchange:e=>{AUD.tag=e.target.value;try{localStorage.setItem("opic30_aud",AUD.tag)}catch(x){}toast("음성을 바꿨어요")}},...Object.keys(AUD.man).map(t=>h("option",{value:t,selected:AUD.tag===t},AUD.tags[t]+" (녹음·고음질)")),h("option",{value:"off",selected:AUD.tag==="off"},"기기 내장 음성만 사용"));
+  const recSel=h("select",{id:"aud_sel",onchange:e=>{AUD.tag=e.target.value;try{localStorage.setItem("opic30_aud",AUD.tag)}catch(x){}if(WEB)loadPacks([AUD.tag]);toast("음성을 바꿨어요")}},...Object.keys(AUD.man).map(t=>h("option",{value:t,selected:AUD.tag===t},AUD.tags[t]+" (녹음·고음질)")),h("option",{value:"off",selected:AUD.tag==="off"},"기기 내장 음성만 사용"));
   const prev=h("button",{class:"btn sm",onclick:()=>speak("Hi! Nice to meet you. So, what did you do last weekend? I went hiking with a couple of friends, and the weather was perfect.",{btn:prev})},"▶ 미리듣기");
   const dlog=h("pre",{class:"mono small",style:"white-space:pre-wrap;display:none;background:var(--bg);padding:8px;border-radius:8px;font-size:11px"});const testBtn=h("button",{class:"btn sm ghost",onclick:()=>{dlog.style.display="block";dlog.textContent="";ttsTest(t=>{dlog.textContent+=t+"\n"})}},"음성 테스트");
   return h("div",{class:"card",id:"voicecard"},h("div",{class:"hdr"},h("h3",{},"음성 선택"),h("div",{class:"row"},prev,testBtn)),dlog,
@@ -4543,9 +4551,14 @@ function voicePackItems(opt){const out=[];const add=(k,t)=>{if(k&&t&&!out.some(x
   for(const tag of ["m","f"])for(const it of out)if(!hasVoice(tag,it.k))jobs.push({tag,...it});return jobs}
 /* v389: make every question again in a voice and speed you choose, for one voice slot (여성 f / 남성 m). The zip goes to Claude like the
    missing-clips pack; manifest_add.json carries _meta {tag, voice, rate, scope:"all"} so the whole slot is replaced when it is added. */
-const VGEN_VOICES=[["f","en-US-AvaMultilingualNeural","Ava (멀티링구얼 · 지금 여성 음성)"],["f","en-US-AvaNeural","Ava"],["f","en-US-EmmaMultilingualNeural","Emma (멀티링구얼)"],["f","en-US-JennyNeural","Jenny"],["f","en-US-AriaNeural","Aria"],["f","en-US-MichelleNeural","Michelle"],
-  ["m","en-US-AndrewMultilingualNeural","Andrew (멀티링구얼 · 지금 남성 음성)"],["m","en-US-AndrewNeural","Andrew"],["m","en-US-BrianMultilingualNeural","Brian (멀티링구얼)"],["m","en-US-GuyNeural","Guy"],["m","en-US-ChristopherNeural","Christopher"],["m","en-US-EricNeural","Eric"],["m","en-US-RogerNeural","Roger"],["m","en-US-SteffanNeural","Steffan"]];
+const VGEN_VOICES=[["f","en-US-AvaMultilingualNeural","Ava",1],["f","en-US-AvaNeural","Ava"],["f","en-US-EmmaMultilingualNeural","Emma",1],["f","en-US-JennyNeural","Jenny"],["f","en-US-AriaNeural","Aria"],["f","en-US-MichelleNeural","Michelle"],
+  ["m","en-US-AndrewMultilingualNeural","Andrew",1],["m","en-US-AndrewNeural","Andrew"],["m","en-US-BrianMultilingualNeural","Brian",1],["m","en-US-GuyNeural","Guy"],["m","en-US-ChristopherNeural","Christopher"],["m","en-US-EricNeural","Eric"],["m","en-US-RogerNeural","Roger"],["m","en-US-SteffanNeural","Steffan"]];
 const VGEN_RATES=[-40,-35,-30,-25,-20,-15,-10,-8,-5,0,5,10];
+/* v390: the voice and speed each slot's question clips are in now, from the slot's pack index (audio/<slot>/pack.json _meta, written
+   when a whole slot is replaced); the "(지금)" marks and the missing-clips run follow it, so a slot never mixes voices again
+   (before 2027-01-02 the female packs were Emma: the voice server's female voice since 2026-10-14) */
+const vgenNow=t=>{const m=(AUD.pk[t]||{})._meta||{};const r=parseInt(m.rate,10);return {voice:m.voice||(t==="m"?"en-US-AndrewMultilingualNeural":"en-US-AvaMultilingualNeural"),rate:isFinite(r)?r:-8}};
+const vgenLabel=v=>{const p=[v[3]?"멀티링구얼":"",vgenNow(v[0]).voice===v[1]?"지금 "+(v[0]==="m"?"남성":"여성")+" 음성":""].filter(Boolean);return v[2]+(p.length?" ("+p.join(" · ")+")":"")};
 const VGEN=(()=>{let o=null;try{o=JSON.parse(localStorage.getItem("oss_vgen")||"null")}catch(e){}const d={tag:"f",voice:"en-US-AvaMultilingualNeural",rate:-8};o=Object.assign(d,o&&typeof o==="object"?o:{});
   if(!VGEN_VOICES.some(v=>v[1]===o.voice))o.voice=d.voice;if(!VGEN_RATES.includes(o.rate))o.rate=-8;if(o.tag!=="m")o.tag="f";return o})();
 function vgenSave(){try{localStorage.setItem("oss_vgen",JSON.stringify(VGEN))}catch(e){}}
@@ -4579,7 +4592,7 @@ const VPACK={on:false,done:0,total:0,fail:[],files:[],blob:null};
 // voices every missing question; failures go back in the queue and are retried (longer waits each round) until all are made
 async function voicePackRun(resume,opt){if(VPACK.on)return;if(!resume)VPACK.opt=opt?{tag:opt.tag,voice:opt.voice,rate:opt.rate}:null;const have=new Set(resume?VPACK.files.map(f=>f.name):[]);const jobs=voicePackItems(VPACK.opt).filter(j=>!have.has(j.tag+"/"+j.k));if(!jobs.length&&!resume){toast("빠진 질문 음성이 없어요");return}
   if(resume)Object.assign(VPACK,{on:true,fail:[],blob:null,round:1,wait:0});else Object.assign(VPACK,{on:true,done:0,total:jobs.length,fail:[],files:[],blob:null,round:1,wait:0});AWAKE.busy=(AWAKE.busy||0)+1;vpackUpd();
-  const one=async j=>{try{const o=VPACK.opt;const r=await fetch(TTS_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o?{text:j.t,voice:o.voice,rate:vgenRate(o.rate)}:{text:j.t,tag:j.tag,rate:"-8%"})});
+  const one=async j=>{try{const s=VPACK.opt||vgenNow(j.tag);const r=await fetch(TTS_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:j.t,voice:s.voice,rate:vgenRate(s.rate)})});
       if(!r.ok)throw new Error("tts "+r.status);const u8=new Uint8Array(await r.arrayBuffer());if(!isMp3(u8))throw new Error("mp3 아님");VPACK.files.push({name:j.tag+"/"+j.k+".mp3",data:u8});VPACK.done++;return true}catch(e){return false}};
   let queue=jobs;
   try{while(queue.length&&VPACK.on){const failed=[];let i=0;
@@ -4591,7 +4604,7 @@ async function voicePackRun(resume,opt){if(VPACK.on)return;if(!resume)VPACK.opt=
   if(!stopped&&!queue.length&&VPACK.files.length)vpackPack();
   vpackUpd()}
 function vpackPack(){const man={};for(const f of VPACK.files){if(!/\.mp3$/.test(f.name))continue;const [tg,nm]=f.name.split("/");(man[tg]=man[tg]||{})[nm.replace(/\.mp3$/,"")]=Math.round(f.data.length/1000)}
-  const o=VPACK.opt;man._meta=o?{tag:o.tag,voice:o.voice,rate:vgenRate(o.rate),scope:"all",total:VPACK.total,at:Date.now()}:{scope:"missing",rate:"-8%",at:Date.now()};
+  const o=VPACK.opt,sl=t=>{const s=vgenNow(t);return {voice:s.voice,rate:vgenRate(s.rate)}};man._meta=o?{tag:o.tag,voice:o.voice,rate:vgenRate(o.rate),scope:"all",total:VPACK.total,at:Date.now()}:{scope:"missing",slots:{m:sl("m"),f:sl("f")},at:Date.now()};
   VPACK.blob=zipStore([...VPACK.files.filter(f=>/\.mp3$/.test(f.name)),{name:"manifest_add.json",data:new TextEncoder().encode(JSON.stringify(man))}])}
 function vpackSave(){if(!VPACK.blob)return;const d=new Date(),o=VPACK.opt;const nm="oss-voice-"+(o?o.tag+"-"+o.voice.replace(/^en-US-/,"").replace(/Neural$/,"")+"-r"+o.rate+"-":"")+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+".zip";
   const a=document.createElement("a");a.href=URL.createObjectURL(VPACK.blob);a.download=nm;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
@@ -4601,7 +4614,7 @@ function vpackBody(){const n=voicePackItems().length,o=VPACK.opt,slot=t=>t==="m"
   if(!VPACK.blob&&VPACK.files.length&&VPACK.done<VPACK.total)return [h("p",{class:"small"},"멈췄어요 · "+VPACK.done+" / "+VPACK.total+"개 완성"),h("div",{class:"row"},h("button",{class:"btn primary",onclick:()=>voicePackRun(true)},"이어서 만들기"),h("button",{class:"btn sm ghost",onclick:()=>{vpackPack();vpackUpd()}},"여기까지 저장"))];
   if(VPACK.blob)return [h("p",{class:"small"},"✓ 질문 음성 "+VPACK.done+"개 완성"+what+" ("+(VPACK.blob.size/1048576).toFixed(1)+"MB)"+(VPACK.done<VPACK.total?" · "+(VPACK.total-VPACK.done)+"개는 아직 없어요":"")),
     h("div",{class:"row"},h("button",{class:"btn primary",onclick:vpackSave},"파일 저장"),h("button",{class:"btn sm ghost",onclick:()=>{VPACK.blob=null;VPACK.files=[];vpackUpd()}},"닫기")),
-    h("p",{class:"muted small"},o?"저장한 파일을 Claude 대화에 첨부해 주세요. 앱에 넣으면 클로드 모드의 "+slot(o.tag)+" 질문 음성이 모두 이 목소리·속도로 바뀌어요.":"저장한 파일(oss-voice-날짜.zip)을 Claude 대화에 첨부해 주세요. 앱에 넣으면 클로드 모드에서도 모든 질문이 자연스러운 목소리로 나와요.")];
+    h("p",{class:"muted small"},o?"저장한 파일을 Claude 대화에 첨부해 주세요. 앱에 넣으면 클로드 모드와 웹의 "+slot(o.tag)+" 질문 음성이 모두 이 목소리·속도로 바뀌어요.":"저장한 파일(oss-voice-날짜.zip)을 Claude 대화에 첨부해 주세요. 앱에 넣으면 클로드 모드에서도 모든 질문이 자연스러운 목소리로 나와요.")];
   const tot=voicePackItems({tag:VGEN.tag}).length,voices=VGEN_VOICES.filter(v=>v[0]===VGEN.tag);
   return [h("p",{class:"small"},n?"클로드 모드에서 기계음으로 나오는 질문 음성 "+n+"개(남·여)를 지금 만들 수 있어요. 10~20분 걸려요.":"클로드 모드용 질문 음성이 모두 들어 있어요."),n?h("div",{class:"row"},h("button",{class:"btn primary",onclick:()=>voicePackRun()},"클로드 모드용 음성 만들기")):null,
     h("div",{id:"vgen",style:"margin-top:12px;border-top:1px solid var(--line,#ddd);padding-top:10px"},
@@ -4610,12 +4623,12 @@ function vpackBody(){const n=voicePackItems().length,o=VPACK.opt,slot=t=>t==="m"
       h("div",{class:"row",style:"flex-wrap:wrap;gap:6px"},
         h("label",{class:"small"},"자리 ",h("select",{id:"vgentag",onchange:e=>{VGEN.tag=e.target.value==="m"?"m":"f";if(!VGEN_VOICES.some(v=>v[0]===VGEN.tag&&v[1]===VGEN.voice))VGEN.voice=VGEN_VOICES.find(v=>v[0]===VGEN.tag)[1];vgenSave();vpackUpd()}},
           h("option",{value:"f",selected:VGEN.tag==="f"},"여성 질문 음성"),h("option",{value:"m",selected:VGEN.tag==="m"},"남성 질문 음성"))),
-        h("label",{class:"small"},"목소리 ",h("select",{id:"vgenvoice",onchange:e=>{VGEN.voice=e.target.value;vgenSave()}},...voices.map(v=>h("option",{value:v[1],selected:v[1]===VGEN.voice},v[2])))),
-        h("label",{class:"small"},"속도 ",h("select",{id:"vgenrate",onchange:e=>{VGEN.rate=parseInt(e.target.value,10);vgenSave()}},...VGEN_RATES.map(r=>h("option",{value:r,selected:r===VGEN.rate},vgenRate(r)+(r===-8?" (지금)":"")))))),
+        h("label",{class:"small"},"목소리 ",h("select",{id:"vgenvoice",onchange:e=>{VGEN.voice=e.target.value;vgenSave()}},...voices.map(v=>h("option",{value:v[1],selected:v[1]===VGEN.voice},vgenLabel(v))))),
+        h("label",{class:"small"},"속도 ",h("select",{id:"vgenrate",onchange:e=>{VGEN.rate=parseInt(e.target.value,10);vgenSave()}},...VGEN_RATES.map(r=>h("option",{value:r,selected:r===VGEN.rate},vgenRate(r)+(r===vgenNow(VGEN.tag).rate?" (지금)":"")))))),
       h("p",{class:"muted small"},"실제 시험 Ava와 비슷한 속도는 Ava · -25%예요 (앱 재생 0.95배 기준 분당 약 150단어). 미리 듣기로 분당 단어 수를 확인할 수 있어요."),
       h("div",{class:"row"},h("button",{class:"btn sm",onclick:vgenPreview},"▶ 미리 듣기"),h("button",{class:"btn primary",onclick:()=>voicePackRun(false,VGEN)},"전체 질문 만들기 ("+tot+"개)")),
       h("p",{class:"small mono",id:"vgenout",style:"white-space:pre-wrap"},""),
-      h("p",{class:"muted small"},"20~30분 걸려요. 만든 파일을 Claude 대화에 첨부하면 클로드 모드의 "+slot(VGEN.tag)+" 질문 음성이 모두 이 목소리·속도로 바뀌어요."))]}
+      h("p",{class:"muted small"},"20~30분 걸려요. 만든 파일을 Claude 대화에 첨부하면 클로드 모드와 웹의 "+slot(VGEN.tag)+" 질문 음성이 모두 이 목소리·속도로 바뀌어요."))]}
 function claudeVoiceCard(){if(!WEB||!TTS_URL)return null;return h("div",{class:"card"},h("h3",{},"클로드 모드용 질문 음성"),h("div",{id:"vpack"},...vpackBody()))}
 
 /* ============ BOOT ============ */
@@ -4624,9 +4637,13 @@ const SR_OK=WEB&&("SpeechRecognition" in window||"webkitSpeechRecognition" in wi
 function micLink(label="🎤 말하기"){return h("button",{class:"btn primary",style:"min-width:140px;justify-content:center",onclick:()=>{ttsStop();const ta=$("#chat_in")||document.querySelector('textarea[id^="ans_"],textarea[id^="mock_"]');ta&&ta.focus();toast(DICT_HINT)}},label)}
 const DICT_HINT=(()=>{const ua=navigator.userAgent;if(/iPhone|iPad/.test(ua))return "키보드를 🌐 키로 영어(English)로 바꾼 뒤 🎤 키를 눌러 말하세요";if(/Android/.test(ua))return "키보드 언어를 English로 바꾼 뒤 🎤 키를 눌러 말하세요";if(/Windows/.test(ua))return "입력 언어를 ENG로 바꾸고(Win + Space) 입력칸에서 Win + H 를 누르면 영어로 받아써요";if(/Mac/.test(ua))return "입력칸을 누른 뒤 fn 키를 두 번 누르면 받아쓰기가 켜져요 (시스템 설정 → 키보드 → 받아쓰기 켜기)";return "운영체제의 음성 입력(받아쓰기)을 켜고 말하세요"})();
 let swReg=null;if(WEB&&"serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").then(r=>{swReg=r}).catch(()=>{});navigator.serviceWorker.addEventListener("message",e=>{if(e.data?.type==="prefetch-progress"){const el=$("#offl");if(el)el.textContent=e.data.done>=e.data.total?"오프라인 저장 완료 ("+e.data.total+"개)":"오프라인 저장 중 "+e.data.done+"/"+e.data.total}})}
-function offlineCard(){if(!WEB)return null;const urls=[];for(const t of Object.keys(AUD.man))for(const k of Object.keys(AUD.man[t]))urls.push("audio/"+t+"/"+k+".mp3");[1,2,3,5,10,20].forEach(n=>urls.push("audio/silence_"+n+".mp3"));
+// v390: the single files of each voice (its manifest) plus its pack files (the question clips both modes play now); size from the indexes
+function offlineCard(){if(!WEB)return null;const urls=[];let kb=331;// the silence files
+  for(const t of Object.keys(AUD.mf))for(const k of AUD.mf[t]){urls.push("audio/"+t+"/"+k+".mp3");kb+=+((AUD.man[t]||{})[k])||0}
+  for(const t of Object.keys(AUD.pk))for(const p of (AUD.pk[t].packs||[])){urls.push("audio/"+t+"/"+p.f);kb+=Object.values(p.items).reduce((a,x)=>a+x[1],0)/1000}
+  [1,2,3,5,10,20].forEach(n=>urls.push("audio/silence_"+n+".mp3"));
   const st=h("span",{class:"muted small",id:"offl"},"");
-  return h("div",{class:"card"},h("h3",{},"오프라인 사용"),h("p",{class:"muted small"},"음성 클립 전체("+urls.length+"개, 약 14MB)를 기기에 저장하면 인터넷 없이도 무한 재생·듣기 훈련이 돼요. Wi-Fi에서 한 번만 받으면 됩니다."),
+  return h("div",{class:"card"},h("h3",{},"오프라인 사용"),h("p",{class:"muted small"},"음성 클립 전체("+urls.length+"개, 약 "+Math.round(kb/1000)+"MB)를 기기에 저장하면 인터넷 없이도 무한 재생·듣기 훈련이 돼요. Wi-Fi에서 한 번만 받으면 됩니다."),
     h("div",{class:"row"},h("button",{class:"btn",onclick:()=>{const sw=navigator.serviceWorker?.controller;if(!sw){toast("잠시 후 다시 시도해 주세요 (오프라인 기능 준비 중)");return}st.textContent="오프라인 저장 중 0/"+urls.length;sw.postMessage({type:"prefetch",urls})}},"전체 음성 오프라인 저장"),st))}
 // Web Speech API (web build only): real microphone → text
 let rec=null;
